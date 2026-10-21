@@ -1233,3 +1233,47 @@ and the Nordpool quality rule scoped to one series (widening is open). Merged; t
 - **Not testable yet:** the forward-looking part of H3 (fleet arrival forecasts, diversions; vintages only from 2026-10-20) and the
   Spark freight-adjusted arbitrage (not in the store).
 - **Reporting fix:** the real-data banner was hard-coded to H1's sources; it is now generic, and the two H3 reports were patched.
+
+### D-060 · 2026-10-21 · H5 design (volatility, T8), fixed before any H5 result (orchestrator)
+- **Question (spec H5):** do fundamentals predict the realised volatility of fixed-contract TTF returns better than price-only
+  volatility models? Direction is not asked; a pass here must not be relabelled as directional skill.
+- **Target:** T8 `build_realised_vol`, annualised realised vol of the held front contract over (t, t+h], h = 5 and 20.
+- **Losses:** primary **QLIKE on variance**, L = a/f - ln(a/f) - 1 with a = RV^2, f = forecast^2 (robust to a noisy RV proxy,
+  Patton 2011). Secondary, reported only: MSE on variance.
+- **Benchmarks (spec §4.7):** `trailing_vol` with the h-matched trailing realised vol (`price__rvol_5d` for h = 5,
+  `price__rvol_20d` for h = 20) and `har` HAR(1,5,22) in logs on `price__rvol_1d`, `price__rvol_5d`, `price__rvol_22d`
+  (`price.vol_windows` set to [1, 5, 20, 22, 60] for H5 only; `rvol_1d` = |r_1d| x sqrt(252)). EWMA is not available as a feature
+  and is not used. The best benchmark is the one with the lowest pooled QLIKE (chosen ex post, conservative).
+- **Models:** ridge and lightgbm fitted on ln(RV), forecast = exp(prediction) (no bias correction; the same for every model).
+  Price-only twin: ridge on `[price, curve, calendar, cross_commodity]`.
+- **Fundamental families:** storage, flows, lng, power (+ cross_commodity as price information). First origin 2021-01-01 (Norway
+  flows from 2020-12; earlier origins would let the coverage filter drop the flows/LNG columns).
+- **Pass (all needed):** (1) vs the best benchmark, QLIKE lower in >= 75 % of >= 4 outer folds and HLN-DM on the QLIKE differential
+  p < 0.05 (one-sided, HAC lag h-1); (2) pooled QLIKE reduction > 0 both including and excluding 2021-07..2023-06; (3) full model vs
+  price-only twin, HLN-DM on QLIKE p < 0.10. Criteria 4-5 do not apply to a volatility forecast here.
+- **T9 (tail probability) is deferred:** the spec benchmark is a price-only logit, and no logistic model exists in the ladder yet.
+- Same folds, purge/embargo and locked holdout as every run.
+- **D-060 amendment (2026-10-21, before any H5 result; the first run failed before scoring):** the daily HAR input
+  `price__rvol_1d` = |r| x sqrt(252) is exactly 0 on unchanged-settle days, so log-HAR cannot fit. HAR inputs are floored at
+  0.01 (1 % annualised) before logs (`har_log_floor`, model param `log_floor`). Nothing else changed. Features are now built once
+  for both horizons and cached in the git-ignored store (`data/live/features/real_H5_cache/`).
+
+### D-061 · 2026-10-21 · H5 RESULT (T8 realised vol): fundamentals do NOT beat HAR; not significant against the price-only twin
+- **Run:** `cli real-run H5` (design D-060 with its amendment), report `outputs/real_h5_report.md`. Test origins 2022-2025-09
+  (955 at h = 5, 8 folds; 811 at h = 20, 7 folds), 112 features, all grade A/B. Locked holdout not evaluated. Best benchmark at
+  both horizons: `har` (lowest pooled QLIKE).
+- **h = 5 (pooled QLIKE, lower is better):** HAR 0.508, lightgbm 0.847, ridge 0.875, trailing vol 0.882, price-only ridge 1.129.
+  Fold win share vs HAR: ridge 0.25, lightgbm 0.12; HLN-DM p 0.998 / 0.992. Full vs price-only twin: p 0.109 (ridge), 0.109
+  (lightgbm). HAR wins in every calendar year.
+- **h = 20:** HAR 0.301, ridge 0.326, lightgbm 0.342, price-only ridge 0.360, trailing vol 0.446. Win share vs HAR 0.29 / 0.43,
+  p 0.83 / 0.90. Full vs twin p 0.160 / 0.348. Ex-crisis the trailing vol is lowest (0.206); HAR stays the pooled best.
+- **Verdict:** criteria 1-3 fail for both models at both horizons. The fundamental model has a lower pooled QLIKE than its
+  price-only twin (ridge, both horizons), but the gap is not significant at the pre-registered 0.10 level, and both lose clearly
+  to a three-term HAR. The learned models (log-RV ridge / lightgbm) are worse vol forecasters than HAR; fundamentals narrow the
+  gap but do not close it. Reported as found; nothing tuned after the result.
+- **Not done:** T9 (tail probability; needs a logistic model), the A5 power estimate, a HAR-augmented model (HAR terms plus
+  fundamentals in one regression), which would be the natural next specification and must be pre-registered as a new entry.
+- **Engineering (same session, before this run):** the power family re-scanned the whole bundle per series and origin (~3.7 s
+  per origin, ~75 min for H5). `features/power.py` `SeriesIndex` splits the frames once; output verified identical (frames and
+  grades) on 15 origins, 56.3 s -> 9.9 s. A latent `derived.py` bug (min over str/NaN quality flags, exposed by the D-058 zero rule)
+  was fixed with a regression test. H5 features are cached in `data/live/features/real_H5_cache/`.

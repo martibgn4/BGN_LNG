@@ -136,7 +136,33 @@ def diebold_mariano(
     if h < 1:
         raise ValueError("h must be >= 1")
     em, eb = _clean_pairs(e_model, e_bench)
-    d = _loss(em, loss) - _loss(eb, loss)
+    return dm_from_loss_differential(_loss(em, loss) - _loss(eb, loss), h, alternative=alternative,
+                                     hln=hln)
+
+
+def qlike(actual_vol: np.ndarray | pd.Series, forecast_vol: np.ndarray | pd.Series) -> np.ndarray:
+    """QLIKE loss on variances, ``a/f - ln(a/f) - 1`` with ``a = actual^2``, ``f = forecast^2`` (Patton 2011).
+
+    Robust to a noisy volatility proxy; 0 at a perfect forecast; NaN where either side is not positive.
+    """
+    a = np.asarray(actual_vol, dtype=float) ** 2
+    f = np.asarray(forecast_vol, dtype=float) ** 2
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ratio = np.where((a > 0) & (f > 0), a / f, np.nan)
+    return ratio - np.log(ratio) - 1.0
+
+
+def dm_from_loss_differential(
+    d: Sequence[float] | np.ndarray | pd.Series, h: int, *, alternative: str = "less", hln: bool = True,
+) -> TestResult:
+    """Diebold-Mariano on a precomputed loss differential ``d = L_model - L_bench`` in TIME ORDER (any loss,
+    e.g. QLIKE). NW-HAC with lag h-1 and the HLN factor, as :func:`diebold_mariano`. NaN entries are dropped."""
+    if alternative not in ALTERNATIVES:
+        raise ValueError(f"alternative must be one of {ALTERNATIVES}")
+    if h < 1:
+        raise ValueError("h must be >= 1")
+    d = np.asarray(d, dtype=float)
+    d = d[np.isfinite(d)]
     n = len(d)
     if n < max(10, 2 * h):
         return TestResult("DM-HLN" if hln else "DM", float("nan"), float("nan"),

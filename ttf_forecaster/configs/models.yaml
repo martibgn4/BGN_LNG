@@ -42,7 +42,7 @@ models:
   ewma_vol:
     params: {column: null, scale: none}
   har:
-    params: {rv_columns: null, log: false}
+    params: {rv_columns: null, log: false, log_floor: null}
   base_rate:
     params: {}
 

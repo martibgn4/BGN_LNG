@@ -38,6 +38,17 @@ def _cmd_real_run(args: argparse.Namespace) -> int:
     from ttf_forecaster.reporting.research_report import write_report
 
     spec = hypothesis(args.hypothesis)
+    if spec.get("runner") == "vol":  # H5 (D-060): QLIKE scoring, its own report
+        from ttf_forecaster.pipelines.real_vol import render, run_vol
+
+        vres = run_vol(args.hypothesis)
+        out = Path(args.report or PROJECT_ROOT / spec["report"])
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(render(vres, spec["title"]), encoding="utf-8")
+        for r in vres:
+            print(f"[REAL] {r.world} best_benchmark={r.best_benchmark} verdict={r.verdict}")
+        print(f"[REAL] report: {out}")
+        return 0
     results = run_hypothesis(args.hypothesis, run_tag=args.run_tag, horizons=args.horizon)
     out = Path(args.report or PROJECT_ROOT / spec["report"])
     write_report(results, out, synthetic=False, title=spec["title"],

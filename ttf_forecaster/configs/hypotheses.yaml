@@ -39,3 +39,19 @@ H3_T7a:
   evaluation:
     feature_families: [price, curve, calendar, cross_commodity, lng]
     price_only_families: [price, curve, calendar, ar, cross_commodity]
+
+H5:
+  title: "H5 — fundamentals vs price-only models for TTF realised volatility (T8, real data)"
+  runner: vol                 # pipelines/real_vol.py (QLIKE scoring, D-060)
+  first_origin: "2021-01-01"  # Norway flows from 2020-12; earlier origins drop the flows/LNG columns
+  horizons: [5, 20]
+  report: outputs/real_h5_report.md
+  feature_params:
+    price: {vol_windows: [1, 5, 20, 22, 60]}
+  vol:
+    trailing: {"5": price__rvol_5d, "20": price__rvol_20d}
+    har_columns: [price__rvol_1d, price__rvol_5d, price__rvol_22d]
+    har_log_floor: 0.01   # D-060 amendment (before any result): |r| = 0 days; 1 % annualised floor before logs
+  evaluation:
+    feature_families: [price, curve, calendar, cross_commodity, storage, flows, lng, power]
+    price_only_families: [price, curve, calendar, cross_commodity]

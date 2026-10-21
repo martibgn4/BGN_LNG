@@ -2,7 +2,7 @@
 
 Read this first in any new session, then `CLAUDE.md`, `docs/research_specification.md` (§8 criteria +
 amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `docs/modelling_log.md`
-(D-001 … D-059; D-052 is the renumbered derived-power entry, dated 2026-10-19).
+(D-001 … D-061; D-052 is the renumbered derived-power entry, dated 2026-10-19).
 
 ## State in one paragraph
 - **Pipeline:** point-in-time research platform. It is synthetic-tested, about 770+ tests pass
@@ -13,6 +13,8 @@ amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `
   as a negative result (D-037, `outputs/real_h1_report.md`).
 - **Second real result:** H3 (LNG supply + cross-commodity arbitrage; T3b, T3c, T7a) FAILED: no target beats the
   forward curve, and LNG adds nothing over price-only (D-059, `outputs/real_h3_report.md`, `outputs/real_h3_t7a_report.md`).
+- **Third real result:** H5 (realised volatility, T8) FAILED: HAR beats every fundamentals model; fundamentals vs
+  the price-only twin not significant (p 0.11-0.35) (D-061, `outputs/real_h5_report.md`). T9 tails not run yet.
 - **Holdout:** origins from 2025-10-01 are locked and never evaluated.
 
 ## Data in the store (all pulled with explicit user authorisation)
@@ -48,7 +50,7 @@ amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `
    and Norwegian-outage column (history from mid-October 2026). Open data checks: LNG imports `vs_normal` medians strongly positive;
    `lng.eu.sendout_gwhd` 2026-10-04 bad print (holdout); zero placeholders in TSO wind/solar; widening the gen quality rule.
 4. **General real runner: DONE** (`configs/hypotheses.yaml`, `cli real-run <name>`, D-058). H3: DONE, negative (D-059).
-   Next: H5 (volatility/tails), H6 (regimes), then H2 (weather revisions, preliminary; needs the BQL weather features wired).
+   H5 (T8): DONE, negative (D-061); T9 deferred (needs a logistic model). Next: H6 (regimes), then H2 (weather revisions, preliminary; needs the BQL weather features wired).
    Same harness, holdout locked. Open from H3: the A5 power estimate for criterion 3; an H1 rerun under the target-hub fix.
 5. **Housekeeping:** lockfile, code version in manifests, ruff/mypy.
 

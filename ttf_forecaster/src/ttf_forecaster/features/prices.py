@@ -300,6 +300,9 @@ def price_features_from_series(series: pd.DataFrame, params: Mapping[str, Any]) 
     for k in params.get("return_windows", [1, 5, 20]):
         out[f"ret_{k}d"] = r.rolling(int(k), min_periods=int(k)).sum()
     for w in params.get("vol_windows", [20, 60]):
+        if int(w) == 1:  # HAR daily component (D-060): |r_t| annualised; a 1-day stdev is undefined
+            out["rvol_1d"] = r.abs() * np.sqrt(ann)
+            continue
         mp = max(2, int(np.ceil(frac * int(w))))
         out[f"rvol_{w}d"] = r.rolling(int(w), min_periods=mp).std(ddof=1) * np.sqrt(ann)
     for w in params.get("momentum_windows", [60, 120]):

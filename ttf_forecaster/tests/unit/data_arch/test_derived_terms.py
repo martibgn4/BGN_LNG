@@ -231,3 +231,16 @@ def test_the_committed_power_config_defines_both_nuclear_series_from_the_outage_
 
 def _unused() -> None:  # keeps the import list honest for linters
     _ = DataError
+
+
+def test_a_flagged_component_next_to_an_ok_one_carries_its_flag_without_crashing() -> None:
+    # D-060 regression: a non-ok flag and an ok row in one (event, step) group made pandas' min() fail on str/NaN.
+    on, off = "power.de.wind_on_cap_mw", "power.de.wind_off_cap_mw"
+    rows = [obs_row(on, "2026-01-01", 60000, "2026-01-08"), obs_row(off, "2026-01-01", 9000, "2026-01-08"),
+            obs_row(on, "2026-01-02", 60000, "2026-01-09"), obs_row(off, "2026-01-02", 9000, "2026-01-09")]
+    rows[3]["quality_flag"] = "outlier_suspect"
+    real = dv.load_derived_specs(load_config("sources/power"))
+    out = dv.derive_observations(obs(rows), {"power.de.wind_capacity_gw": real["power.de.wind_capacity_gw"]})
+    out = out.sort_values("event_time")
+    assert out["value"].tolist() == pytest.approx([69.0, 69.0])
+    assert out["quality_flag"].tolist() == ["ok", "outlier_suspect"]

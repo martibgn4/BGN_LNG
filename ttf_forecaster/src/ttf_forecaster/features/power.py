@@ -116,10 +116,29 @@ def local_day(event_time: pd.Series | pd.DatetimeIndex, market_tz: str) -> pd.Da
     return idx.tz_convert(market_tz).tz_localize(None).normalize().tz_localize("UTC")
 
 
-def _forecast_daily(frame: pd.DataFrame, series_id: str, as_of: pd.Timestamp,
+class SeriesIndex:
+    """A frame split once by ``series_id`` (D-060 speed-up). The per-origin helpers read one series at a time; scanning
+    the whole bundle (millions of weather and EFOR rows) on every call made the power family ~3.7 s per origin.
+    Selection only: the rows returned are exactly the rows a ``series_id`` mask would return."""
+
+    def __init__(self, frame: pd.DataFrame) -> None:
+        self.empty = frame.iloc[0:0]
+        self.parts = {str(k): g for k, g in frame.groupby("series_id", sort=False)} if len(frame) else {}
+
+    def get(self, series_id: str) -> pd.DataFrame:
+        return self.parts.get(str(series_id), self.empty)
+
+    def many(self, ids: Sequence[str]) -> pd.DataFrame:
+        found = [self.parts[str(i)] for i in dict.fromkeys(ids) if str(i) in self.parts]
+        return pd.concat(found) if found else self.empty
+
+
+def _forecast_daily(frame: pd.DataFrame | SeriesIndex, series_id: str, as_of: pd.Timestamp,
                     lo: pd.Timestamp, hi: pd.Timestamp, min_points: int) -> pd.DataFrame:
     """Daily mean of the latest visible forecast per valid time for ``series_id`` (UTC days in
     [lo, hi]). Columns ``value, n, issue_min``; days with < ``min_points`` rows are NaN."""
+    if isinstance(frame, SeriesIndex):
+        frame = frame.get(series_id)
     sub = frame.loc[(frame["series_id"] == series_id) & (frame["valid_time"] >= lo)
                     & (frame["valid_time"] < hi + pd.Timedelta(days=1))
                     & (frame["publication_time"] <= as_of)]
@@ -141,9 +160,11 @@ def _window_mean(daily: pd.DataFrame, days: pd.DatetimeIndex) -> float:
     return float(v.mean()) if v.notna().all() else np.nan
 
 
-def _observed(obs: pd.DataFrame, series_id: str, as_of: pd.Timestamp, lo: pd.Timestamp,
+def _observed(obs: pd.DataFrame | SeriesIndex, series_id: str, as_of: pd.Timestamp, lo: pd.Timestamp,
               market_tz: str) -> pd.Series:
     """Observed daily values visible at ``as_of`` (latest vintage per event), indexed by local day."""
+    if isinstance(obs, SeriesIndex):
+        obs = obs.get(series_id)
     sub = obs.loc[(obs["series_id"] == series_id) & (obs["event_time"] >= lo)
                   & (obs["publication_time"] <= as_of)]
     if sub.empty:
@@ -338,8 +359,10 @@ def build_power_features(
     units: dict[str, str] = {}
     rows: list[dict[str, float]] = []
 
-    def grade_of(frame: pd.DataFrame, ids: Sequence[str], default: PitGrade) -> PitGrade:
-        sub = frame.loc[frame["series_id"].isin(ids)] if len(frame) else frame
+    fc_i, obs_i = SeriesIndex(fc), SeriesIndex(obs)
+
+    def grade_of(frame: SeriesIndex, ids: Sequence[str], default: PitGrade) -> PitGrade:
+        sub = frame.many(ids)
         return default if sub.empty else worst_grade(list(sub["pit_grade"].unique()))
 
     def put(out: dict[str, float], col: str, val: float, grade: PitGrade, unit: str,
@@ -372,21 +395,21 @@ def build_power_features(
             for tech in ren["techs"]:
                 sid = ren["forecast_template"].format(geo=geo, tech=tech)
                 cid = ren["capacity_template"].format(geo=geo, tech=tech)
-                g = grade_of(fc, [sid], PitGrade.A)
-                daily = _forecast_daily(fc, sid, origin, rdays[0], rdays[-1],
+                g = grade_of(fc_i, [sid], PitGrade.A)
+                daily = _forecast_daily(fc_i, sid, origin, rdays[0], rdays[-1],
                                         int(ren["min_points_per_day"]))
                 lvl = _window_mean(daily, rdays) if fresh(daily, rdays, origin) else np.nan
                 put(out, f"{FAMILY}__{geo}_{tech}_fc_gw", lvl, g, "GW", origin,
                     "missing_or_stale_forecast")
                 # Same definition for level and normal: the normal is the prior years' forecast for the
                 # same valid days (strictly before the gas year), so the TransnetBW gap cancels for solar.
-                hist_d = _forecast_daily(fc, sid, origin, lo_obs, cutoff - pd.Timedelta(days=1), 1)
+                hist_d = _forecast_daily(fc_i, sid, origin, lo_obs, cutoff - pd.Timedelta(days=1), 1)
                 hist = hist_d["value"].dropna() if not hist_d.empty else pd.Series(dtype=float)
-                cap = _observed(obs, cid, origin, pd.Timestamp("1900-01-01", tz="UTC"), tz)
+                cap = _observed(obs_i, cid, origin, pd.Timestamp("1900-01-01", tz="UTC"), tz)
                 cap_now = float(cap.iloc[-1]) if len(cap) else None
                 normal = prior_years_normal(hist, rdays, cutoff, n_win, n_min, n_half,
                                             cap if len(cap) else None, cap_now)
-                ga = worst_grade([g, grade_of(obs, [cid], PitGrade.B)])
+                ga = worst_grade([g, grade_of(obs_i, [cid], PitGrade.B)])
                 col = f"{FAMILY}__{geo}_{tech}_fc_anom_gw"
                 put(out, col, lvl - normal, ga, "GW", origin,
                     "normal_unavailable" if np.isnan(normal) else "missing_or_stale_forecast")
@@ -396,9 +419,9 @@ def build_power_features(
         # --- observed residual load (load - wind - solar actuals), trailing window ----------------
         ro = p["residual_load_obs"]
         ids_ro = [ro["load"], ro["wind"], ro["solar"]]
-        resid = pd.concat({"l": _observed(obs, ro["load"], origin, lo_obs, tz),
-                            "w": _observed(obs, ro["wind"], origin, lo_obs, tz),
-                            "s": _observed(obs, ro["solar"], origin, lo_obs, tz)}, axis=1).dropna()
+        resid = pd.concat({"l": _observed(obs_i, ro["load"], origin, lo_obs, tz),
+                            "w": _observed(obs_i, ro["wind"], origin, lo_obs, tz),
+                            "s": _observed(obs_i, ro["solar"], origin, lo_obs, tz)}, axis=1).dropna()
         ro_val, ro_norm = np.nan, np.nan
         if not resid.empty:
             last = resid.index.max()
@@ -408,7 +431,7 @@ def build_power_features(
                 ro_val = float(series_ro.loc[wdays].mean())
                 ro_norm = prior_years_normal(series_ro, wdays, cutoff, n_win, n_min, n_half)
         put(out, f"{FAMILY}__de_residual_load_obs_anom_gw", ro_val - ro_norm,
-            worst_grade([grade_of(obs, ids_ro, PitGrade.B)]), "GW", origin,
+            worst_grade([grade_of(obs_i, ids_ro, PitGrade.B)]), "GW", origin,
             "normal_unavailable" if np.isnan(ro_norm) else "missing_or_stale_actual")
 
         # --- residual load (forecast; needs a national DE load forecast: absent -> NaN) -----------
@@ -418,12 +441,12 @@ def build_power_features(
         for geo in rl["geographies"]:
             lid = rl["load_template"].format(geo=geo)
             ids = [lid] + [ren["forecast_template"].format(geo=geo, tech=t) for t in ren["techs"]]
-            g = grade_of(fc, ids, PitGrade.A)
+            g = grade_of(fc_i, ids, PitGrade.A)
 
             def residual(as_of: pd.Timestamp, check_fresh: bool) -> float:
                 vals = []
                 for sid in ids:
-                    d = _forecast_daily(fc, sid, as_of, ldays[0], ldays[-1], 1)
+                    d = _forecast_daily(fc_i, sid, as_of, ldays[0], ldays[-1], 1)
                     if check_fresh and not fresh(d, ldays, as_of):
                         return np.nan
                     vals.append(_window_mean(d, ldays))
@@ -440,7 +463,7 @@ def build_power_features(
         gb = p["gas_burn"]
         per_country: dict[str, pd.Series] = {}
         for geo, node in gb["countries"].items():
-            s = _observed(obs, str(node["series"]), origin, lo_obs, tz)
+            s = _observed(obs_i, str(node["series"]), origin, lo_obs, tz)
             if node["kind"] == "generation_mw":
                 s = s.map(lambda v: gas_burn_gwh_per_day(v, eff_g)) if eff_g else s * np.nan
             per_country[geo] = s
@@ -457,17 +480,17 @@ def build_power_features(
         gb_reason = ("requires_user_input:gas_plant_efficiency" if eff_g is None
                      else "normal_unavailable" if np.isnan(gb_norm) else "missing_or_stale_actual")
         put(out, f"{FAMILY}__gas_burn_vs_normal_gwhd", gb_val - gb_norm,
-            worst_grade([grade_of(obs, [str(n["series"]) for n in gb["countries"].values()],
+            worst_grade([grade_of(obs_i, [str(n["series"]) for n in gb["countries"].values()],
                                   PitGrade.B)]), "GWh/d", origin, gb_reason)
 
         # --- French nuclear ---------------------------------------------------------------------
         nu = p["nuclear"]
         ndays = days_of(nu["window"])
         nstep = pd.Timedelta(days=int(nu["revision_step_days"]))
-        g = grade_of(fc, [nu["forecast_series"]], PitGrade.A)
-        nd = _forecast_daily(fc, nu["forecast_series"], origin, ndays[0], ndays[-1], 1)
+        g = grade_of(fc_i, [nu["forecast_series"]], PitGrade.A)
+        nd = _forecast_daily(fc_i, nu["forecast_series"], origin, ndays[0], ndays[-1], 1)
         nlvl = _window_mean(nd, ndays)
-        npd = _forecast_daily(fc, nu["forecast_series"], origin - nstep, ndays[0], ndays[-1], 1)
+        npd = _forecast_daily(fc_i, nu["forecast_series"], origin - nstep, ndays[0], ndays[-1], 1)
         nprev = _window_mean(npd, ndays)
         no_new = (not nd.empty and not npd.empty and set(ndays) <= set(nd.index)
                   and set(ndays) <= set(npd.index)
@@ -479,28 +502,28 @@ def build_power_features(
             "missing_schedule_in_either_state")
         if no_new:
             flags.add(f"{FAMILY}__fr_nuclear_avail_rev_gw", origin, "no_new_message_zero_revision")
-        nhist = _observed(obs, nu["actual_series"], origin, lo_obs, tz)
+        nhist = _observed(obs_i, nu["actual_series"], origin, lo_obs, tz)
         nnorm = prior_years_normal(nhist, ndays, cutoff, n_win, n_min, n_half)
         put(out, f"{FAMILY}__fr_nuclear_avail_anom_gw", nlvl - nnorm,
-            worst_grade([g, grade_of(obs, [nu["actual_series"]], PitGrade.B)]), "GW", origin,
+            worst_grade([g, grade_of(obs_i, [nu["actual_series"]], PitGrade.B)]), "GW", origin,
             "normal_unavailable" if np.isnan(nnorm) else "missing_schedule")
 
         # --- next-7-day outage plans (BSRCH forecast rows, D-056) -------------------------------
         ou = p["outages"]
         odays = days_of(ou["window"])
         for name, sid in ou["series"].items():
-            d = _forecast_daily(fc, str(sid), origin, odays[0], odays[-1], 1)
+            d = _forecast_daily(fc_i, str(sid), origin, odays[0], odays[-1], 1)
             val = _window_mean(d, odays) if fresh(d, odays, origin) else np.nan
-            put(out, f"{FAMILY}__{name}_next7d_gw", val, grade_of(fc, [str(sid)], PitGrade.A),
+            put(out, f"{FAMILY}__{name}_next7d_gw", val, grade_of(fc_i, [str(sid)], PitGrade.A),
                 "GW", origin, "missing_or_stale_forecast")
 
         # --- hydro proxy -------------------------------------------------------------------------
         hy = p["hydro"]
         for sid in hy["series"]:
             name = sid.split(".")[1]
-            h = _observed(obs, sid, origin, lo_obs, tz)
+            h = _observed(obs_i, sid, origin, lo_obs, tz)
             col = f"{FAMILY}__hydro_reservoir_anom_pct_{name}"
-            gh = grade_of(obs, [sid], PitGrade.B)
+            gh = grade_of(obs_i, [sid], PitGrade.B)
             if h.empty or (o_day - h.index.max()).days > int(hy["max_staleness_days"]):
                 put(out, col, np.nan, gh, "pct", origin, "stale_or_missing")
                 continue
@@ -512,14 +535,14 @@ def build_power_features(
         # --- spreads and switching ----------------------------------------------------------------
         pr = p["prices"]
         ids = [pr["power"], pr["gas"], pr["coal"], pr["carbon"], pr["eurusd"]]
-        sub = obs.loc[obs["series_id"].isin(ids)
-                      & (obs["event_time"] >= origin - pd.Timedelta(days=30))]
+        sub = obs_i.many(ids)
+        sub = sub.loc[sub["event_time"] >= origin - pd.Timedelta(days=30)]
         latest = (latest_value_per_series(resolve_as_of(sub, origin, validate=False), origin,
                                           max_staleness=pd.Timedelta(
                                               days=int(pr["max_staleness_days"])))
                   if len(sub) else pd.Series(dtype=float))
         pw, gs, co, ca, fx = (float(latest.get(s, np.nan)) for s in ids)
-        gp = worst_grade([grade_of(obs, ids, PitGrade.A)])
+        gp = worst_grade([grade_of(obs_i, ids, PitGrade.A)])
         econ_missing = [k for k, v in {"gas_plant_efficiency": eff_g,
                                        "coal_plant_efficiency": eff_c,
                                        "gas_emission_factor": ef_g,

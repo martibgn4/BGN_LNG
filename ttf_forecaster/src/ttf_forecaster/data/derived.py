@@ -172,6 +172,9 @@ def _single(values: pd.Series, what: str) -> str:
 _GRADE_BY_RANK = {rank: grade.value for grade, rank in PIT_GRADE_ORDER.items()}
 
 
+_NO_FLAG = "\uffff"  # sorts after every quality flag; stands for "no non-ok flag"
+
+
 def _derive_one(comps: pd.DataFrame, spec: DerivedSpec) -> pd.DataFrame:
     """Derived rows for one spec, vectorised.
 
@@ -205,7 +208,9 @@ def _derive_one(comps: pd.DataFrame, spec: DerivedSpec) -> pd.DataFrame:
         "rank": g["rank"].max(),
         "synthetic": g["synthetic"].any(),
         "est": g["publication_time_estimated"].any(),
-        "nonok": g["nonok"].min(),
+        # min over str flags with NaN (= ok) mixed in fails in pandas; a high sentinel sorts last (D-060 fix).
+        "nonok": (lambda m: m.where(m != _NO_FLAG))(
+            best["nonok"].fillna(_NO_FLAG).groupby([best["event_time"], best["step"]], sort=True).min()),
         "geography": g["geography"].agg(lambda s: "+".join(sorted(set(s.astype(str))))),
     }).reset_index()
     complete = (st["n"] == len(spec.components)) & ~st["any_nan"]

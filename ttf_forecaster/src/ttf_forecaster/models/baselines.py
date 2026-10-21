@@ -308,7 +308,8 @@ class HAR(ForecastModel):
     name = "har"
     level = 0
     task = "volatility"
-    default_params: ClassVar[dict[str, Any]] = {"rv_columns": None, "log": False}
+    # log_floor: in logs, vols are floored at this value first (a zero-return day gives |r| = 0; D-060 amendment).
+    default_params: ClassVar[dict[str, Any]] = {"rv_columns": None, "log": False, "log_floor": None}
 
     def _validate_params(self) -> None:
         cols = self.params["rv_columns"]
@@ -323,8 +324,10 @@ class HAR(ForecastModel):
         ok = X[cols].notna().all(axis=1)
         Z, t = X.loc[ok, cols], y[ok]
         if self.params["log"]:
+            if self.params["log_floor"] is not None:
+                Z = Z.clip(lower=float(self.params["log_floor"]))
             if (Z <= 0).any().any() or (t <= 0).any():
-                raise ValueError("har log=True needs strictly positive vols")
+                raise ValueError("har log=True needs strictly positive vols (set log_floor)")
             Z, t = np.log(Z), np.log(t)
         self.means_: pd.Series = X[cols].median()
         self.coef_: pd.Series = hac_ols(Z.to_numpy(), t.to_numpy(), cols,
@@ -334,6 +337,8 @@ class HAR(ForecastModel):
         cols = self.required_columns()
         Z = X[cols].fillna(self.means_)
         if self.params["log"]:
+            if self.params["log_floor"] is not None:
+                Z = Z.clip(lower=float(self.params["log_floor"]))
             return np.exp(_linear_predict(self.coef_, np.log(Z.to_numpy()), cols))
         return _linear_predict(self.coef_, Z.to_numpy(), cols)
 
