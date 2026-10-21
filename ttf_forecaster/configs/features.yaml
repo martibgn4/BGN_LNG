@@ -52,14 +52,28 @@ families:
       jkm_hub: JKM                                       # curve hubs in configs/sources/bloomberg.yaml
       hh_hub: HH
       brent_hub: Brent
+      # Session-change horizon (sessions) for the jkm, netback and basis_<hub> columns (_chg5d).
+      change_sessions: 5
       # TTF - (slope * HH + constant): HH-indexed US FOB plus liquefaction/shipping/regas.
       # Illustrative desk-convention numbers, NOT estimated [CONFIRM with the desk].
       hh_slope: 1.15
       hh_constant_usd_mmbtu: 3.0
+      # Output column basis_<hub>_eur_mwh = hub - TTF (EUR/MWh). GBp/therm hubs convert with the
+      # per-session FX of fx_series_id (fx.eurgbp: GBP per EUR).
       basis_hubs:
-        NBP: {fx_series_id: fx.eurgbp.spot_gbp_per_eur}  # internal id NOT yet in sources config
+        NBP: {fx_series_id: fx.eurgbp.spot_gbp_per_eur}
         THE: {}
         PEG: {}
+        PSV: {}
+        PVB: {}
+        VTP: {}
+      # D-054 PNX liquidity rule, fixed before any result: a settle is NaN when below
+      # min_settle_eur_mwh, or when it is part of a run of >= max_identical_sessions sessions each
+      # equal to the previous session's settle (all sessions of the run). Not tuned afterwards.
+      pnx_liquidity:
+        hubs: [PEG, PSV, PVB, VTP]
+        min_settle_eur_mwh: 0.5
+        max_identical_sessions: 5
 
   calendar:
     enabled: true

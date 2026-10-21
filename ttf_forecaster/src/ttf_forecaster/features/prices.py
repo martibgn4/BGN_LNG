@@ -546,6 +546,10 @@ def build_curve_features(
 # cross_commodity family
 # ---------------------------------------------------------------------------------------------
 
+# Level columns that also get a ``_chg{k}d`` session change (D-054 Amendment 1). The basis
+# columns ``basis_<hub>_eur_mwh`` are added to this set by name prefix in the builder.
+CHANGE_BASES = ("jkm_minus_ttf_usd_mmbtu", "ttf_minus_hh_netback_usd_mmbtu")
+
 
 def observation_by_date(
     observations: pd.DataFrame, series_id: str, *,
@@ -567,14 +571,84 @@ def observation_by_date(
     return df.set_index("date")[["value", "available_time"]], g
 
 
+def pnx_run_flags(values: np.ndarray, max_identical: int) -> tuple[np.ndarray, np.ndarray]:
+    """PNX run rule on one delivery month's settles, in session order (D-054 Amendment 1).
+
+    ``eq[i]`` = settle *i* equals the previous session's settle. Every session of a maximal run of
+    consecutive ``eq`` sessions with length >= ``max_identical`` is flagged. ``confirm[i]`` is the
+    position where that run first reaches ``max_identical`` (the first session at which the flag is
+    knowable); -1 where the session is not flagged by a run.
+    """
+    n = len(values)
+    flagged = np.zeros(n, dtype=bool)
+    confirm = np.full(n, -1, dtype=int)
+    eq = np.zeros(n, dtype=bool)
+    if n > 1:
+        eq[1:] = values[1:] == values[:-1]  # NaN compares False
+    i = 0
+    while i < n:
+        if not eq[i]:
+            i += 1
+            continue
+        j = i
+        while j + 1 < n and eq[j + 1]:
+            j += 1
+        if j - i + 1 >= max_identical:
+            flagged[i:j + 1] = True
+            confirm[i:j + 1] = i + max_identical - 1
+        i = j + 1
+    return flagged, confirm
+
+
+def apply_pnx_liquidity(prep: pd.DataFrame, *, min_eur_mwh: float,
+                        max_identical: int) -> pd.DataFrame:
+    """Liquidity filter for PEG/PSV/PVB/VTP monthly settles (D-054 Amendment 1, fixed rule).
+
+    A settle is set to NaN when it is below ``min_eur_mwh``, or when it belongs to a run of
+    ``max_identical`` or more sessions each equal to the previous session's settle (see
+    :func:`pnx_run_flags`). A run is only knowable once its ``max_identical``-th session is
+    published, so every session of a run keeps its value out of the features until that session's
+    publication: its ``available_time`` becomes the later of its own and the confirming session's.
+    That is conservative (no feature can use a run before it is identifiable).
+
+    Args:
+        prep: :func:`prepare_curve` output (one row per trade date and delivery month, EUR/MWh).
+    """
+    out = prep.sort_values(["month", "date"], kind="mergesort").reset_index(drop=True)
+    vals = out["value"].to_numpy(dtype=float).copy()
+    av = pd.to_datetime(out["available_time"], utc=True).reset_index(drop=True)
+    flagged = np.zeros(len(out), dtype=bool)
+    src = np.arange(len(out))  # row whose availability governs each row
+    for pos in out.groupby("month", sort=False).indices.values():
+        f, c = pnx_run_flags(vals[pos], max_identical)
+        flagged[pos] = f
+        src[pos] = np.where(c >= 0, pos[np.clip(c, 0, None)], pos)
+    below = vals < min_eur_mwh  # NaN compares False
+    vals[flagged | below] = np.nan
+    gov = av.iloc[src].reset_index(drop=True)
+    out["value"] = vals
+    out["available_time"] = pd.concat([av, gov], axis=1).max(axis=1, skipna=False)
+    return out
+
+
 def _hub_at(curves: pd.DataFrame, hub: str, keys: pd.MultiIndex,
-            allowed: frozenset[str] | None) -> tuple[pd.Series, pd.Series, str | None, str]:
-    """Settle of ``hub`` at (date, delivery month) keys, its per-date availability, unit, grade."""
+            allowed: frozenset[str] | None,
+            liquidity: Mapping[str, Any] | None = None,
+            ) -> tuple[pd.Series, pd.Series, str | None, str]:
+    """Settle of ``hub`` at (date, delivery month) keys, its per-date availability, unit, grade.
+
+    ``liquidity`` (the ``pnx_liquidity`` params) is applied to the hubs it lists.
+    """
     prep = prepare_curve(curves, hub, allowed_grades=allowed)
     if prep.empty:
         nan = pd.Series(np.nan, index=keys)
         return nan, pd.Series(pd.NaT, index=keys, dtype="datetime64[ns, UTC]"), None, "A"
     unit = _single_unit(prep, hub)
+    if liquidity is not None and hub in set(liquidity["hubs"]):
+        if unit != "EUR/MWh":
+            raise UnitError(f"{hub}: PNX liquidity rule is defined on EUR/MWh, found {unit!r}")
+        prep = apply_pnx_liquidity(prep, min_eur_mwh=float(liquidity["min_settle_eur_mwh"]),
+                                   max_identical=int(liquidity["max_identical_sessions"]))
     s = prep.set_index(["date", "month"])["value"]
     if s.index.duplicated().any():
         raise DataError(f"{hub}: duplicate (trade date, delivery month) rows")
@@ -584,27 +658,53 @@ def _hub_at(curves: pd.DataFrame, hub: str, keys: pd.MultiIndex,
     return val, pd.to_datetime(avail, utc=True), unit, _grade(prep)
 
 
+def _combined_availability(avs: list[np.ndarray]) -> pd.Series:
+    """Latest of the component availabilities per session; NaT if any component is missing."""
+    return pd.DataFrame({i: pd.to_datetime(a, utc=True) for i, a in enumerate(avs)}).max(
+        axis=1, skipna=False)
+
+
+def session_change(x: np.ndarray, av: pd.Series, front: pd.DatetimeIndex, k: int,
+                   ) -> tuple[np.ndarray, pd.Series]:
+    """``x_t - x_{t-k}`` over TTF sessions, and its availability (later of the two rows).
+
+    NaN where the TTF front delivery month differs between t and t-k: a spread taken across a
+    front roll compares two different delivery months and is never used (the rule for level
+    differences across a roll, ``front_return_series``).
+    """
+    s = pd.Series(np.asarray(x, dtype=float))
+    m = pd.Series(pd.DatetimeIndex(front))
+    chg = (s - s.shift(k)).where(m.eq(m.shift(k)))
+    avail = pd.concat([av.reset_index(drop=True), av.reset_index(drop=True).shift(k)],
+                      axis=1).max(axis=1, skipna=False)
+    return chg.to_numpy(dtype=float), avail
+
+
 def build_cross_commodity_features(
     bundle: DataBundle, origins: pd.DatetimeIndex, params: Mapping[str, Any]
 ) -> pd.DataFrame:
-    """``cross_commodity`` family: session-paired spreads vs the TTF front month.
+    """``cross_commodity`` family: session-paired spreads vs the TTF front month (D-054).
 
     Every cross price is taken for the **same delivery month** as the TTF front on the same local
-    session date, and the pair is usable at the max publication time of its components.
+    session date, and the pair is usable at the max publication time of its components (JKM, HH and
+    Brent close after the TTF settlement, so the same-date pair is usable at the next session, PIT
+    policy §4). Columns (prefixed ``cross_commodity__``):
 
-    Columns:
         jkm_minus_ttf_usd_mmbtu: JKM - TTF (TTF converted with same-session EURUSD).
-        ttf_minus_hh_cost_usd_mmbtu: TTF - (hh_slope * HH + hh_constant): an HH-indexed US LNG
-            delivered-cost spread; slope/constant are config assumptions [CONFIRM].
+        ttf_minus_hh_netback_usd_mmbtu: TTF - (hh_slope * HH + hh_constant): HH-indexed US LNG
+            netback; slope/constant are config assumptions [CONFIRM].
         ttf_pct_brent: 100 * TTF(USD/MMBtu) / Brent(USD/bbl), oil-indexation "slope" in %.
-        <hub>_minus_ttf_eur_mwh: inter-hub basis for each configured hub (NBP/THE/PEG...).
+        basis_<hub>_eur_mwh: hub minus TTF in EUR/MWh for each configured ``basis_hubs`` entry.
+        <name>_chg{k}d: ``k``-session change of the jkm, netback and basis columns (same front only).
 
-    Missing inputs give NaN columns (logged), never zeros.
+    Missing inputs give NaN (logged), never zeros.
     """
     idx = as_origin_index(origins)
     p = dict(params)
     allowed = _allowed(p)
     stale = _staleness(p)
+    liquidity = p.get("pnx_liquidity") or None
+    k = int(p.get("change_sessions", 5))
     curves = visible_curves(bundle.curves, idx, p)
     fx_ids = [str(p["eurusd_series_id"])] + [
         str((c or {}).get("fx_series_id")) for c in (p.get("basis_hubs") or {}).values()
@@ -614,8 +714,8 @@ def build_cross_commodity_features(
     ttf_grade = str(ttf.attrs.get("pit_grade", "A"))
     base = ttf.set_index("date")
     dates = pd.DatetimeIndex(base.index)
-    keys = pd.MultiIndex.from_arrays([dates, pd.DatetimeIndex(base["front_month"])],
-                                     names=["date", "month"])
+    front = pd.DatetimeIndex(base["front_month"])
+    keys = pd.MultiIndex.from_arrays([dates, front], names=["date", "month"])
     ttf_eur = base["front_settle"].to_numpy(dtype=float)
     ttf_av = pd.to_datetime(base["available_time"], utc=True).to_numpy()
 
@@ -637,9 +737,9 @@ def build_cross_commodity_features(
                                           usd_av], [jg, ttf_grade, g_usd])
     hh, hh_av, hu, hg = _hub_at(curves, str(p.get("hh_hub", "HH")), keys, allowed)
     need(hu, "USD/MMBtu", "HH")
-    cost = float(p["hh_slope"]) * hh.to_numpy() + float(p["hh_constant_usd_mmbtu"])
-    results["ttf_minus_hh_cost_usd_mmbtu"] = (ttf_usd - cost, [hh_av.to_numpy(), ttf_av, usd_av],
-                                              [hg, ttf_grade, g_usd])
+    netback = float(p["hh_slope"]) * hh.to_numpy() + float(p["hh_constant_usd_mmbtu"])
+    results["ttf_minus_hh_netback_usd_mmbtu"] = (
+        ttf_usd - netback, [hh_av.to_numpy(), ttf_av, usd_av], [hg, ttf_grade, g_usd])
     br, br_av, bu, bg = _hub_at(curves, str(p.get("brent_hub", "Brent")), keys, allowed)
     need(bu, "USD/bbl", "Brent")
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -647,7 +747,7 @@ def build_cross_commodity_features(
     results["ttf_pct_brent"] = (ratio, [br_av.to_numpy(), ttf_av, usd_av], [bg, ttf_grade, g_usd])
 
     for hub, cfg in (p.get("basis_hubs") or {}).items():
-        val, av, unit, g = _hub_at(curves, str(hub), keys, allowed)
+        val, av, unit, g = _hub_at(curves, str(hub), keys, allowed, liquidity)
         avs, grades = [av.to_numpy(), ttf_av], [g, ttf_grade]
         fx = None
         if unit is not None and _PRICE_UNITS.get(unit, ("EUR",))[0] != "EUR":
@@ -660,18 +760,24 @@ def build_cross_commodity_features(
             avs.append(pd.to_datetime(fxf["available_time"].reindex(dates), utc=True).to_numpy())
             grades.append(fg)
         eur = price_to_eur_mwh(val.to_numpy(), unit, fx) if unit else val.to_numpy()
-        results[f"{str(hub).lower()}_minus_ttf_eur_mwh"] = (eur - ttf_eur, avs, grades)
+        results[f"basis_{hub}_eur_mwh"] = (eur - ttf_eur, avs, grades)
 
     out = pd.DataFrame(index=idx)
     grades_out: dict[str, str] = {}
     et = _event_time(dates)
-    for name, (val, avs, grades) in results.items():
-        av = pd.DataFrame({i: pd.to_datetime(a, utc=True) for i, a in enumerate(avs)}).max(
-            axis=1, skipna=False)
-        fr = pd.DataFrame({"event_time": et, "available_time": av.to_numpy(), name: val})
+
+    def put(name: str, val: np.ndarray, av: pd.Series, grades: list[str]) -> None:
+        fr = pd.DataFrame({"event_time": et, "available_time": pd.DatetimeIndex(av), name: val})
         fr = fr.dropna(subset=[name, "available_time"])
         if fr.empty:
             log.info("cross_commodity: %s has no inputs in the bundle -> NaN", name)
         out[name] = align_to_origins(fr, idx, [name], max_staleness=stale)[name]
         grades_out[name] = worst_grade(grades).value
+
+    for name, (val, avs, grades) in results.items():
+        av = _combined_availability(avs)
+        put(name, val, av, grades)
+        if name in CHANGE_BASES or name.startswith("basis_"):
+            cval, cav = session_change(val, av, front, k)
+            put(f"{name}_chg{k}d", cval, cav, grades)
     return _finish(out, XC, grades_out)

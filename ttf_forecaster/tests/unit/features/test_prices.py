@@ -159,16 +159,16 @@ def test_cross_commodity_uses_next_session_rule(b: DataBundle) -> None:
     assert f["cross_commodity__jkm_minus_ttf_usd_mmbtu"].iloc[0] == pytest.approx(
         jkm_prev - ttf_usd)
     hh_prev = ttf_prev * 0.1 + 2.0
-    assert f["cross_commodity__ttf_minus_hh_cost_usd_mmbtu"].iloc[0] == pytest.approx(
+    assert f["cross_commodity__ttf_minus_hh_netback_usd_mmbtu"].iloc[0] == pytest.approx(
         ttf_usd - (1.15 * hh_prev + 3.0))
     # NBP publishes same day but its GBP FX next day -> also session d-1
     nbp_eur = ttf_prev * 7.0 / 100.0 * MMBTU_PER_MWH * 10.0 / gbp[d_prev]
-    assert f["cross_commodity__nbp_minus_ttf_eur_mwh"].iloc[0] == pytest.approx(
+    assert f["cross_commodity__basis_NBP_eur_mwh"].iloc[0] == pytest.approx(
         nbp_eur - ttf_prev)
     # THE is EUR and published same day -> session d itself
-    assert f["cross_commodity__the_minus_ttf_eur_mwh"].iloc[0] == pytest.approx(1.5)
+    assert f["cross_commodity__basis_THE_eur_mwh"].iloc[0] == pytest.approx(1.5)
     assert s.at[d_same, "front_settle"] != ttf_prev
-    assert f["cross_commodity__peg_minus_ttf_eur_mwh"].isna().all()
+    assert f["cross_commodity__basis_PEG_eur_mwh"].isna().all()
 
 
 def test_price_to_eur_mwh_units() -> None:
