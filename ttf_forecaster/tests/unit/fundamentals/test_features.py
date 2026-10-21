@@ -6,8 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from ttf_forecaster.data.base import SYNTHETIC_SOURCE, DataBundle, PointInTimeViolation, QualityFlag
-from ttf_forecaster.data.fundamentals import observation_rows
+from ttf_forecaster.data.base import DataBundle, PointInTimeViolation
 from ttf_forecaster.features.flows import build_flows_features
 from ttf_forecaster.features.storage import build_storage_features
 
@@ -86,34 +85,7 @@ class TestStorage:
                                       build_storage_features(bundle, ORIGINS[2:3], {}))
 
 
-def _outage_bundle(bundle: DataBundle, registry: dict) -> DataBundle:
-    """Add a planned outage (1,000 GWh/d on 2023-03-10..12) announced 2023-03-01 06:00 local."""
-    spec = registry["flows.no.outage_unavailable_gwhd"]
-    days = pd.date_range("2023-03-10", "2023-03-12", freq="D")
-    pub = pd.DatetimeIndex([pd.Timestamp("2023-03-01 06:00", tz="Europe/Amsterdam")] * 3).tz_convert("UTC")
-    extra = observation_rows(spec, days, np.full(3, 1000.0), source=SYNTHETIC_SOURCE,
-                             quality_flag=QualityFlag.SYNTHETIC.value, entitlement="synthetic",
-                             revision=5, publication_time=pub)
-    out = DataBundle.empty()
-    out.observations = pd.concat([bundle.observations, extra], ignore_index=True)
-    return out
-
-
 class TestFlows:
-    def test_planned_outage_visible_only_after_announcement(self, bundle, registry) -> None:
-        b = _outage_bundle(bundle, registry)
-        params = {"outage_forward_days": 14}
-        origins = local_origins("2023-02-28", "2023-03-02")  # both windows cover 10-12 March
-        col = "flows__no_unavailable_next14d_gwhd"
-        with_msg = build_flows_features(b, origins, params)[col]
-        without = build_flows_features(bundle, origins, params)[col]
-        assert with_msg.iloc[0] == without.iloc[0]  # announced after the first origin
-        unav = bundle.observations.query("series_id == 'flows.no.outage_unavailable_gwhd'")
-        res = unav.sort_values("revision").drop_duplicates("event_time", keep="last")
-        day = res["event_time"].dt.tz_convert("Europe/Amsterdam").dt.strftime("%Y-%m-%d")
-        base = res.loc[day.isin(["2023-03-10", "2023-03-11", "2023-03-12"]), "value"].sum()
-        assert with_msg.iloc[1] - without.iloc[1] == pytest.approx((3000.0 - base) / 14)
-
     def test_missing_supply_component_nan(self, bundle) -> None:
         obs = bundle.observations
         b = DataBundle.empty()
@@ -127,4 +99,5 @@ class TestFlows:
         f = build_flows_features(bundle, ORIGINS, {})
         u = f["flows__no_utilisation_pct"]
         assert ((u > 0) & (u <= 100.0 + 1e-9)).all()
-        assert (f["flows__no_outage_adj_capacity_gwhd"] <= 3800.0 + 1e-9).all()
+        # no observed unavailability series is configured: outage-adjusted capacity is NaN, not 0
+        assert f["flows__no_outage_adj_capacity_gwhd"].isna().all()

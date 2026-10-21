@@ -77,6 +77,8 @@ families:
   # Families owned by other agents: the orchestrator enables each after checking conformance with
   # the builder contract in features/registry.py.
   storage: {enabled: false, params: {}}
+  # D-055: flows wired to store series but LEFT DISABLED: tests/unit/features/test_build_features.py
+  # pins the enabled family set and fails with flows on (that test is outside the flows area).
   flows: {enabled: false, params: {}}
   lng: {enabled: false, params: {}}
   weather: {enabled: false, params: {}}
@@ -100,7 +102,10 @@ families:
           inputs: {cold: weather__hdd_rev_d1_5, storage: storage__deviation_pct_pts}
           active_months: [10, 11, 12, 1, 2, 3]       # 0 outside the heating season
         norway_outage_x_low_storage:
-          enabled: false            # no Gassco UMM data source exists yet
+          # D-055: the flows input now exists but is NaN on every backtest origin (the outage sheet
+          # starts 2026-10-20), and its storage input needs the storage family, which is disabled.
+          # Stays off until both hold.
+          enabled: false
           inputs: {outage: flows__no_unavailable_next7d_gwhd, storage: storage__deviation_pct_pts}
         residual_load_x_gas_below_switch:
           inputs: {residual_load: power__de_residual_load_rev_gw, gas_minus_switch: power__gas_minus_switch_eur_mwh}
