@@ -1009,3 +1009,42 @@ Supersedes 9c: the user supplied new keys (2026-10-20), all 15 verified with TPD
     decided, do not compare the two series on the same day.
   - 7-day means: correlation 0.94 at zero lag (smoothing removes the timing offset).
 - **Side table** is the source of truth; the daily series are derived from it.
+
+## 12. Energy forecasts (EFOR), BSRCH COMDTY:MODEL (D-057, 2026-10-21)
+
+**Source.** The user's workbook `BBG_EU_power_forecasts.xlsx` (Downloads, 2026-10-21). Only its formulas and cached values were
+read (openpyxl, no macro run, no recalculation). Every tab builds one call:
+`=@BSRCH("COMDTY:MODEL", "model=..", "location=..", "weather_model=ECMWF|GFS", "subtype=Deterministic|Ensemble",
+"ensemble_type=Mean", "provider=..", "weather_publication_date=LATEST|<init>", "tz_name=UTC")`. The workbook's COVER tab
+lists the (model, location, provider) catalogue and notes that "historical forecasts are available 10 days back".
+
+**Coverage, measured through the Python API (xbbg `blp.bsrch`, 992 calls, 2026-10-21).** 6 models x 31 European locations x
+providers x weather models x subtypes. Exactly 173 variants (52 series) return rows, matching the COVER catalogue; every other
+location returns 0 rows.
+
+| Model (unit) | Provider | Locations |
+|---|---|---|
+| Wind_Generation (KW, stored MW) | Bloomberg | DE, GB |
+| Wind_Generation | Digital_Engineering | AT BE CH CZ DK ES FI FR IE IT NL NO PL PT RO SE TR |
+| Solar_Generation (MW) | Bloomberg | DE, GB (ensemble DE only) |
+| Solar_Generation | Digital_Engineering | AT BE CH CZ ES FR IT NL PT |
+| Gross_Power_Demand (MW, 15-min) | Bloomberg | **DE, FR, GB only** (ensemble DE, GB) |
+| Gas_Consumption_ResCom (Mcm/d, daily) | Bloomberg | AT BE CZ DE FR GB IT NL SK |
+| HydroBalance (GWh, ensemble only) | Wattsight | AT CH DE FI FR IT NO RO SE |
+| Embedded_Wind_Generation (KW) | Bloomberg | GB |
+
+There are **no** forecasts of gas-, coal- or nuclear-fired generation, and no load forecast outside DE/FR/GB.
+The registry is `configs/sources/bloomberg_efor.yaml`.
+
+**Vintages.** `weather_publication_date` is the weather-model init time, not a publication time. The ECMWF 00Z request returns a
+curve that starts at 07:00 (GFS 00Z at 05:00), so it is the 00Z run, not the latest run published by 00:00. ECMWF runs at
+00/12Z and GFS at 00/06/12/18Z. Runs are served back about 9.5 days: 2026-10-11T12 was the oldest on 2026-10-21 at 08 UTC, and
+older inits return 0 rows. A run re-requested later returned identical values. So the source gives genuine vintages, but only
+from about 9.5 days before the first pull: **no backtest history**.
+
+**PIT.** FORECAST rows: issue = init, publication = init + 9 h (ECMWF) / + 6 h (GFS), `publication_time_estimated` = true,
+grade A. The lags are ASSUMED (CONFIRM): first reported time + 2 h / + 1 h. Sensitivity to them is not run.
+
+**Daily accumulation.** `scripts/run_daily_snapshot.py` pulls every served init not yet stored (one batch per weather model,
+subtype and init). A missed day is recovered on the next run while its inits are still served. A batch with empty variants
+younger than 24 h is retried, not written. Options: `--skip-efor`.

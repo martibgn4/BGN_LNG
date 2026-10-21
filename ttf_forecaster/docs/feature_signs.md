@@ -55,4 +55,52 @@ information in the criterion-3 twin (H0):
 
 ## Amendments
 
-(none)
+### Amendment 1 · 2026-10-21 · new columns from the real-data wiring (orchestrator), before any real-data run on them
+
+Fixed before the wiring code exists and before any result on these columns. Column names are binding: a
+column that cannot be built is left out and reported, never renamed or re-signed. Signs follow the same
+conventions as the table above (surprise/update at the origin; levels ≈ 0).
+
+**Cross-commodity and LNG (D-054)**
+
+| Feature | Return | M1–M2 | Mechanism | Notes |
+|---|---|---|---|---|
+| `cross_commodity__jkm_minus_ttf_usd_mmbtu` (+ `_chg5d`) | + | + | Asia premium pulls flexible cargoes away | price-derived (H0 twin); stands in for the Spark arb, which is not in the store |
+| `cross_commodity__ttf_minus_hh_netback_usd_mmbtu` (+ `_chg5d`) | − | − | TTF rich to the US netback attracts US cargoes | price-derived; netback constants are [CONFIRM] |
+| `cross_commodity__brent_*` | none | none | oil indexation is weak and lagged | no defensible sign |
+| `cross_commodity__basis_<hub>_eur_mwh` (+ `_chg5d`), hub ∈ NBP, THE, PEG, PSV, PVB, VTP; hub minus TTF | none | none | relative value between hubs | price-derived; PNX hubs pass the liquidity filter below first |
+| `lng__imports_nwe_mcm_7d_vs_normal`, `lng__imports_eu_mcm_28d_vs_normal` | − | − | delivered LNG above the seasonal normal loosens supply | grade B; normal from prior gas years only; NaN before the ES/FR truncation dates where they are in the region |
+| `lng__imports_nwe_mcm_7d_surprise` (last 7 d minus the mean of the 28 d before) | − | − | supply surprise | grade B |
+| `lng__imports_nwe_cargoes_7d` | ≈0 | ≈0 | level, mostly priced | control |
+| `lng__freight_blng*_chg5d` | none | none | freight moves the arb both ways | no defensible sign |
+
+**PNX liquidity filter (fixed rule, D-054):** a PEG, PSV, PVB or VTP monthly settle is NaN when it is below
+0.5 EUR/MWh, or equal to the previous session's settle for 5 or more consecutive sessions (each of those
+sessions). Not tuned afterwards.
+
+**Flows and balance (D-055)**
+
+| Feature | Return | M1–M2 | Mechanism | Notes |
+|---|---|---|---|---|
+| `flows__no_flow_chg_{1,5}d_gwhd` | − | − | more Norwegian supply loosens the prompt | existing builder column; mapped to the measured exit flow |
+| `flows__supply_surprise_gwhd`, `flows__supply_cum_dev_30d_twh` | − | − | supply above recent/normal | existing columns; supply = Norway exit + LNG send-out |
+| `flows__ru_to_eu_mcmd_chg5d` | − | − | Russian pipeline supply change | grade B; near zero after 2022 |
+| `flows__nl_production_chg5d_mcmd` | − | − | domestic supply change | grade B |
+| `flows__demand_fr_total_vs_normal_gwhd`, `flows__demand_be_total_vs_normal_mcmd` | + | + | demand above the seasonal normal tightens | grade B; normal from prior gas years only |
+| `flows__no_unavailable_next7d_gwhd` | + | + | announced Norwegian loss | from the outage-sheet forecast (planned + unplanned); exists only from 2026-10-20, so NaN in every backtest |
+
+**Power (D-056)**
+
+| Feature | Return | M1–M2 | Mechanism | Notes |
+|---|---|---|---|---|
+| `power__gas_burn_vs_normal_gwhd` (DE, FR, IT, ES, GB, NL gas-fired generation / burn) | + | + | more gas burn tightens | grade B; normal from prior years |
+| `power__de_wind_fc_anom_gw`, `power__de_solar_fc_anom_gw` | − | − | renewables displace gas | from the TSO forecasts in the store |
+| `power__de_residual_load_obs_anom_gw` (load actual minus wind and solar actual, vs normal) | + | + | more thermal call | observed, not a forecast; grade B |
+| `power__fr_nuclear_avail_anom_gw` | − | − | as the table above | outage history is one rolling year only |
+| `power__de_gas_unavail_next7d_gw` | − | − | gas plant outages cut gas burn | BSRCH plan; exists from 2026-10-13 only |
+| `power__de_coal_lignite_unavail_next7d_gw` | + | + | coal/lignite outages shift burn to gas | as above |
+| `power__hydro_reservoir_anom_pct_fr` | − | weak | as the table above | |
+| `power__de_da_*`, spark/dark/switch columns | — | — | price-derived (H0 twin) | as listed above |
+
+**Unchanged:** `power__de_residual_load_rev_gw` stays NaN until a national German load forecast exists (open
+user input); it is not proxied by one TSO's forecast.

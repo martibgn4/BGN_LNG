@@ -37,7 +37,7 @@ amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `
 ## Next steps (in order)
 1. **Commit the work** on a branch, once the user approves. Data stays ignored.
 2. **Schedule** `scripts/run_daily_snapshot.bat` (wraps the .py, logs to `data/live/logs/`; exits 2 with a clear message if the Terminal is not logged in, D-053): outages, BQL weather (needs Excel) and the LNG fleet.
-   The user decides; the Task Scheduler command is in `docs/bloomberg_discovery.md` §8.
+   SCHEDULED 2026-10-20 as the Claude Code scheduled task `ttf-daily-snapshot` (daily 18:00 local, app must be open; Auto mode). The Windows Task Scheduler alternative is in `docs/bloomberg_discovery.md` §8.
 3. **Wire the new data into the features:** flows/balance, cross-commodity basis, LNG (imports,
    arrivals), power (generation, load, spreads, nuclear availability), BQL weather; plus the PNX
    liquidity filter and the Nordpool `gen_gas_mw` bad print (44 GW).

@@ -1,4 +1,4 @@
-"""Daily snapshot: today's BSRCH power-outage snapshot (FR, DE, NORDPOOL) and today's BQL weather forecasts.
+"""Daily snapshot: BSRCH power-outage snapshot (FR, DE, NORDPOOL), BQL weather forecasts, LNG fleet, EFOR forecast runs.
 
     python scripts/run_daily_snapshot.py                       # outages + BQL weather (BQL skipped without Excel)
     python scripts/run_daily_snapshot.py --skip-bql            # outages only
@@ -27,7 +27,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from ttf_forecaster.data import bql_excel  # noqa: E402
+from ttf_forecaster.data import bql_excel, efor  # noqa: E402
 from ttf_forecaster.data.bloomberg import BloombergConfig  # noqa: E402
 from ttf_forecaster.data.outages import LiveOutageAdapter  # noqa: E402
 from ttf_forecaster.data.storage import ParquetStore  # noqa: E402
@@ -37,6 +37,7 @@ from ttf_forecaster.pipelines.daily_snapshot import (  # noqa: E402
     excel_available,
     run_daily,
 )
+from ttf_forecaster.pipelines import efor as efor_pipe  # noqa: E402
 from ttf_forecaster.pipelines import fleet  # noqa: E402
 from ttf_forecaster.pipelines.outages import pull_snapshot  # noqa: E402
 from ttf_forecaster.settings import load_config  # noqa: E402
@@ -58,6 +59,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--skip-bql", action="store_true", help="do not pull BQL weather")
     ap.add_argument("--skip-fleet", action="store_true", help="do not take the LNG fleet snapshot (BSRCH COMDTY:SHIP)")
+    ap.add_argument("--skip-efor", action="store_true",
+                    help="do not pull the EFOR power/gas forecast runs (BSRCH COMDTY:MODEL)")
     ap.add_argument("--extra-as-of", action="append", default=[], metavar="YYYY-MM-DD",
                     help="also take an outage snapshot for this past as-of date (repeatable)")
     args = ap.parse_args(argv)
@@ -95,6 +98,12 @@ def main(argv: list[str] | None = None) -> int:
                                                        request_time=ts)
     else:
         report["today lng_fleet"] = "skipped: --skip-fleet"
+    if not args.skip_efor:
+        # EFOR forecast runs (D-057): every served init not yet stored (~9.5 days back), idempotent per batch.
+        efor_adapter = efor.LiveEforAdapter(outage_cfg, efor.load_efor_config(str(cfg_dir)))
+        report["today efor"] = efor_pipe.pull_window(store, efor_adapter, now=ts)
+    else:
+        report["today efor"] = "skipped: --skip-efor"
     for k, v in report.items():
         print(f"{k}: {v}", flush=True)
     return 0

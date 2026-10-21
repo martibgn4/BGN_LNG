@@ -1,0 +1,714 @@
+# Bloomberg Energy Forecasts (EFOR<GO>) through BSRCH COMDTY:MODEL (D-057). Read by data/efor.py only.
+#
+# PROVENANCE: the user-supplied workbook BBG_EU_power_forecasts.xlsx (2026-10-21; formulas only were read, no macro run):
+# =@BSRCH("COMDTY:MODEL", "model=..", "location=..", "weather_model=ECMWF|GFS", "subtype=Deterministic|Ensemble",
+#         "ensemble_type=Mean", "provider=..", "weather_publication_date=LATEST|<init ISO>", "tz_name=UTC").
+# Verified through the Python API (xbbg blp.bsrch) on 2026-10-21 for 6 models x 31 European locations x providers x
+# weather models x subtypes (992 calls): exactly the 173 variants below return rows; every other country returns 0 rows.
+#
+# Measured 2026-10-21:
+# * weather_publication_date = the weather-model INIT time: the 00Z ECMWF request returns a curve starting init+7h,
+#   GFS init+5h. ECMWF runs 00/12Z, GFS 00/06/12/18Z (workbook note). Only those init hours are requested.
+# * Vintages: runs are served back about 9.5 days (2026-10-11T12 was the oldest on 2026-10-21 08 UTC); older -> 0 rows.
+#   A re-requested run returned identical values. So history starts at the first pull (no backtest history).
+# * Units are in the column header; KW is converted to MW (x 0.001).
+#
+# PIT: FORECAST rows, issue_time = init, publication_time = init + publication_lag_hours (ASSUMED, not measured:
+# ECMWF 9h, GFS 6h; the first reported time is init+7h / init+5h), publication_time_estimated = true, grade A.
+# There is no ticker: ticker and field are null, so the ticker adapter refuses these series.
+efor:
+  domain: COMDTY:MODEL
+  lookback_days: 9
+  init_hours: {ECMWF: [0, 12], GFS: [0, 6, 12, 18]}
+  publication_lag_hours: {ECMWF: 9, GFS: 6}   # ASSUMED (CONFIRM)
+  ensemble_type: Mean
+  tz_name: UTC
+  models:
+    Wind_Generation: {quantity: wind_gen_mw, unit: MW, vendor_unit: KW}
+    Solar_Generation: {quantity: solar_gen_mw, unit: MW, vendor_unit: MW}
+    Gross_Power_Demand: {quantity: load_mw, unit: MW, vendor_unit: MW}
+    Gas_Consumption_ResCom: {quantity: gas_rescom_mcmd, unit: MCM/d, vendor_unit: Mcm/d}
+    HydroBalance: {quantity: hydro_balance_gwh, unit: GWh, vendor_unit: GWh}
+    Embedded_Wind_Generation: {quantity: embedded_wind_gen_mw, unit: MW, vendor_unit: KW}
+  providers:
+    Bloomberg: bbg
+    Digital_Engineering: dige
+    Wattsight: wattsight
+
+series:
+  efor.gb.embedded_wind_gen_bbg_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: GB
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Embedded_Wind_Generation, location: GB, provider: Bloomberg, variants: [ECMWF/Deterministic, GFS/Deterministic]}
+    provenance: "BSRCH COMDTY:MODEL model=Embedded_Wind_Generation location=GB provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.at.gas_rescom_bbg_mcmd:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MCM/d
+    frequency: hourly
+    geography: AT
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Gas_Consumption_ResCom, location: AT, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Gas_Consumption_ResCom location=AT provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.be.gas_rescom_bbg_mcmd:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MCM/d
+    frequency: hourly
+    geography: BE
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Gas_Consumption_ResCom, location: BE, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Gas_Consumption_ResCom location=BE provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.cz.gas_rescom_bbg_mcmd:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MCM/d
+    frequency: hourly
+    geography: CZ
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Gas_Consumption_ResCom, location: CZ, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Gas_Consumption_ResCom location=CZ provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.de.gas_rescom_bbg_mcmd:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MCM/d
+    frequency: hourly
+    geography: DE
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Gas_Consumption_ResCom, location: DE, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Gas_Consumption_ResCom location=DE provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.fr.gas_rescom_bbg_mcmd:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MCM/d
+    frequency: hourly
+    geography: FR
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Gas_Consumption_ResCom, location: FR, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Gas_Consumption_ResCom location=FR provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.gb.gas_rescom_bbg_mcmd:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MCM/d
+    frequency: hourly
+    geography: GB
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Gas_Consumption_ResCom, location: GB, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Gas_Consumption_ResCom location=GB provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.it.gas_rescom_bbg_mcmd:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MCM/d
+    frequency: hourly
+    geography: IT
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Gas_Consumption_ResCom, location: IT, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Gas_Consumption_ResCom location=IT provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.nl.gas_rescom_bbg_mcmd:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MCM/d
+    frequency: hourly
+    geography: NL
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Gas_Consumption_ResCom, location: NL, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Gas_Consumption_ResCom location=NL provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.sk.gas_rescom_bbg_mcmd:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MCM/d
+    frequency: hourly
+    geography: SK
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Gas_Consumption_ResCom, location: SK, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Gas_Consumption_ResCom location=SK provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.de.load_bbg_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: DE
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Gross_Power_Demand, location: DE, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Gross_Power_Demand location=DE provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.fr.load_bbg_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: FR
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Gross_Power_Demand, location: FR, provider: Bloomberg, variants: [ECMWF/Deterministic, GFS/Deterministic]}
+    provenance: "BSRCH COMDTY:MODEL model=Gross_Power_Demand location=FR provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.gb.load_bbg_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: GB
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Gross_Power_Demand, location: GB, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Gross_Power_Demand location=GB provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.at.hydro_balance_wattsight_gwh:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: GWh
+    frequency: hourly
+    geography: AT
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: HydroBalance, location: AT, provider: Wattsight, variants: [ECMWF/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=HydroBalance location=AT provider=Wattsight (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.ch.hydro_balance_wattsight_gwh:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: GWh
+    frequency: hourly
+    geography: CH
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: HydroBalance, location: CH, provider: Wattsight, variants: [ECMWF/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=HydroBalance location=CH provider=Wattsight (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.de.hydro_balance_wattsight_gwh:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: GWh
+    frequency: hourly
+    geography: DE
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: HydroBalance, location: DE, provider: Wattsight, variants: [ECMWF/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=HydroBalance location=DE provider=Wattsight (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.fi.hydro_balance_wattsight_gwh:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: GWh
+    frequency: hourly
+    geography: FI
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: HydroBalance, location: FI, provider: Wattsight, variants: [ECMWF/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=HydroBalance location=FI provider=Wattsight (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.fr.hydro_balance_wattsight_gwh:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: GWh
+    frequency: hourly
+    geography: FR
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: HydroBalance, location: FR, provider: Wattsight, variants: [ECMWF/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=HydroBalance location=FR provider=Wattsight (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.it.hydro_balance_wattsight_gwh:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: GWh
+    frequency: hourly
+    geography: IT
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: HydroBalance, location: IT, provider: Wattsight, variants: [ECMWF/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=HydroBalance location=IT provider=Wattsight (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.no.hydro_balance_wattsight_gwh:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: GWh
+    frequency: hourly
+    geography: NO
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: HydroBalance, location: NO, provider: Wattsight, variants: [ECMWF/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=HydroBalance location=NO provider=Wattsight (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.ro.hydro_balance_wattsight_gwh:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: GWh
+    frequency: hourly
+    geography: RO
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: HydroBalance, location: RO, provider: Wattsight, variants: [ECMWF/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=HydroBalance location=RO provider=Wattsight (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.se.hydro_balance_wattsight_gwh:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: GWh
+    frequency: hourly
+    geography: SE
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: HydroBalance, location: SE, provider: Wattsight, variants: [ECMWF/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=HydroBalance location=SE provider=Wattsight (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.at.solar_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: AT
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Solar_Generation, location: AT, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Solar_Generation location=AT provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.be.solar_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: BE
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Solar_Generation, location: BE, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Solar_Generation location=BE provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.ch.solar_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: CH
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Solar_Generation, location: CH, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Solar_Generation location=CH provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.cz.solar_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: CZ
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Solar_Generation, location: CZ, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Solar_Generation location=CZ provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.de.solar_gen_bbg_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: DE
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Solar_Generation, location: DE, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Solar_Generation location=DE provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.es.solar_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: ES
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Solar_Generation, location: ES, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Solar_Generation location=ES provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.fr.solar_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: FR
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Solar_Generation, location: FR, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Solar_Generation location=FR provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.gb.solar_gen_bbg_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: GB
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Solar_Generation, location: GB, provider: Bloomberg, variants: [ECMWF/Deterministic, GFS/Deterministic]}
+    provenance: "BSRCH COMDTY:MODEL model=Solar_Generation location=GB provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.it.solar_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: IT
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Solar_Generation, location: IT, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Solar_Generation location=IT provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.nl.solar_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: NL
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Solar_Generation, location: NL, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Solar_Generation location=NL provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.pt.solar_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: PT
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Solar_Generation, location: PT, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Solar_Generation location=PT provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.at.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: AT
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: AT, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=AT provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.be.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: BE
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: BE, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=BE provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.ch.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: CH
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: CH, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=CH provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.cz.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: CZ
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: CZ, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=CZ provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.de.wind_gen_bbg_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: DE
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: DE, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=DE provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.dk.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: DK
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: DK, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=DK provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.es.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: ES
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: ES, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=ES provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.fi.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: FI
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: FI, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=FI provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.fr.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: FR
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: FR, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=FR provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.gb.wind_gen_bbg_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: GB
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: GB, provider: Bloomberg, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=GB provider=Bloomberg (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.ie.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: IE
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: IE, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=IE provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.it.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: IT
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: IT, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=IT provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.nl.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: NL
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: NL, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=NL provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.no.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: NO
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: NO, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=NO provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.pl.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: PL
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: PL, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=PL provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.pt.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: PT
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: PT, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=PT provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.ro.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: RO
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: RO, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=RO provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.se.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: SE
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: SE, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=SE provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
+  efor.tr.wind_gen_dige_mw:
+    vendor: bloomberg_bsrch
+    ticker: null
+    field: null
+    unit: MW
+    frequency: hourly
+    geography: TR
+    status: known
+    pit_grade: A
+    publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
+    entitlement: licensed_bloomberg
+    efor: {model: Wind_Generation, location: TR, provider: Digital_Engineering, variants: [ECMWF/Deterministic, ECMWF/Ensemble, GFS/Deterministic, GFS/Ensemble]}
+    provenance: "BSRCH COMDTY:MODEL model=Wind_Generation location=TR provider=Digital_Engineering (user-supplied workbook; verified 2026-10-21, D-057)"
