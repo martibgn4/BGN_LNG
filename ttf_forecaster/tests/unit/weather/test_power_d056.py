@@ -1,7 +1,7 @@
 """D-056 power columns on SYNTHETIC frames (Amendment 1 of docs/feature_signs.md).
 
 Covers: gas burn (one rule per country, all countries on a day), observed residual load, the DE
-renewable normal built from the same forecast, the day-ahead visibility rule, BSRCH outage-plan
+renewable normal built from the same forecast, the stored publication of day-ahead forecasts, BSRCH outage-plan
 vintages, the Nordpool quality rule, grade C exclusion and a leakage canary. Nothing here is real data.
 """
 
@@ -33,7 +33,8 @@ def ev(days) -> pd.DatetimeIndex:  # the store's convention: local midnight, in 
     return pd.DatetimeIndex(days).tz_localize(AMS).tz_convert("UTC")
 
 
-def base_obs(*, de_gas_extra_2024: float = 0.0, load_extra_2024: float = 0.0) -> pd.DataFrame:
+def base_obs(*, de_gas_extra_2024: float = 0.0, load_extra_2024: float = 0.0,
+             fc_lag: pd.Timedelta = LAG_FC) -> pd.DataFrame:
     """Flat, prior-years-identical history; 2024 can be shifted for one series to create an anomaly."""
     parts = []
     for geo in ("de", "fr", "nl", "gb"):
@@ -50,11 +51,11 @@ def base_obs(*, de_gas_extra_2024: float = 0.0, load_extra_2024: float = 0.0) ->
     # Day-ahead forecasts are OBSERVATION rows in the store (they are not in the forecast partition).
     fc_days = pd.date_range("2018-01-01", "2024-01-25", freq="D")
     parts += [
-        make_obs("power.de.wind_onshore_fc_mw", ev(fc_days), 7000.0, LAG_FC, "MW"),
-        make_obs("power.de.wind_offshore_fc_mw", ev(fc_days), 3000.0, LAG_FC, "MW"),
-        make_obs("power.de.solar_fc_tennet_mw", ev(fc_days), 3000.0, LAG_FC, "MW"),
-        make_obs("power.de.solar_fc_50hertz_mw", ev(fc_days), 1000.0, LAG_FC, "MW"),
-        make_obs("power.de.solar_fc_amprion_mw", ev(fc_days), 1000.0, LAG_FC, "MW"),
+        make_obs("power.de.wind_onshore_fc_mw", ev(fc_days), 7000.0, fc_lag, "MW"),
+        make_obs("power.de.wind_offshore_fc_mw", ev(fc_days), 3000.0, fc_lag, "MW"),
+        make_obs("power.de.solar_fc_tennet_mw", ev(fc_days), 3000.0, fc_lag, "MW"),
+        make_obs("power.de.solar_fc_50hertz_mw", ev(fc_days), 1000.0, fc_lag, "MW"),
+        make_obs("power.de.solar_fc_amprion_mw", ev(fc_days), 1000.0, fc_lag, "MW"),
     ]
     return pd.concat(parts, ignore_index=True)
 
@@ -135,41 +136,31 @@ class TestGasBurn:
 
 
 # --------------------------------------------------------------------------------------------------
-# Renewables: the normal is the same forecast, and the day-ahead visibility rule
+# Renewables: the normal is the same forecast; day-ahead rows are visible only from their stored stamp
 # --------------------------------------------------------------------------------------------------
 
 
 class TestRenewables:
     def test_solar_normal_is_the_three_tso_forecast_not_the_national_actual(self) -> None:
-        f = run(base_bundle())
+        # SYNTHETIC world: day-ahead rows stamped 9h BEFORE delivery start, so the D+1 window is visible at
+        # a 19:00 origin. The store's own stamps (08:00 on D) never allow that; see the NaN test above.
+        early = base_obs(fc_lag=pd.Timedelta(hours=-9))
+        f = run(base_bundle(obs=early))
         assert f["power__de_solar_fc_anom_gw"].iloc[0] == pytest.approx(0.0, abs=1e-9)
         # national actual solar is wildly different; the anomaly must not move
-        obs = base_obs()
-        obs.loc[obs["series_id"] == "power.de.solar_gen_mw", "value"] = 0.0
-        g = run(base_bundle(obs=obs))
+        early.loc[early["series_id"] == "power.de.solar_gen_mw", "value"] = 0.0
+        g = run(base_bundle(obs=early))
         assert g["power__de_solar_fc_anom_gw"].iloc[0] == pytest.approx(0.0, abs=1e-9)
 
-    def test_wind_forecast_not_visible_before_the_day_ahead_rule_time(self) -> None:
-        # Delivery 16 Jan becomes visible at 15 Jan 18:00 Brussels (= 17:00 UTC).
-        o = pd.DatetimeIndex([pd.Timestamp("2024-01-15 16:00", tz=AMS),
-                              pd.Timestamp("2024-01-15 19:00", tz=AMS)])
+    def test_day_ahead_forecast_is_not_visible_before_its_stored_publication(self) -> None:
+        # Stored stamp of delivery day D is D 08:00 Amsterdam, so the D+1 window (the only window) is not
+        # visible at a 19:00 origin: the level and the anomaly are NaN, never a value from a later row.
+        o = pd.DatetimeIndex([pd.Timestamp("2024-01-15 19:00", tz=AMS),
+                              pd.Timestamp("2024-01-16 19:00", tz=AMS)])
         f = run(base_bundle(), o)
-        assert np.isnan(f["power__de_wind_fc_gw"].iloc[0])
-        assert f["power__de_wind_fc_gw"].iloc[1] == pytest.approx(10.0)
-
-    def test_rule_moves_the_first_vintage_and_never_a_later_revision_earlier(self) -> None:
-        fc = pd.DataFrame({
-            "series_id": ["power.de.wind_fc_gw", "power.de.wind_fc_gw"],
-            "valid_time": pd.DatetimeIndex(["2024-01-16", "2024-01-16"], tz="UTC"),
-            "issue_time": pd.DatetimeIndex(["2024-01-16 06:00", "2024-01-16 10:00"], tz="UTC"),
-            "publication_time": pd.DatetimeIndex(["2024-01-16 06:00", "2024-01-16 10:00"], tz="UTC"),
-            "revision": [0, 1], "value": [10.0, 11.0],
-        })
-        out = P.apply_day_ahead_visibility(fc, {"ids": ["power.de.wind_fc_gw"], "days": -1,
-                                                "time": "18:00", "tz": "Europe/Brussels"})
-        assert out["publication_time"].tolist() == [pd.Timestamp("2024-01-15 17:00", tz="UTC"),
-                                                    pd.Timestamp("2024-01-16 10:00", tz="UTC")]
-        assert out["issue_time"].tolist() == out["publication_time"].tolist()
+        assert f["power__de_wind_fc_gw"].isna().all()
+        assert f["power__de_wind_fc_anom_gw"].isna().all()
+        assert f["power__de_solar_fc_anom_gw"].isna().all()
 
 
 # --------------------------------------------------------------------------------------------------
@@ -281,21 +272,15 @@ class TestQualityRule:
 
 
 def test_leakage_canary_values_published_after_the_origin_do_not_move_features() -> None:
-    """Values that are NOT visible at the origin must not move the features. For the day-ahead TSO
-    forecasts 'visible' means the rule time (D-1 18:00 Brussels), not the stored delivery-day stamp."""
+    """Rows published after the origin must not move any D-056 feature (PIT policy section 6)."""
     cut = ORIG[0].tz_convert("UTC")
     b = base_bundle(obs=base_obs(de_gas_extra_2024=500.0, load_extra_2024=2000.0),
                     fc=_plan("2024-01-14", 6, 800.0, 200.0, 300.0, 700.0))
     b2 = bundle(b.observations.copy(), b.forecasts.copy())
     tso = ["power.de.wind_onshore_fc_mw", "power.de.wind_offshore_fc_mw", "power.de.solar_fc_tennet_mw",
            "power.de.solar_fc_50hertz_mw", "power.de.solar_fc_amprion_mw"]
-    is_tso = b2.observations["series_id"].isin(tso).to_numpy()
-    rows_tso = b2.observations.index[is_tso]
-    rule_time = (P.local_day(b2.observations.loc[rows_tso, "event_time"], AMS).tz_localize(None)
-                 + pd.Timedelta(days=-1, hours=18)).tz_localize("Europe/Brussels").tz_convert("UTC")
-    late_tso = rows_tso[np.asarray(rule_time > cut)]
-    late_other = b2.observations.index[~is_tso & (b2.observations["publication_time"] > cut).to_numpy()]
-    b2.observations.loc[late_tso.union(late_other), "value"] *= 3.0
+    late = b2.observations["publication_time"] > cut
+    b2.observations.loc[late, "value"] *= 3.0
     late_fc = b2.forecasts["publication_time"] > cut
     b2.forecasts.loc[late_fc, "value"] *= 3.0
     pd.testing.assert_frame_equal(run(b), run(b2))

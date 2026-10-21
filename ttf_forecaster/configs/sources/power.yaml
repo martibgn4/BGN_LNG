@@ -179,24 +179,13 @@ features:
       window_days: 30
       min_points: 30
       provenance: "Rule (k, window, min_points) fixed 2026-10-21 before any return was looked at. Motivation: power.nordpool.gen_gas_mw = 44,241 MW on 2020-02-26 and 15,499 MW on 2020-02-27 against a seasonal baseline of about 1 GW (Nordic gas output is far below that). Scope chosen from the counts above, not from returns; a tuning step, flagged for review."
-  # Day-ahead wind/solar forecasts (D-056). The store stamps the day-ahead value for delivery day D at
-  # D 08:00 (Bloomberg update time NOT measured; bloomberg_power.yaml header). That is AFTER delivery start, so
-  # a D+1 forecast could never be used at a 19:00 origin. The regulatory publication is D-1 18:00 Brussels
-  # (power.yaml header; Regulation 543/2013, recalled, not verified). Visibility is moved to that rule for
-  # these ids only; the stored publication_time is not changed. Confirm with a measured update time.
-  day_ahead_visibility:
-    ids: [power.de.wind_fc_gw, power.de.solar_fc_gw]
-    days: -1
-    time: "18:00"
-    tz: Europe/Brussels
-    status: assumed
   renewables:
     geographies: [de]
     techs: [wind, solar]
     forecast_template: "power.{geo}.{tech}_fc_gw"
     actual_template: "power.{geo}.{tech}_gen_gw"          # kept for future use; the normal uses the forecast
     capacity_template: "power.{geo}.{tech}_capacity_gw"   # normal scaled by capacity ratio
-    window: {start: 1, end: 1}           # day-ahead forecast of D+1, visible at D-1 18:00 (above)
+    window: {start: 1, end: 1}           # day-ahead forecast of D+1; visible only from its stored publication (08:00 D), so NaN at 19:00 origins
     min_points_per_day: 1                # set 24 for hourly forecast rows
   # Gas burn (D-056). One rule per country. generation_mw: gas-fired MW daily mean x 24 / 1000 / gas efficiency
   # (GWh/d of fuel, GCV basis, D-034). burn_gwhd: the store's own gas-for-power burn, already GWh/d.

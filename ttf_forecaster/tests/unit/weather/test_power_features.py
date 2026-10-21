@@ -109,9 +109,7 @@ def power_bundle():  # type: ignore[no-untyped-def]
 
 class TestBuilder:
     def test_features_with_synthetic_efficiencies(self, power_bundle) -> None:  # type: ignore[no-untyped-def]
-        # The day-ahead rule would hide the early vintage that the one-day residual revision compares with;
-        # the rule has its own tests (test_power_d056.py). Here the stored vintages are used as they are.
-        f = build_power_features(power_bundle, O, {"economics": EFF, "day_ahead_visibility": None})
+        f = build_power_features(power_bundle, O, {"economics": EFF})
         assert all(c.startswith("power__") for c in f.columns)
         assert np.allclose(f["power__de_wind_fc_anom_gw"], 10.0)  # 30 vs 20 normal
         assert np.allclose(f["power__de_solar_fc_anom_gw"], -1.0)

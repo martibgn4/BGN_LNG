@@ -18,8 +18,6 @@ Point-in-time rules implemented here (see ``configs/sources/power.yaml``):
 
 * ``quality_rules.gen_outlier``: a generation row above k x its seasonal prior-years median is NaN
   (``outlier_suspect``). Applied to the observations before derivation.
-* ``day_ahead_visibility``: the wind/solar day-ahead forecasts are visible from the day before delivery
-  at 18:00 Brussels, not from the stored delivery-day stamp (assumed; flagged in the note).
 * Observed daily series are indexed by LOCAL day (UTC midnight stamp, as the forecasts), because the
   store stamps local midnight as 22:00 or 23:00 UTC of the previous day.
 
@@ -249,28 +247,6 @@ def apply_gen_quality_rule(obs: pd.DataFrame, rule: Mapping[str, Any], market_tz
     return out, removed
 
 
-def apply_day_ahead_visibility(fc: pd.DataFrame, rule: Mapping[str, Any]) -> pd.DataFrame:
-    """Day-ahead forecast rows named in ``rule``: the FIRST vintage of each delivery day becomes visible at
-    ``days`` from the valid day at ``time`` in ``tz`` (publication_time and issue_time). A later revision
-    keeps its stored publication, or the rule time if that is later, so it is never visible before the
-    stored stamp says. This is the assumption recorded in power.yaml ``day_ahead_visibility``."""
-    out = fc.copy()
-    mask = out["series_id"].isin([str(s) for s in rule["ids"]])
-    if not mask.any():
-        return out
-    sub = out.loc[mask]
-    hh, mm = (int(x) for x in str(rule["time"]).split(":"))
-    offset = pd.Timedelta(days=int(rule["days"]), hours=hh, minutes=mm)
-    local = pd.DatetimeIndex(sub["valid_time"]).tz_localize(None).normalize()
-    vis = pd.Series((local + offset).tz_localize(str(rule["tz"])).tz_convert("UTC"), index=sub.index)
-    first = sub["revision"] == sub.groupby(["series_id", "valid_time"])["revision"].transform("min")
-    stored = sub["publication_time"]
-    new = vis.where(first, stored.where(stored >= vis, vis))
-    out.loc[mask, "publication_time"] = new
-    out.loc[mask, "issue_time"] = new
-    return out
-
-
 # ---------------------------------------------------------------------------------------------
 # Builder
 # ---------------------------------------------------------------------------------------------
@@ -329,8 +305,6 @@ def build_power_features(
     bundle = with_derived_series(DataBundle(obs, fc, bundle.curves, bundle.contracts),
                                  load_derived_specs(cfg))
     fc, obs = bundle.forecasts, bundle.observations
-    if p.get("day_ahead_visibility") and len(fc):
-        fc = apply_day_ahead_visibility(fc, p["day_ahead_visibility"])
 
     max_stale_ro = pd.Timedelta(days=int(p["residual_load_obs"]["max_staleness_days"]))
 
@@ -556,7 +530,6 @@ def build_power_features(
 
 
 __all__ = [
-    "apply_day_ahead_visibility",
     "apply_gen_quality_rule",
     "build_power_features",
     "clean_dark_spread",

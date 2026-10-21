@@ -360,9 +360,6 @@ def test_canary_catches_a_derivation_that_publishes_too_early(monkeypatch: pytes
     the sum visible before offshore is published. The canary must flag it."""
     b = _canary_bundle(off_pub_hours=-5.5)  # offshore published 18:30 UTC, after the 18:00 origin
     cfg = _power_cfg()
-    # The day-ahead visibility rule (power.yaml) would replace the stored stamp and hide the derivation;
-    # switch it off here so the derived vintage's own publication is what the canary sees.
-    cfg["families"]["power"]["params"] = {"day_ahead_visibility": None}
     monkeypatch.setattr(dv, "_vintage_pub", lambda g: g["publication_time"].min())
     rep = leakage_canary(b, ORIG, cfg, families=["power"], check_origins=CHECKS)
     assert not rep.ok
