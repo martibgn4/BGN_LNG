@@ -35,8 +35,11 @@ def _raw(v: efor.Variant, init: pd.Timestamp, n: int = 3, value: float = 1000.0)
 def test_registry_is_known_ticker_free_and_matches_the_measured_coverage() -> None:
     cfg = BloombergConfig.load()
     specs = [s for s in cfg.series.values() if s.source_file == "bloomberg_efor.yaml"]
-    assert len(specs) == 52 and all(s.status == "known" and s.ticker is None and not s.is_known for s in specs)
-    assert len(efor.variants(CFG)) == 173
+    assert len(specs) == 52 and all(s.ticker is None and not s.is_known for s in specs)
+    # NO wind and NO hydro answer LATEST only (no dated init): not known, never requested (D-057).
+    unknown = {s.series_id for s in specs if s.status != "known"}
+    assert unknown == {"efor.no.wind_gen_dige_mw", "efor.no.hydro_balance_wattsight_gwh"}
+    assert len(efor.variants(CFG)) == 173 - 5 and not unknown & {v.series_id for v in efor.variants(CFG)}
     load = {v.location for v in efor.variants(CFG) if v.model == "Gross_Power_Demand"}
     assert load == {"DE", "FR", "GB"}  # measured: no other country has a load forecast
 

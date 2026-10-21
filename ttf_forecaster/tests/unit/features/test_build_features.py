@@ -37,7 +37,7 @@ def test_matrix_contract(b: DataBundle, origins: pd.DatetimeIndex) -> None:
     assert m.attrs["is_synthetic"] is True
     assert len(m.attrs["feature_hash"]) == 64
     assert set(m.attrs["families"]) == {"price", "curve", "cross_commodity", "calendar",
-                                        "interactions"}
+                                        "flows", "lng", "power", "interactions"}
     assert m["interactions__expiry_proximity_x_prompt_stress"].notna().any()
 
 
@@ -85,7 +85,7 @@ def test_clean_backtest_ineligible_family_dropped(b: DataBundle,
 
 def test_default_config_enables_only_delivered_families() -> None:
     assert set(enabled_families(config())) == {"price", "curve", "cross_commodity", "calendar",
-                                               "interactions"}
+                                               "flows", "lng", "power", "interactions"}
 
 
 def test_canary_passes_on_real_builders(b: DataBundle, origins: pd.DatetimeIndex) -> None:

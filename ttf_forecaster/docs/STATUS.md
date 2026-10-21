@@ -1,13 +1,13 @@
-# ttf_forecaster: project status (handoff, 2026-10-20)
+# ttf_forecaster: project status (handoff, 2026-10-21)
 
 Read this first in any new session, then `CLAUDE.md`, `docs/research_specification.md` (§8 criteria +
 amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `docs/modelling_log.md`
-(D-001 … D-053; D-052 is the renumbered derived-power entry, dated 2026-10-19).
+(D-001 … D-057; D-052 is the renumbered derived-power entry, dated 2026-10-19).
 
 ## State in one paragraph
 - **Pipeline:** point-in-time research platform. It is synthetic-tested, about 770+ tests pass
   (`..\..\env_local\Scripts\python.exe -m pytest -o addopts=""` from `ttf_forecaster/`).
-- **Version control:** NOTHING is committed (branch `feature/7-5-2027/local_branch_continuous_work`).
+- **Version control:** committed on `feature/7-5-2027/local_branch_continuous_work` (not pushed).
 - **Data:** licensed data lives only in the git-ignored `data/live/` store.
 - **First real result:** H1 (EU storage → TTF fixed-contract returns, h = 5/20) FAILED. It is recorded
   as a negative result (D-037, `outputs/real_h1_report.md`).
@@ -25,6 +25,7 @@ amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `
 | LNG | LNGG*/AHOY* aggregates (2017+); Spark (freight, netbacks, slots); per-country imports (15 BIKEYs, 13,019 cargoes, `configs/sources/lng_bsrch.yaml`); fleet snapshots `COMDTY:SHIP` | snapshots from 2026-10-20 | ES/FR capped at 2,000 rows; AHOY one day earlier than port arrival (D-051) |
 | Weather | BQL `weather()` through the user's Excel (xlwings, `data/bql_excel.py`): ECMWF/GFS forecasts, issue dates 2025-01-01+, leads 1–14d; 8 countries + 4 regions; actuals 2011+; normals | forecasts only 2025+ | BQL API login NOT entitled (user requesting it). Actuals date bug fixed (D-045) |
 | Gas/LNG outages | user's Bloomberg sheet in `data/raw/extracts/outages/`, snapshot loader (D-046) | from 2026-10-20 | user updates it manually |
+| Energy forecasts (EFOR) | BSRCH `COMDTY:MODEL`: wind 19 countries, solar 11, load DE/FR/GB, gas ResCom demand 9, hydro balance 9; ECMWF/GFS, deterministic + ensemble mean | vintages from 2026-10-12 (served ~9.5 days back) | D-057; publication lags ASSUMED; NO wind/hydro LATEST-only, not used |
 
 ## Known negatives and caveats
 - Implied Norwegian outages from flow shortfalls FAILED validation (D-047); not used.
@@ -35,12 +36,15 @@ amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `
   (amendments A1/A2).
 
 ## Next steps (in order)
-1. **Commit the work** on a branch, once the user approves. Data stays ignored.
+1. **Commit:** DONE (2026-10-20/21, not pushed). Data stays ignored.
 2. **Schedule** `scripts/run_daily_snapshot.bat` (wraps the .py, logs to `data/live/logs/`; exits 2 with a clear message if the Terminal is not logged in, D-053): outages, BQL weather (needs Excel) and the LNG fleet.
    SCHEDULED 2026-10-20 as the Claude Code scheduled task `ttf-daily-snapshot` (daily 18:00 local, app must be open; Auto mode). The Windows Task Scheduler alternative is in `docs/bloomberg_discovery.md` §8.
-3. **Wire the new data into the features:** flows/balance, cross-commodity basis, LNG (imports,
-   arrivals), power (generation, load, spreads, nuclear availability), BQL weather; plus the PNX
-   liquidity filter and the Nordpool `gen_gas_mw` bad print (44 GW).
+3. **Feature wiring: DONE for flows, cross-commodity, LNG imports and power (D-054..D-056, merged 2026-10-21, families
+   enabled).** Columns and signs pre-registered in `docs/feature_signs.md` Amendment 1. Still open: BQL weather revisions (H2) and
+   the EFOR series (D-057) are not in any feature yet; the runners pick families from `configs/pipeline.yaml` `evaluation.feature_families` (now `[price, curve, calendar, storage]`, the H1 set), so the real runner must list the new families explicitly per hypothesis. Known empty
+   columns: DE wind/solar forecast anomalies (Bloomberg TSO stamps D 08:00), FR nuclear anomaly (one-year history), every outage-plan
+   and Norwegian-outage column (history from mid-October 2026). Open data checks: LNG imports `vs_normal` medians strongly positive;
+   `lng.eu.sendout_gwhd` 2026-10-04 bad print (holdout); zero placeholders in TSO wind/solar; widening the gen quality rule.
 4. **Extend `pipelines/real_h1.py`** into a general real runner, then run H3 (LNG/cross-commodity),
    H5 (volatility/tails), H6 (regimes) and H2 (weather revisions, preliminary). Same harness, holdout
    locked.

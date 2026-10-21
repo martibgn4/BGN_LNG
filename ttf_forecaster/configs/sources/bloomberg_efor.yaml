@@ -290,7 +290,7 @@ series:
     unit: GWh
     frequency: hourly
     geography: NO
-    status: known
+    status: requires_discovery   # LATEST returns rows, but no dated init does (2026-10-21 backfill: 0 of 34 GFS / 17 ECMWF inits); cannot be stamped PIT
     pit_grade: A
     publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
     entitlement: licensed_bloomberg
@@ -641,7 +641,7 @@ series:
     unit: MW
     frequency: hourly
     geography: NO
-    status: known
+    status: requires_discovery   # LATEST returns rows, but no dated init does (2026-10-21 backfill: 0 of 17 ECMWF ensemble inits); cannot be stamped PIT
     pit_grade: A
     publication_lag: {days: 0, time: "00:00", tz: UTC, business_days: false}
     entitlement: licensed_bloomberg

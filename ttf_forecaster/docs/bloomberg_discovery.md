@@ -1048,3 +1048,11 @@ grade A. The lags are ASSUMED (CONFIRM): first reported time + 2 h / + 1 h. Sens
 **Daily accumulation.** `scripts/run_daily_snapshot.py` pulls every served init not yet stored (one batch per weather model,
 subtype and init). A missed day is recovered on the next run while its inits are still served. A batch with empty variants
 younger than 24 h is retried, not written. Options: `--skip-efor`.
+
+**Backfill (2026-10-21, user-authorised, temporary authorised config).** 4,653 calls, 102 batches, 1,021,139 forecast rows,
+50 series; inits 2026-10-12T00 to 2026-10-20 (ECMWF 17 inits, GFS 34). The 8 youngest batches (inits from 2026-10-20T12) were
+left for the next run (an empty variant younger than 24 h). **Two series answer `LATEST` but no dated init:**
+`efor.no.wind_gen_dige_mw` and `efor.no.hydro_balance_wattsight_gwh` (0 rows for every init). They cannot be stamped
+point-in-time, so they are `requires_discovery` and never requested. The ingest report warned of roughly 550-610
+outlier-suspect rows per batch, but every stored row carries `quality_flag = ok`; the cause and the mismatch are NOT checked. A first
+pull under off-convention series ids is in `data/live/quarantine/efor_off_convention_ids_2026-10-21/` (not deleted).

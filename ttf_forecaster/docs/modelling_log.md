@@ -985,3 +985,195 @@ build `NCGX10M`.
 - **Not changed:** a failure inside one part still stops the later parts (user accepted). The LNG fleet snapshot of a missed
   day is lost for good; outages and BQL weather can be re-pulled late.
 - **Tests:** 5 (connected, not started, refdata refused, exception wrapped, script exits 2 with nothing touched).
+
+### D-054 · 2026-10-21 · Cross-commodity and LNG features wired
+
+**Branch:** `claude/wire-cross-lng-dddeda`-based worktree `exciting-archimedes-f5413e`, commit `90353b5` (not pushed, not merged).
+**Suite:** `python -m pytest -o addopts=""` → **836 passed**, exit 0. `synthetic-e2e` exit 0.
+
+**Decisions**
+- Cross-commodity columns follow Amendment 1 names: `jkm_minus_ttf_usd_mmbtu`, `ttf_minus_hh_netback_usd_mmbtu` (renamed from `ttf_minus_hh_cost_usd_mmbtu`, same formula), `basis_<hub>_eur_mwh` for NBP, THE, PEG, PSV, PVB, VTP (hub kept in the config's upper-case form), each with `_chg5d`.
+- `_chg5d` = level at session t minus level at t−5 TTF sessions; NaN where the TTF front delivery month differs between t and t−5 (no spread across a front roll).
+- PNX rule implemented as pre-registered: a settle is NaN if < 0.5 EUR/MWh, or if it belongs to a run of ≥5 sessions each equal to the previous quoted session (all sessions of the run). Parameters live in `configs/features.yaml` → `cross_commodity.pnx_liquidity`.
+- PIT for the run rule: a run is only identifiable at its 5th session, so every session of the run gets `available_time` = the confirming session's publication (conservative; features fall back to older rows until then).
+- LNG import columns: NWE = `lng.region.nwe.imports_mcm`; EU = sum of all five configured regions, NaN when any member is NaN; normal = `prior_gas_year_deviation` on the rolling sums (same calendar month, strictly earlier gas years); surprise = 7-day sum − 7 × mean daily NWE over the 28 days before those 7; cargoes = 7-day NWE cargo count. Cargo series only (AHOY not mixed). Availability = publication of the latest day (D+1 12:00 UTC from the BSRCH rule); grade B.
+- **Left disabled:** `lng` family stays `enabled: false`. The family's other columns are Spark/AHOY-derived or grade C (all NaN in the store), and the interactions `jkm_premium_x_falling_arrivals` and `no_spare_slots_x_high_arrivals` reference them. `test_build_features` also pins the enabled-family list. Enabling is your call once you have seen the table below.
+
+**Deviations / open items**
+1. **`freight_blng*_chg5d` NOT built.** The generic 1st Baltic futures (IKA1/IKD1/IKI1) roll monthly and the store has no roll dates; the yaml says levels or roll-masked returns only. A 5-day change would cross rolls. Left out, not proxied.
+2. **Brent column:** no column named `brent_*` was pre-registered by name; kept the existing `ttf_pct_brent`. Confirm the name you want.
+3. **EU includes TURKEY** because Amendment 1 says "EU = all configured regions". Turkey is not in the EU. Column name is misleading; decide whether to drop TURKEY from `imports_eu_regions` (a one-line config change, the code handles it).
+4. Spark netback/slot columns: not built, not proxied (as instructed).
+5. `hh_slope` / `hh_constant_usd_mmbtu` remain [CONFIRM] as before.
+6. Basis availability is per session date (max over months), so a masked PNX month can delay a neighbouring month's basis by a few sessions. Conservative only.
+
+**Step 7: real-store read-only coverage** (main checkout store, 2939 origins 19:00 local from 2015-06-01 to 2026-10-16, nothing written, no models, no returns; NaN share measured from 2016-01-01)
+
+| column | first non-NaN origin | NaN share since 2016 | n non-NaN | min | median | max | grade |
+|---|---|---|---|---|---|---|---|
+| jkm_minus_ttf_usd_mmbtu | 2015-06-01 | 0.050 | 2785 | -32.41 | 0.69 | 11.82 | A |
+| jkm_minus_ttf_usd_mmbtu_chg5d | 2015-06-01 | 0.234 | 2235 | -19.77 | 0.04 | 26.29 | A |
+| ttf_minus_hh_netback_usd_mmbtu | 2015-06-01 | 0.000 | 2939 | -3.81 | 1.47 | 87.55 | A |
+| ttf_minus_hh_netback_usd_mmbtu_chg5d | 2015-06-01 | 0.103 | 2638 | -38.03 | -0.005 | 39.36 | A |
+| basis_NBP_eur_mwh | 2015-06-01 | 0.000 | 2939 | -79.66 | -0.11 | 4.32 | A |
+| basis_NBP_eur_mwh_chg5d | 2015-06-01 | 0.098 | 2652 | -29.06 | -0.018 | 24.37 | A |
+| basis_THE_eur_mwh | 2015-06-01 | 0.000 | 2939 | -0.69 | 0.35 | 2.89 | A |
+| basis_THE_eur_mwh_chg5d | 2015-06-01 | 0.051 | 2788 | -1.84 | -0.008 | 1.36 | A |
+| basis_PEG_eur_mwh | 2015-06-01 | 0.010 | 2911 | -70.25 | -0.14 | 1.37 | A |
+| basis_PEG_eur_mwh_chg5d | 2015-06-01 | 0.067 | 2745 | -27.61 | -0.016 | 23.60 | A |
+| basis_PSV_eur_mwh | 2015-09-18 | 0.004 | 2849 | -17.43 | 1.65 | 10.27 | A |
+| basis_PSV_eur_mwh_chg5d | 2015-09-29 | 0.061 | 2679 | -12.29 | -0.009 | 11.17 | A |
+| basis_PVB_eur_mwh | 2019-10-23 | 0.355 | 1798 | -66.00 | -0.29 | 4.17 | A |
+| basis_PVB_eur_mwh_chg5d | 2019-10-30 | 0.392 | 1695 | -37.67 | 0.005 | 23.74 | A |
+| basis_VTP_eur_mwh | 2016-12-01 | 0.262 | 2057 | -7.66 | 1.13 | 5.45 | A |
+| basis_VTP_eur_mwh_chg5d | 2016-12-08 | 0.314 | 1912 | -6.10 | 0.015 | 5.35 | A |
+| lng__imports_nwe_mcm_7d_vs_normal | 2021-02-02 | 0.471 | 1474 | -1288.6 | 327.5 | 1803.9 | B |
+| lng__imports_eu_mcm_28d_vs_normal | 2021-03-02 | 0.478 | 1454 | -3353.1 | 2112.4 | 7261.3 | B |
+| lng__imports_nwe_mcm_7d_surprise | 2020-03-25 | 0.392 | 1695 | -945.7 | -8.0 | 1072.2 | B |
+| lng__imports_nwe_cargoes_7d | 2020-02-26 | 0.384 | 1715 | 2 | 16 | 29 | B |
+
+Reading notes for the orchestrator (not analysis): the imports NaN share is the BSRCH start dates (NWE from 2020-02-19, EU normal needs one prior gas year) plus the normal warm-up. The `vs_normal` medians (327 and 2112) are large and positive. I have not explained this; the cause (level drift in the region series, the normal construction, or the region mix) is unchecked. Worth looking at before any use.
+
+**Open:** items 1–3 above need your decision. Step 9 hand-over is this note.
+
+### Review fixes (orchestrator review of 90353b5)
+
+**Commits:** `90353b5` (wiring), `9b784b4` (PIT fallback; TURKEY removed), then a revert of the TURKEY removal (commit after `9b784b4`). Branch head is the revert. **Suite: 837 passed**, exit 0.
+
+1. **PIT fix (done).** `build_lng_features` no longer relies on one last-origin view when import rows are revised. `_import_frame` checks the raw import rows: if any has `revision > 0` or shares `(series_id, event_time)` with another row, every origin is resolved separately with `resolve_as_of` at that origin. Otherwise the single last-origin view is used (exact when nothing was revised). New test `test_revised_import_row_is_invisible_before_its_publication` adds a revision published 25 June 2021: features at the 20 June origin are unchanged, at 30 June they move.
+   - **Real store check (read-only):** 216,396 import rows across 63 series; **0 rows with revision > 0, 0 duplicated (series, event_time)**. So the fast path is what runs on live data today; the fallback is for future revisions.
+2. **TURKEY: conflict with the orchestrator, resolved by the user.** The orchestrator asked to drop TURKEY from `imports_eu_regions`. The user then instructed to keep it, as pre-registered ("EU = all configured regions"). I committed the drop (`9b784b4`) and then reverted it on the user's instruction. **Current code keeps TURKEY.** TURKEY is not an EU member, so the column name `imports_eu_mcm_28d_vs_normal` remains misleading. Dropping it is a one-line config change if the orchestrator still wants it.
+3. **Brent:** kept `ttf_pct_brent` as the Brent column (no change).
+4. **Freight `chg5d`:** still not built (no roll dates in store).
+5. **`lng` family:** still disabled. `features.yaml` `lng` block unchanged and `test_build_features.py` not edited.
+
+**Step-7 coverage, re-run after the fixes (TURKEY kept):** all lines identical to the table above, including `lng__imports_eu_mcm_28d_vs_normal` (first non-NaN 2021-03-02, NaN share since 2016 0.478, min -3353.12, median 2112.40, max 7261.31, grade B). The stale runs with TURKEY dropped (median 1998) are superseded and should not be used.
+
+**Orchestrator review (2026-10-21):** accepted. PIT checked: pairs usable at the latest component publication; `_chg5d` masked across
+TTF front rolls; the PNX run rule delays a run until it is confirmable (a hidden row equals the previous session's settle, so only
+staleness timing depends on it). TURKEY stays in the EU imports sum by user decision (the column name is a known misnomer).
+Open before use: the positive `vs_normal` medians (likely post-2022 import growth against a short prior-years normal; unchecked).
+Merged into the feature branch; the `lng` family is enabled.
+
+### D-055 · 2026-10-21 · Flows and balance features wired
+
+**Branch:** `claude/wire-flows-971a6c`, commit `c46ca5d` (not pushed, not merged).
+**Suite:** 830 passed, 0 failed (flows family disabled, see decisions).
+**Synthetic e2e:** passed with `flows` enabled (exit 0), before the family was switched back off. Not re-run with the final config.
+
+**Decisions**
+1. Norway supply = `flow.no.exit_total_intraday_gwhd` (GAANTOTI x GCV, grade B) + `lng.eu.sendout_gwhd`. The placeholder `flows.no.pipeline_exports_gwhd` is removed from `supply_series`.
+2. `no_unavailable_next7d_gwhd` reads `outage.no.gassco_planned_gwhd` + `outage.no.gassco_unplanned_gwhd` through `resolve_forecasts_as_of`. A day missing either component is NaN. The window must be fully published. No back-fill.
+3. RU = `flow.ru.to_ce_europe_mcmd` + `flow.ru.to_se_europe_mcmd`, 5-day change (MCM/d). NL = `prod.nl.gas_production_mcmd`, 5-day change.
+4. Demand FR = `demand.fr.total_gwhd` vs its normal. Demand BE = industry + LDZ + power, summed, vs its normal. Normals use prior gas years only, with the existing `seasonal_normal`. Latest value within `max_staleness_days`.
+5. Capacity and observed unavailability do not exist in the store. `no_utilisation_pct`, `no_outage_adj_capacity_gwhd` and `lng_utilisation_pct` stay NaN. `norway_unavailable_series` is `null`.
+6. No lag is hard-coded. The builder reads `publication_time` from the stored rows.
+7. **Deviation (sign):** the store holds `demand.be.*` as negative offtake (every value < 0). The config sign -1 is applied only by `LiveFundamentalsAdapter`. I added an explicit `read_sign` map in `flows_features` (-1 for the three BE series). Set it to +1 once the store is re-normalised. Otherwise the BE column sign flips.
+8. **Family left disabled:** `features.yaml` `flows` is `enabled: false`. Reason: `tests/unit/features/test_build_features.py` (`test_matrix_contract`, `test_default_config_enables_only_delivered_families`) pins the enabled family set and fails with flows on. That file is outside my area. To enable: update that test's expected set, then flip the flag.
+9. `norway_outage_x_low_storage` stays `enabled: false`. Its flows input now exists but is NaN on every backtest origin (the sheet starts 2026-10-20). Its `storage__` input needs the storage family, which is disabled.
+
+**Tests**
+- `tests/unit/fundamentals/test_flows_d055.py` (new): column names, RU and NL 5-day changes, demand vs normal (prior-years-only check: 900 vs 720 if the current year leaked), BE sign correction, BE partial-day gap falls back to the previous full day rather than a partial sum, all-missing gives NaN, short history gives NaN, forecast window needs every day, latest issue wins, grade C forecasts excluded, grade propagation, grade C observations excluded, leakage canary (observations and forecasts published after origin), and NaN-not-0 on the synthetic world.
+- `tests/unit/fundamentals/test_features.py`: the obsolete observation-based outage test is replaced by the forecast-based tests in the new file. `test_utilisation_bounds` now asserts outage-adjusted capacity is all NaN.
+
+**Step 6: real store coverage (read-only, daily origins 2016-01-01 to 2026-10-20 19:00 local)**
+
+| column | first non-NaN origin | NaN share since 2016 | min | median | max | grade |
+|---|---|---|---|---|---|---|
+| ru_to_eu_mcmd_chg5d | 2020-01-07 | 0.379 | -93.46 | 0.05 | 171.86 | B |
+| nl_production_chg5d_mcmd | 2016-01-01 | 0.001 | -65.44 | -0.14 | 82.68 | B |
+| demand_fr_total_vs_normal_gwhd | 2016-01-01 | 0.000 | -1338.96 | -72.17 | 1093.83 | B |
+| demand_be_total_vs_normal_mcmd | 2016-01-01 | 0.000 | -40.34 | -0.93 | 52.37 | B |
+| no_unavailable_next7d_gwhd | 2026-10-20 | 0.9997 | 690.12 | 690.12 | 690.12 | A |
+| supply_surprise_gwhd | 2020-12-21 | 0.460 | -3357.03 | -19.67 | 20652.83 | B |
+| supply_cum_dev_30d_twh | 2023-12-29 | 0.746 | -10.22 | 20.28 | 128.74 | B |
+| no_flow_chg_1d_gwhd | 2020-12-03 | 0.456 | -1499.16 | 4.22 | 881.98 | B |
+| no_flow_chg_5d_gwhd | 2020-12-07 | 0.457 | -1574.06 | 5.28 | 1243.85 | B |
+| no_flow_gwhd | 2020-12-02 | 0.455 | 1293.43 | 3419.26 | 3801.17 | B |
+| no_utilisation_pct | none | 1.000 | - | - | - | B |
+| no_outage_adj_capacity_gwhd | none | 1.000 | - | - | - | B |
+| lng_sendout_gwhd | 2016-01-01 | 0.000 | 601.00 | 2859.85 | 103636.80 | B |
+| lng_utilisation_pct | none | 1.000 | - | - | - | B |
+
+**Open items**
+- **Data quality (LNG):** `lng.eu.sendout_gwhd` reaches 103,637 GWh/d. That is implausible for EU send-out and feeds `supply_surprise` and `supply_cum_dev`. Needs a check against the raw GIE/ALSI rows before any supply column is evaluated.
+- **Sign convention:** decide whether to re-normalise the store's `demand.be.*` rows, then drop `read_sign`. Otherwise the stored convention remains a builder-side correction.
+- **Outage sheet:** only one origin (2026-10-20) has a value. `no_unavailable_next7d_gwhd` cannot be evaluated; it is NaN in every backtest, as the amendment anticipated.
+- **Capacity:** no Norwegian technical-capacity series exists. Utilisation and outage-adjusted capacity stay NaN until one is sourced.
+- **Enabling the family:** requires updating `test_build_features.py`'s expected set (outside this area), then flipping `flows.enabled` to true and re-running the e2e.
+- **Not done:** no model fitted, no returns looked at, nothing pushed or merged.
+
+**Orchestrator review (2026-10-21):** accepted. Forecast rows read through `resolve_forecasts_as_of`, NaN on missing components,
+prior-years-only normals. The `lng.eu.sendout_gwhd` max (103,637 GWh/d) is one row, 2026-10-04, about 25x the usual level: inside the
+locked holdout, so it touches no backtest, but it needs a quality flag before the holdout is ever evaluated. `read_sign` for the BE
+demand rows stays until the store convention is decided. Merged; the `flows` family is enabled.
+
+### D-056 · 2026-10-21 · Power features wired; Nordpool gas-generation quality rule
+
+**Branch:** `claude/wire-power-767527`, commits `4f3f5a0` (wiring) and `ef9bb86` (removes the day-ahead override). Not pushed, not merged.
+**Suite:** 832 passed, 0 failed, power family DISABLED (final state). With the family enabled: 831 passed, 2 failed (below).
+**Synthetic e2e:** exit 0 with `power` enabled (run before `ef9bb86`). Not re-run on the final config; the final config has `power` disabled.
+**Family state:** `configs/features.yaml` `power` stays `enabled: false`. Reason: `tests/unit/features/test_build_features.py::test_matrix_contract` and `::test_default_config_enables_only_delivered_families` pin the family set and fail with `power` on. That file is outside this area. To enable: update the expected set there, flip the flag, re-run the e2e.
+
+**Decisions and deviations**
+
+1. **Publication stamps are the store's, unchanged.** The TSO wind/solar forecasts are stored as OBSERVATION rows (not in the forecast partition). Their stored publication is delivery day D at 08:00 Amsterdam. I briefly moved visibility to D-1 18:00 Brussels; removed in `ef9bb86` after review (a feature never sees a row before its stored publication). Consequence: the only window is D+1, which is never visible at a daily origin. `power__de_wind_fc_anom_gw` and `power__de_solar_fc_anom_gw` are NaN at every origin. Their levels (`power__de_wind_fc_gw`, `power__de_solar_fc_gw`) are NaN too, and so is the `rev` column. Not switched to a same-day window. Real vintaged day-ahead forecasts are for a separate EFOR source.
+2. **Local-day indexing (bug fixed).** Observed series are indexed by LOCAL day stamped at UTC midnight. The store stamps local midnight as 22:00 UTC (summer) or 23:00 UTC (winter) of the previous day, so the old UTC floor shifted every actual one day back. Affects all observed inputs (residual load, gas burn, nuclear actual, hydro).
+3. **Renewable normal from the same forecast.** The normal for wind and solar is the prior-years forecast for the same valid days (strictly before the gas year), so the three-TSO solar sum is compared with itself and the TransnetBW gap cancels. Capacity scaling uses derived capacity GW (wind on+off, solar).
+4. **Gas burn, one rule per country.** DE, FR, NL, GB: gas-fired MW daily mean × 24 / 1000 / gas efficiency (GCV 0.45, assumed, D-034). ES and IT: the store's own `gas.{es,it}.power_burn_gwhd`, native GWh/d. The total needs all six countries on a day; a partial total is never used. GB uses the generation series, not `gas.gb.power_station_mcmd` (MCM/d, not converted). ES/IT basis not checked against the generation-derived one.
+5. **Seven-day trailing window** for residual load and gas burn (mean over the last 7 visible local days, normal over the same 7 calendar days). This is my choice, not in Amendment 1. Single-day anomalies are noisy.
+6. **Quality rule, scope as ACCEPTED by the orchestrator.** `quality_rules.gen_outlier`: value above k × seasonal prior-years median, k=5, ±30-day window, strictly earlier calendar years, min 30 points; scope `power.nordpool.gen_gas_mw` only. Removed rows: **2** (2020-02-26 44,241.1 MW; 2020-02-27 15,498.9 MW). The features do not use Nordpool, so no feature value changes.
+7. **Hydro is FR only.** `power__hydro_reservoir_anom_pct_fr` reads `power.fr.hydro_reservoir_gwh` (derived). The `alp_nord` derived sum stays declared but is unused.
+8. **Not wired (NaN, as pre-registered):** `power__de_residual_load_rev_gw` (no national DE load forecast). `power__fr_nuclear_avail_anom_gw` is NaN everywhere: the BSRCH realised history is one rolling year, below `min_years=3`.
+
+**Open items**
+
+- **Quality rule scope (for review).** On the wider `gen_*` set the rule removes many rows, mostly small series (SK wind, SK pumped storage). Gas series: **FR 78 rows** (2016–2022, 4–5 GW spring/summer days, likely real seasonal output); **DE 2 rows** (2018-08-20 and 2018-08-30, 7.4 GW, doubtful). Not widened. The rule is generic, so widening is a config change plus a decision.
+- **Zeros in the TSO forecasts.** Several daily zeros in wind and solar forecast/actual series (e.g. wind onshore forecast 2026-10-18: 0.0; solar TenneT 5, 50Hertz 3, Amprion 4). Daily-mean wind of exactly 0 looks like a placeholder. Not converted to NaN here; needs a decision under "unavailable = NaN, never 0".
+- **Efficiency dependence.** Gas burn scales with the assumed 0.45. The anomaly scales linearly with it; the sign does not change.
+- **Hydro staleness.** Last FR reservoir value: event 2026-09-29, published 2026-10-07. At origin 2026-10-21 it is 22 days old, over `max_staleness_days=21`, so NaN until the next weekly point.
+- **EFOR not used**, as instructed.
+
+**Step-6 coverage (read-only, main-checkout store; nothing written)**
+
+Coverage restricted to **month-end origins since 2016** (130 origins, 19:00 Amsterdam; allowed by the orchestrator). Outage columns were checked on **daily origins 2026-10-10 to 2026-10-21**, because their forecast rows start 2026-10-13 and no month-end origin falls in that range.
+
+| column | first non-NaN origin | NaN share since 2016 (month-ends) | min | median | max | grade | main NaN reason |
+|---|---|---|---|---|---|---|---|
+| `power__gas_burn_vs_normal_gwhd` | 2017-12-31 | 0.223 | -1105.4 | -44.8 | 990.5 | B | normal_unavailable |
+| `power__de_wind_fc_anom_gw` | none | 1.000 | - | - | - | B | missing_or_stale_forecast (D+1 stamp after origin) |
+| `power__de_solar_fc_anom_gw` | none | 1.000 | - | - | - | B | missing_or_stale_forecast |
+| `power__de_residual_load_obs_anom_gw` | 2017-12-31 | 0.238 | -20.86 | -4.19 | 8.80 | B | normal_unavailable |
+| `power__fr_nuclear_avail_anom_gw` | none | 1.000 | - | - | - | B | normal_unavailable (one-year history) |
+| `power__de_gas_unavail_next7d_gw` | 2026-10-19 (daily check) | 1.000 (month-ends) | 2.30 (10-19) | 2.53 (10-21) | - | A | missing_or_stale_forecast before 10-19 |
+| `power__de_coal_lignite_unavail_next7d_gw` | 2026-10-19 (daily check) | 1.000 (month-ends) | 4.18 (10-19) | 3.81 (10-21) | - | A | as above |
+| `power__hydro_reservoir_anom_pct_fr` | 2018-01-31 | 0.192 | -43.7 | 3.26 | 80.4 | B | normal_unavailable, stale |
+| `power__de_residual_load_rev_gw` | none | 1.000 | - | - | - | B | missing_component (no load forecast) |
+
+The outage-column min/max are over the daily sample, not since 2016.
+
+**Tests:** `tests/unit/weather/test_power_d056.py` (new, 18 test functions), with updates to `test_power_features.py` and `test_derived_power.py`. Coverage: each column, NaN not 0, prior-years-only normals, forecast vintages (plans visible only from publication), the quality rule (scope, past-only, no-baseline), grade C exclusion, null efficiency, a leakage canary on stored publication, and no feature using a row published after the origin.
+
+**Not done:** no model fitted, no returns looked at, nothing pushed or merged.
+
+**Orchestrator review (2026-10-21):** one must-fix, done in `ef9bb86`: the day-ahead visibility override (D-1 18:00, earlier than the
+stored D 08:00 stamp) was removed. A feature never sees a row before its stored publication_time; the DE wind/solar forecast anomalies
+are therefore NaN, not rescued with a same-day window. Accepted: gas burn, observed residual load, outage plans, FR hydro, nuclear,
+and the Nordpool quality rule scoped to one series (widening is open). Merged; the `power` family is enabled.
+
+### D-057 · 2026-10-21 · Bloomberg energy forecasts (EFOR) via BSRCH COMDTY:MODEL: registered, backfilled, daily (orchestrator)
+- **Source (user-supplied 2026-10-21):** workbook `BBG_EU_power_forecasts.xlsx`; only formulas and cached values read, no macro run.
+  Every tab calls `BSRCH("COMDTY:MODEL", model, location, weather_model, subtype, ensemble_type, provider, weather_publication_date)`.
+- **Coverage measured (992 calls):** 52 series, 173 variants: wind 19 countries, solar 11, load **DE/FR/GB only**, gas ResCom demand 9,
+  hydro balance 9 (Wattsight), GB embedded wind. No gas/coal/nuclear generation forecasts; no other country returns rows.
+- **Vintages:** `weather_publication_date` is the init time (an ECMWF 00Z request starts at 07:00, GFS at 05:00). Runs are served back
+  about 9.5 days; re-requested runs are identical. So: genuine vintages, **no backtest history** (starts 2026-10-12).
+- **PIT:** FORECAST rows, issue = init, publication = init + 9 h (ECMWF) / + 6 h (GFS), ASSUMED, `publication_time_estimated`, grade A.
+  Sensitivity to these lags NOT run.
+- **Backfill:** 1,021,139 rows, 50 series, 102 batches, 4,653 calls. NO wind and NO hydro answer `LATEST` only (no dated init):
+  set `requires_discovery`, never requested. A first pull under off-convention ids is quarantined, not deleted.
+- **Daily:** `scripts/run_daily_snapshot.py` pulls every served init not yet stored; a missed day is recovered for ~9 days.
+- **Not done:** no feature uses EFOR yet. Candidate use: H2 (ResCom gas-demand forecast revisions, wind/solar revisions) once history
+  accumulates; the vintage history is far too short for any test now.
+- Files: `configs/sources/bloomberg_efor.yaml`, `data/efor.py`, `pipelines/efor.py`, `tests/unit/market/test_efor.py` (8 tests),
+  `docs/bloomberg_discovery.md` section 12.
