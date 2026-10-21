@@ -105,7 +105,7 @@ DEFAULT_PARAMS: dict[str, Any] = {
     # LNG imports by region (BSRCH cargo series, grade B; D-054 Amendment 1). Cargo-based series
     # only: the AHOY tonnage series is never mixed with them (D-051).
     "imports_nwe_region": "nwe",
-    "imports_eu_regions": ["nwe", "iberia", "med", "nordic_baltic", "turkey"],  # every region
+    "imports_eu_regions": ["nwe", "iberia", "med", "nordic_baltic"],  # EU members (no TURKEY)
     "imports_gas_year_start_month": 10,
     "imports_max_staleness_days": 7,
 }
@@ -213,6 +213,34 @@ def _daily(resolved: pd.DataFrame, series_id: str) -> tuple[pd.Series, pd.Series
     return val.sort_index(), pub.sort_index(), sub["pit_grade"].unique().tolist()
 
 
+def _import_frame(lng_obs: pd.DataFrame, origins: pd.DatetimeIndex, p: Mapping[str, Any],
+                  allowed: frozenset[str] | None) -> tuple[pd.DataFrame, dict[str, str]]:
+    """Import features at each origin under the as-of rule.
+
+    Fast path: one view resolved at the last origin, reused for all origins. That is exact only if
+    no import row was ever revised or re-published: then a row visible at the last origin is the
+    only row that would be visible at any earlier origin. Otherwise every origin is resolved
+    separately with ``resolve_as_of`` at that origin (the PIT-exact path).
+    """
+    ids = [f"lng.region.{str(r).lower()}.imports_mcm" for r in p["imports_eu_regions"]]
+    ids += [f"lng.region.{str(p['imports_nwe_region']).lower()}.imports_cargoes_count"]
+    raw = lng_obs.loc[lng_obs["series_id"].isin(ids)]
+    revised = bool((raw["revision"] > 0).any()) or bool(
+        raw.duplicated(["series_id", "event_time"]).any())
+    if not len(origins):
+        return _import_features(lng_obs.iloc[0:0], origins, p)
+    if not revised:
+        view = resolve_as_of(lng_obs, origins.max(), allowed_grades=allowed, validate=False)
+        return _import_features(view, origins, p)
+    frames, grades = [], {}
+    for i, t in enumerate(origins):
+        view = resolve_as_of(lng_obs, t, allowed_grades=allowed, validate=False)
+        one, g = _import_features(view, origins[i:i + 1], p)
+        frames.append(one)
+        grades.update(g)
+    return pd.concat(frames), grades
+
+
 def _import_features(resolved: pd.DataFrame, origins: pd.DatetimeIndex,
                      p: Mapping[str, Any]) -> tuple[pd.DataFrame, dict[str, str]]:
     """Region LNG import features on the session-date calendar, aligned to ``origins``.
@@ -223,7 +251,7 @@ def _import_features(resolved: pd.DataFrame, origins: pd.DatetimeIndex,
 
     * ``imports_nwe_mcm_7d_vs_normal``: 7-day NWE sum minus its mean over the same calendar month of
       strictly earlier gas years (``prior_gas_year_deviation``).
-    * ``imports_eu_mcm_28d_vs_normal``: same for the 28-day sum of EU = every configured region; NaN
+    * ``imports_eu_mcm_28d_vs_normal``: same for the 28-day sum of the configured EU regions; NaN
       whenever any member region is NaN (e.g. NWE before the FR truncation date).
     * ``imports_nwe_mcm_7d_surprise``: 7-day NWE sum minus 7 x the mean daily NWE over the 28 days
       before those 7 days.
@@ -461,9 +489,7 @@ def build_lng_features(bundle: DataBundle, origins: pd.DatetimeIndex,
             acc.put(f"slots_{sb}_available_chg{scd}d", i, chg, sgr)
 
     frame = acc.frame()
-    view = (resolve_as_of(lng_obs, origins.max(), allowed_grades=allowed, validate=False)
-            if len(origins) else lng_obs.iloc[0:0])
-    imp, imp_grades = _import_features(view, origins, p)
+    imp, imp_grades = _import_frame(lng_obs, origins, p, allowed)
     for c in imp.columns:
         frame[_col(c)] = imp[c].to_numpy(dtype=float)
     frame.attrs["pit_grade"] = {**frame.attrs["pit_grade"],

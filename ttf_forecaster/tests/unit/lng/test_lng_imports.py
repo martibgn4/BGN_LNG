@@ -145,3 +145,24 @@ def test_leakage_canary_imports(raw: dict, mode: str) -> None:
         base = build_lng_features(b, o, {})
         pert = build_lng_features(perturb_after(b, o[0], mode, rng), o, {})
         pd.testing.assert_frame_equal(base[IMP], pert[IMP])
+
+
+def test_revised_import_row_is_invisible_before_its_publication(raw: dict) -> None:
+    """A revision of the NWE daily tonnage for 19 June 2021, published 25 June 2021, must not move
+    the features at the 20 June origin (per-origin resolution), but must move them at 30 June."""
+    base = _bundle(raw)
+    rev = pd.DataFrame([{
+        "series_id": "lng.region.nwe.imports_mcm", "event_time": pd.Timestamp("2021-06-19", tz="UTC"),
+        "value": 500.0, "geography": "NWE", "publication_time": pd.Timestamp("2021-06-25", tz="UTC"),
+        "ingestion_time": pd.Timestamp("2021-06-25", tz="UTC"), "revision": 1, "unit": "mcm",
+        "source": SYNTHETIC_SOURCE, "quality_flag": "synthetic", "entitlement": "synthetic",
+        "pit_grade": "B", "publication_time_estimated": True, "source_timezone": "UTC"}])
+    rev = validate_frame(rev, OBSERVATION_SCHEMA)
+    revised = DataBundle(pd.concat([base.observations, rev], ignore_index=True),
+                         base.forecasts, base.curves, base.contracts)
+    early_base = build_lng_features(base, _origin("2021-06-20"), {})
+    early_rev = build_lng_features(revised, _origin("2021-06-20"), {})
+    pd.testing.assert_frame_equal(early_base[IMP], early_rev[IMP])
+    late_base = build_lng_features(base, _origin("2021-06-30"), {})
+    late_rev = build_lng_features(revised, _origin("2021-06-30"), {})
+    assert not np.allclose(late_base[IMP].to_numpy(), late_rev[IMP].to_numpy(), equal_nan=True)
