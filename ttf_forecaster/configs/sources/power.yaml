@@ -41,6 +41,13 @@ series:
   power.fr.nuclear_avail_gw:    {<<: *unknown, unit: GW, frequency: daily, geography: FR, schema: observation, pit_grade: B, publication_lag: *lag_entsoe_act, preferred_source: "RTE / ENTSO-E nuclear generation or available capacity"}
   # ---- Hydro proxy -----------------------------------------------------------------------------
   power.alp_nord.hydro_reservoir_gwh: {<<: *unknown, unit: GWh, frequency: weekly, geography: "FR+CH+AT+NO+SE (TBD)", schema: observation, pit_grade: B, publication_lag: *lag_hydro, preferred_source: "ENTSO-E aggregated filling rate of water reservoirs"}
+  # ---- D-056 derived series (GW / GWh, built in data/derived.py from the MW / MWh components) ---
+  power.de.load_act_gw:          {unit: GW, frequency: daily, geography: DE, schema: observation, pit_grade: B, status: known, provenance: "derived: power.de.load_act_mw (bloomberg_power.yaml), D-056"}
+  power.de.wind_capacity_gw:     {unit: GW, frequency: annual, geography: DE, schema: observation, pit_grade: B, status: known, provenance: "derived: on-shore + off-shore capacity (bloomberg_power.yaml), D-056"}
+  power.de.solar_capacity_gw:    {unit: GW, frequency: annual, geography: DE, schema: observation, pit_grade: B, status: known, provenance: "derived: power.de.solar_cap_mw (bloomberg_power.yaml), D-056"}
+  power.fr.hydro_reservoir_gwh:  {unit: GWh, frequency: weekly, geography: FR, schema: observation, pit_grade: B, status: known, provenance: "derived: power.fr.hydro_reservoir_mwh (bloomberg_power.yaml), D-056"}
+  power.de.gas_unavail_fc_gw:    {unit: GW, frequency: daily, geography: DE, schema: forecast, pit_grade: A, status: known, provenance: "derived: BSRCH plan rows, natural gas + other gas unavailable (bloomberg_outages.yaml), D-056"}
+  power.de.coal_lignite_unavail_fc_gw: {unit: GW, frequency: daily, geography: DE, schema: forecast, pit_grade: A, status: known, provenance: "derived: BSRCH plan rows, coal + lignite unavailable (bloomberg_outages.yaml), D-056"}
   # ---- Prices for spark/dark/switching: OWNED by configs/sources/bloomberg.yaml (SQ-05) --------
   # power.de.base_m1_eur_mwh, coal.api2.m1_usd_t, carbon.eua.dec_eur_t, fx.eurusd.spot_usd_per_eur
   # and gas.ttf.m1_eur_mwh were defined here too under different ids. They are referenced from
@@ -80,6 +87,27 @@ derived:
     scale: 0.001
   power.alp_nord.hydro_reservoir_gwh:
     sum: [power.no.hydro_reservoir_mwh, power.se.hydro_reservoir_mwh, power.ch.hydro_reservoir_mwh, power.at.hydro_reservoir_mwh, power.fr.hydro_reservoir_mwh]
+    scale: 0.001
+  # D-056 (Amendment 1). Actuals and capacities are observations; the BSRCH outage plan is a forecast.
+  power.de.load_act_gw:
+    sum: [power.de.load_act_mw]
+    scale: 0.001
+  power.de.wind_capacity_gw:
+    sum: [power.de.wind_on_cap_mw, power.de.wind_off_cap_mw]
+    scale: 0.001
+  power.de.solar_capacity_gw:
+    sum: [power.de.solar_cap_mw]
+    scale: 0.001
+  power.fr.hydro_reservoir_gwh:
+    sum: [power.fr.hydro_reservoir_mwh]
+    scale: 0.001
+  power.de.gas_unavail_fc_gw:
+    components_kind: forecast
+    sum: [power.de.outage_natural_gas_unavail_mw, power.de.outage_other_gas_unavail_mw]
+    scale: 0.001
+  power.de.coal_lignite_unavail_fc_gw:
+    components_kind: forecast
+    sum: [power.de.outage_coal_unavail_mw, power.de.outage_lignite_unavail_mw]
     scale: 0.001
 
 # Best non-Bloomberg sources for what Bloomberg lacks (research 2026-10-19; none connected, no keys):
@@ -137,17 +165,62 @@ economics:
 # ------------------------------------------------------------------------------------------------
 features:
   market_tz: Europe/Amsterdam
+  # Gen-series quality rule (D-056, step 3). Applied to the observation rows BEFORE derivation: a row
+  # whose value exceeds k x the median of the same series over the same +-window_days calendar window
+  # in STRICTLY EARLIER years is set to NaN and flagged outlier_suspect. Seasonal baseline on purpose:
+  # a trailing-365-day median would flag every summer solar peak. Fixed here, not tuned afterwards.
+  quality_rules:
+    gen_outlier:
+      # Scope: the Nordpool gas-generation print only. Store run 2026-10-21 (counts, rule as written): on
+      # the wider gen_* set the rule also flags 78 FR gas rows (2016-2022, 4-5 GW spring/summer days, likely
+      # real) and 2 DE gas rows (Aug 2018, 7.4 GW, doubtful); widening is an open decision for the orchestrator.
+      applies_to: ["power.nordpool.gen_gas_mw"]
+      k: 5.0
+      window_days: 30
+      min_points: 30
+      provenance: "Rule (k, window, min_points) fixed 2026-10-21 before any return was looked at. Motivation: power.nordpool.gen_gas_mw = 44,241 MW on 2020-02-26 and 15,499 MW on 2020-02-27 against a seasonal baseline of about 1 GW (Nordic gas output is far below that). Scope chosen from the counts above, not from returns; a tuning step, flagged for review."
+  # Day-ahead wind/solar forecasts (D-056). The store stamps the day-ahead value for delivery day D at
+  # D 08:00 (Bloomberg update time NOT measured; bloomberg_power.yaml header). That is AFTER delivery start, so
+  # a D+1 forecast could never be used at a 19:00 origin. The regulatory publication is D-1 18:00 Brussels
+  # (power.yaml header; Regulation 543/2013, recalled, not verified). Visibility is moved to that rule for
+  # these ids only; the stored publication_time is not changed. Confirm with a measured update time.
+  day_ahead_visibility:
+    ids: [power.de.wind_fc_gw, power.de.solar_fc_gw]
+    days: -1
+    time: "18:00"
+    tz: Europe/Brussels
+    status: assumed
   renewables:
     geographies: [de]
     techs: [wind, solar]
     forecast_template: "power.{geo}.{tech}_fc_gw"
-    actual_template: "power.{geo}.{tech}_gen_gw"
-    capacity_template: "power.{geo}.{tech}_capacity_gw"   # optional; normal scaled by capacity ratio
-    window: {start: 1, end: 1}           # ENTSO-E day-ahead only covers D+1
+    actual_template: "power.{geo}.{tech}_gen_gw"          # kept for future use; the normal uses the forecast
+    capacity_template: "power.{geo}.{tech}_capacity_gw"   # normal scaled by capacity ratio
+    window: {start: 1, end: 1}           # day-ahead forecast of D+1, visible at D-1 18:00 (above)
     min_points_per_day: 1                # set 24 for hourly forecast rows
+  # Gas burn (D-056). One rule per country. generation_mw: gas-fired MW daily mean x 24 / 1000 / gas efficiency
+  # (GWh/d of fuel, GCV basis, D-034). burn_gwhd: the store's own gas-for-power burn, already GWh/d.
+  # The total needs ALL countries visible on a day; a partial total is never used.
+  gas_burn:
+    window_days: 7
+    max_staleness_days: 3
+    countries:
+      de: {series: power.de.gen_gas_mw, kind: generation_mw}
+      fr: {series: power.fr.gen_gas_mw, kind: generation_mw}
+      nl: {series: power.nl.gen_gas_mw, kind: generation_mw}
+      gb: {series: power.gb.gen_gas_mw, kind: generation_mw}
+      es: {series: gas.es.power_burn_gwhd, kind: burn_gwhd}
+      it: {series: gas.it.power_burn_gwhd, kind: burn_gwhd}
+  # Observed DE residual load (D-056): load - wind - solar actuals, mean of the last window_days visible days.
+  residual_load_obs:
+    load: power.de.load_act_gw
+    wind: power.de.wind_gen_gw
+    solar: power.de.solar_gen_gw
+    window_days: 7
+    max_staleness_days: 3
   residual_load:
     geographies: [de]
-    load_template: "power.{geo}.load_fc_gw"
+    load_template: "power.{geo}.load_fc_gw"   # no national DE load forecast in the store -> NaN (D-056)
     window: {start: 1, end: 1}
     revision_step_days: 1
   nuclear:
@@ -155,8 +228,14 @@ features:
     actual_series: power.fr.nuclear_avail_gw
     window: {start: 1, end: 7}
     revision_step_days: 7
+  # Next-7-day outage plans from the BSRCH forecast rows (D-056). Mean over days +1..+7.
+  outages:
+    window: {start: 1, end: 7}
+    series:
+      de_gas_unavail: power.de.gas_unavail_fc_gw
+      de_coal_lignite_unavail: power.de.coal_lignite_unavail_fc_gw
   hydro:
-    series: [power.alp_nord.hydro_reservoir_gwh]
+    series: [power.fr.hydro_reservoir_gwh]
     max_staleness_days: 21
   prices:                       # internal ids owned by bloomberg.yaml (SQ-05)
     power: price.power_de.base_m1_eur_mwh

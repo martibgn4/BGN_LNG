@@ -91,14 +91,21 @@ class TestSpecs:
         with pytest.raises(ConfigError):
             dv.unit_for_id("power.de.wind_fc_mw")
 
-    def test_real_power_yaml_declares_six_derived_series(self) -> None:
+    def test_real_power_yaml_declares_the_derived_series(self) -> None:
         specs = dv.load_derived_specs(load_config("sources/power"))
         assert set(specs) == {
             "power.de.wind_fc_gw", "power.de.solar_fc_gw", "power.de.wind_gen_gw",
             "power.de.solar_gen_gw", "power.fr.nuclear_avail_gw", "power.fr.nuclear_avail_fc_gw",
-            "power.alp_nord.hydro_reservoir_gwh"}
+            "power.alp_nord.hydro_reservoir_gwh",
+            # D-056 (Amendment 1) additions
+            "power.de.load_act_gw", "power.de.wind_capacity_gw", "power.de.solar_capacity_gw",
+            "power.fr.hydro_reservoir_gwh", "power.de.gas_unavail_fc_gw",
+            "power.de.coal_lignite_unavail_fc_gw"}
         assert {k for k, s in specs.items() if s.forecast_view} == {
             "power.de.wind_fc_gw", "power.de.solar_fc_gw"}
+        assert {k for k, s in specs.items() if s.components_kind == "forecast"} == {
+            "power.fr.nuclear_avail_fc_gw", "power.de.gas_unavail_fc_gw",
+            "power.de.coal_lignite_unavail_fc_gw"}
         assert all(s.scale == pytest.approx(0.001) for s in specs.values())
 
     def test_real_components_exist_with_the_units_the_rule_needs(self) -> None:
@@ -276,6 +283,10 @@ def _power_bundle(*, off_pub_hours: float = -9.0, gap_day: str | None = None,
         if revised and ev.day == 10:
             rows.append(row(ON, str(ev.date()), 1100.0, str(ev + pd.Timedelta(days=1, hours=8)),
                             revision=1))
+    # Prior-years day-ahead forecasts (2018-2023): the wind normal is built from these, not from actuals.
+    for ev in pd.date_range("2018-01-01", "2023-12-31", freq="D"):
+        rows.append(row(ON, str(ev.date()), 800.0, str(ev - pd.Timedelta(hours=9))))
+        rows.append(row(OFF, str(ev.date()), 400.0, str(ev - pd.Timedelta(hours=9))))
     for ev in hist:
         pub = ev + pd.Timedelta(days=1, hours=6)
         rows.append(row("power.de.wind_total_gen_mw", str(ev.date()), 1200.0, str(pub)))
@@ -349,6 +360,9 @@ def test_canary_catches_a_derivation_that_publishes_too_early(monkeypatch: pytes
     the sum visible before offshore is published. The canary must flag it."""
     b = _canary_bundle(off_pub_hours=-5.5)  # offshore published 18:30 UTC, after the 18:00 origin
     cfg = _power_cfg()
+    # The day-ahead visibility rule (power.yaml) would replace the stored stamp and hide the derivation;
+    # switch it off here so the derived vintage's own publication is what the canary sees.
+    cfg["families"]["power"]["params"] = {"day_ahead_visibility": None}
     monkeypatch.setattr(dv, "_vintage_pub", lambda g: g["publication_time"].min())
     rep = leakage_canary(b, ORIG, cfg, families=["power"], check_origins=CHECKS)
     assert not rep.ok

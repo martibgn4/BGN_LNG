@@ -75,12 +75,20 @@ def power_bundle():  # type: ignore[no-untyped-def]
         late["revision"] = 1
         return pd.concat([early, late], ignore_index=True)
 
+    # Prior-years day-ahead forecasts: the normal is built from the SAME forecast (D-056). Sums:
+    # wind 15000+5000 = 20000 MW, solar 3000+1000+1000 = 5000 MW.
+    prior_fc = pd.date_range("2018-01-01", "2023-12-31", freq="D")
     obs = pd.concat([
         fc_vintages("power.de.wind_onshore_fc_mw", 20000.0),
         fc_vintages("power.de.wind_offshore_fc_mw", 10000.0),
         fc_vintages("power.de.solar_fc_tennet_mw", 2000.0),
         fc_vintages("power.de.solar_fc_50hertz_mw", 1000.0),
         fc_vintages("power.de.solar_fc_amprion_mw", 1000.0),
+        make_obs("power.de.wind_onshore_fc_mw", prior_fc, 15000.0, pd.Timedelta(hours=-9), "MW"),
+        make_obs("power.de.wind_offshore_fc_mw", prior_fc, 5000.0, pd.Timedelta(hours=-9), "MW"),
+        make_obs("power.de.solar_fc_tennet_mw", prior_fc, 3000.0, pd.Timedelta(hours=-9), "MW"),
+        make_obs("power.de.solar_fc_50hertz_mw", prior_fc, 1000.0, pd.Timedelta(hours=-9), "MW"),
+        make_obs("power.de.solar_fc_amprion_mw", prior_fc, 1000.0, pd.Timedelta(hours=-9), "MW"),
         make_obs("power.de.wind_total_gen_mw", hist_days, 20000.0, unit="MW"),
         make_obs("power.de.solar_gen_mw", hist_days, 5000.0, unit="MW"),
         make_obs("power.fr.outage_nuclear_unavail_mw", hist_days, 13000.0, unit="MW"),  # avail 50 GW
@@ -101,13 +109,15 @@ def power_bundle():  # type: ignore[no-untyped-def]
 
 class TestBuilder:
     def test_features_with_synthetic_efficiencies(self, power_bundle) -> None:  # type: ignore[no-untyped-def]
-        f = build_power_features(power_bundle, O, {"economics": EFF})
+        # The day-ahead rule would hide the early vintage that the one-day residual revision compares with;
+        # the rule has its own tests (test_power_d056.py). Here the stored vintages are used as they are.
+        f = build_power_features(power_bundle, O, {"economics": EFF, "day_ahead_visibility": None})
         assert all(c.startswith("power__") for c in f.columns)
         assert np.allclose(f["power__de_wind_fc_anom_gw"], 10.0)  # 30 vs 20 normal
         assert np.allclose(f["power__de_solar_fc_anom_gw"], -1.0)
         assert np.allclose(f["power__de_residual_load_rev_gw"], 1.0)  # load +1 GW per day
         assert np.allclose(f["power__fr_nuclear_avail_anom_gw"], -5.0)
-        assert f["power__hydro_reservoir_anom_pct_alp_nord"].abs().max() < 1e-9
+        assert f["power__hydro_reservoir_anom_pct_fr"].abs().max() < 1e-9  # flat 200 GWh history
         coal = 120 / 1.2 / 6.978
         # gas emission factor on a GCV basis since D-034 (0.202 NCV x 0.901 = 0.182)
         sw = switching_gas_price(coal, 70.0, 0.5, 0.4, 0.182, 0.3406)
