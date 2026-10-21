@@ -11,6 +11,8 @@ and the report carries a SYNTHETIC banner. Two worlds are run so the harness is 
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -140,16 +142,24 @@ def evaluate_bundle(bundle: DataBundle, *, label: str, run_id: str, store: Parqu
                     is_synthetic: bool, config_dir: str | None = None,
                     first_origin: str | None = None, horizon: int | None = None,
                     summaries: list[str] | None = None,
-                    timings: dict[str, float] | None = None) -> WorldResult:
+                    timings: dict[str, float] | None = None,
+                    evaluation_overrides: Mapping[str, Any] | None = None,
+                    target_overrides: Mapping[str, Any] | None = None) -> WorldResult:
     """Steps 3-7 of the pipeline on any stored bundle (synthetic or real; D-036).
 
     Targets on fixed held contracts (vendor expiries from ``bundle.contracts`` when present),
     point-in-time features, purged walk-forward vs the benchmark set and the price-only twin,
     criteria on both the fixed and the executable label, trading at the configured cost
     multipliers, immutable artefacts. ``is_synthetic`` is carried into every artefact.
+
+    ``evaluation_overrides`` / ``target_overrides`` replace keys of ``pipeline.yaml`` ``evaluation`` /
+    ``target`` for one run (a hypothesis in ``configs/hypotheses.yaml``, D-058). ``target_overrides`` may carry
+    ``builder_kwargs`` (e.g. ``{which: m1m2}`` for T7a) and ``trading: false`` for a target that is not a
+    held-contract return (criterion 4 is then not evaluated).
     """
     cfg = load_config("pipeline", config_dir)
-    tgt, ev = cfg["target"], cfg["evaluation"]
+    tgt = {**cfg["target"], **dict(target_overrides or {})}
+    ev = {**cfg["evaluation"], **dict(evaluation_overrides or {})}
     h = int(horizon or tgt["horizon"])
     split_cfg = SplitConfig.from_config(load_config("backtests", config_dir))
     timings = dict(timings or {})
@@ -157,10 +167,16 @@ def evaluate_bundle(bundle: DataBundle, *, label: str, run_id: str, store: Parqu
     t0 = time.perf_counter() - sum(timings.values())
 
     # 3. Targets (fixed held contract; label_known_time drives purging) -----------------------
-    meta = bundle.contracts if len(bundle.contracts) else None  # vendor expiries (D-035)
-    ctx = CurveContext.from_curve(bundle.curves, meta, config_dir=config_dir)
+    # Vendor expiries (D-035) of the target hub only: the live store holds several hubs (D-040), and
+    # one monthly chain built from all of them interleaves their last-trade dates (D-058).
+    hub = str(tgt.get("hub", "TTF"))
+    meta = bundle.contracts
+    if len(meta) and "hub" in meta.columns:
+        meta = meta.loc[meta["hub"] == hub]
+    curve = bundle.curves.loc[bundle.curves["hub"] == hub] if "hub" in bundle.curves.columns else bundle.curves
+    ctx = CurveContext.from_curve(curve, meta if len(meta) else None, hub=hub, config_dir=config_dir)
     builder = getattr(futures_targets, f"build_{tgt['builder']}")
-    targets = builder(ctx, [h])
+    targets = builder(ctx, [h], **dict(tgt.get("builder_kwargs") or {}))
     # D-032 F1: the model horizon is the label overlap + 1 (sessions); a month count is refused.
     h = session_horizon(targets, declared=h)
     first = pd.Timestamp(first_origin or ev["first_origin"], tz="UTC")
@@ -263,7 +279,7 @@ def evaluate_bundle(bundle: DataBundle, *, label: str, run_id: str, store: Parqu
     result.price_only_test_exec = _price_only(exe_vs_po)
     conv = TradingConventions.from_config(load_config("backtests", config_dir)).with_(
         rebalance_every=h)
-    for m in ev["models"]:
+    for m in (ev["models"] if tgt.get("trading", True) else []):  # spread targets: no held contract
         fc_series = predictions.loc[predictions["model_id"] == m].set_index("origin_time")[
             "prediction"]
         for mult in ev["cost_multipliers"]:

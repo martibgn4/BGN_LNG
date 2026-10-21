@@ -247,6 +247,28 @@ def apply_gen_quality_rule(obs: pd.DataFrame, rule: Mapping[str, Any], market_tz
     return out, removed
 
 
+def apply_zero_as_missing_rule(obs: pd.DataFrame, rule: Mapping[str, Any]) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Set exact-zero rows of the series matched by ``rule["applies_to"]`` to NaN (``missing_input``).
+
+    For daily German wind and solar generation and forecasts a zero daily mean is physically impossible: it is a
+    vendor placeholder, and "unavailable = NaN, never 0" applies (D-058). Returns the frame and {series_id: rows}.
+    """
+    out = obs.copy()
+    removed: dict[str, int] = {}
+    if out.empty:
+        return out, removed
+    patterns = [rule["applies_to"]] if isinstance(rule["applies_to"], str) else list(rule["applies_to"])
+    for sid in sorted(out["series_id"].unique()):
+        if not any(fnmatch.fnmatchcase(sid, str(pat)) for pat in patterns):
+            continue
+        rows = out.index[(out["series_id"] == sid) & (out["value"] == 0.0)]
+        if len(rows):
+            out.loc[rows, "value"] = np.nan
+            out.loc[rows, "quality_flag"] = "missing_input"
+        removed[sid] = int(len(rows))
+    return out, removed
+
+
 # ---------------------------------------------------------------------------------------------
 # Builder
 # ---------------------------------------------------------------------------------------------
@@ -301,6 +323,9 @@ def build_power_features(
     removed: dict[str, int] = {}
     if len(obs) and "gen_outlier" in (p.get("quality_rules") or {}):
         obs, removed = apply_gen_quality_rule(obs, p["quality_rules"]["gen_outlier"], tz)
+    if len(obs) and "zero_as_missing" in (p.get("quality_rules") or {}):
+        obs, zeros = apply_zero_as_missing_rule(obs, p["quality_rules"]["zero_as_missing"])
+        removed.update({f"{k} (zero)": v for k, v in zeros.items()})
     # D-034: GW / GWh ids are derived from the raw MW components, point-in-time (data/derived.py).
     bundle = with_derived_series(DataBundle(obs, fc, bundle.curves, bundle.contracts),
                                  load_derived_specs(cfg))

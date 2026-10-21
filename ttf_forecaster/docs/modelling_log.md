@@ -1177,3 +1177,59 @@ and the Nordpool quality rule scoped to one series (widening is open). Merged; t
   accumulates; the vintage history is far too short for any test now.
 - Files: `configs/sources/bloomberg_efor.yaml`, `data/efor.py`, `pipelines/efor.py`, `tests/unit/market/test_efor.py` (8 tests),
   `docs/bloomberg_discovery.md` section 12.
+
+### D-058 · 2026-10-21 · Data checks before H3; general real runner; H3 design fixed before any H3 result (orchestrator)
+- **LNG imports `vs_normal` (D-054 open item), explained, not changed.** NWE imports average 108-130 mcm/d in gas years 2020-21
+  and 186-226 mcm/d from 2022 (Russian pipeline loss). The normal uses strictly earlier gas years and the series starts 2020-02,
+  so from 2022 it still contains the pre-crisis years: the 7-day deviation sits several hundred mcm above zero for years (median
+  +327). The `vs_normal` columns therefore mostly encode the post-2022 level shift, which the curve prices; the `_surprise` column
+  (7 days vs the 28 before) is the cleaner news variable. Pre-registered features are kept as they are; expect `vs_normal` ≈ priced.
+- **TSO zero placeholders: rule `zero_as_missing` (power.yaml quality_rules), fixed before any return.** An exact-zero daily German
+  wind or solar generation/forecast value is NaN (`missing_input`). Store: forecasts 0 on 2026-10-16..18 (solar, the three TSOs;
+  wind 2026-10-18), actuals 2016-06-24 (wind total) and 2015-10-24 (solar). Test: `tests/unit/weather/test_power_zero_rule.py`.
+- **`lng.eu.sendout_gwhd` 2026-10-04 = 103,637 GWh/d:** inside the locked holdout; no backtest reads it. Must be flagged before the
+  holdout is ever evaluated (open).
+- **General runner:** `configs/hypotheses.yaml` + `pipelines/real_run.py` + `cli real-run <name>`. `evaluate_bundle` takes
+  `evaluation_overrides` / `target_overrides` (with `builder_kwargs`, and `trading: false` for a spread target, criterion 4 then
+  not evaluated). The H1 entry reproduces the D-037 configuration (tested). H1 itself is not re-run.
+- **H3 design, fixed now, before any H3 run:**
+  - families `[price, curve, calendar, cross_commodity, lng]`; price-only twin `[price, curve, calendar, ar, cross_commodity]`
+    (cross-commodity spreads against TTF are price information, `feature_signs.md`). Criterion 3 thus asks whether the LNG
+    columns add value over prices including JKM-TTF.
+  - first origin 2020-04-01: the cargo imports start 2020-02-19 (NWE), and with an earlier origin the coverage filter (measured
+    before the first test fold) would drop every LNG column. Chosen from data availability only.
+  - targets T3b/T3c (`m1_logret`, h = 5, 20), then T7a (`spread_change`, m1m2, h = 5, 20) as `H3_T7a`.
+  - LNG columns that are empty in the store (Spark arb/slots, fleet arrivals, diversions) are dropped by the coverage filter.
+    The forward-looking arrival part of H3 is NOT testable yet. *(Correction after the run, D-059: the LNG content was not only
+    the cargo imports; 20 grade-B Bloomberg LNG aggregates also survived.)*
+  - Stop rules (spec §9) apply as written; a negative result is reported as is.
+
+### D-059 · 2026-10-21 · H3 RESULT on real data: LNG supply and cross-commodity arbitrage do NOT beat the forward curve (T3b, T3c, T7a)
+- **Runs:** `cli real-run H3` and `H3_T7a`, run tag `v1`, configuration as fixed in D-058. Reports: `outputs/real_h3_report.md`,
+  `outputs/real_h3_t7a_report.md`. 1,685 (h5) / 1,670 (h20) origins, 2020-04-01 to 2025-09, 9 outer folds, 81 features, all grade
+  A/B (`clean_pit` true). Locked holdout not evaluated.
+- **Features that survived the coverage filter:** lng 24 (the 4 cargo-import columns plus 20 Bloomberg LNG aggregates: on-water
+  20/30-day volume and vessels with 7-day changes, origin shares, Panama/Suez/Cape/NSR transits, Americas-to-NWE share), cross
+  commodity 17, price 12, curve 9, calendar 14, AR lags 5. Spark, fleet-arrival and diversion columns were empty and dropped.
+- **Pre-run fix:** `evaluate_bundle` built the target roll chain from every hub's contract metadata in the live store (D-040 added
+  THE/PNX/JKM/HH/...), which raised "last trading days are not monotone". Targets now use the target hub's curve and metadata only
+  (TTF). This affected any real run once the other hubs' metadata was in the store (D-040). D-037 precedes D-040 in the log, so the recorded H1 result is believed unaffected; a rerun of H1 under this fix (`cli real-run H1`) would confirm it (not done).
+- **T3b (h = 5), vs zero:** ridge fold win 0.44, HLN-DM p 0.80, OOS R2 -0.012 (ex-crisis -0.006); lightgbm p 0.96, R2 -0.020;
+  price-only ridge p 0.84, R2 -0.016. Executable label the same. Criterion 3 (full vs price-only twin): HLN-DM p 0.19 (CW 0.07,
+  supplementary). Trading: ridge Sharpe -0.16, lightgbm -0.39 at 1x cost. **Fail.**
+- **T3c (h = 20), vs zero:** ridge win 0.44, p 0.79, R2 -0.049 (ex-crisis -0.13); lightgbm p 0.89, R2 -0.086. Also fails vs the best
+  benchmark (rolling mean 60). **Fail.**
+- **T7a (M1-M2 change), h = 5, vs zero:** ridge R2 -1.03 (2022: MSE 20.3 vs 9.6, an unstable linear fit in the crisis), lightgbm
+  R2 -0.03, win 0.22 for both. **Fail.**
+- **T7a, h = 20:** vs zero, ridge R2 +0.21 overall but -0.50 ex-crisis, win 0.33, p 0.086: fails criteria 1 and 2. Against the best
+  benchmark (`ar`, own lags: M1-M2 changes mean-revert), ridge passes criteria 1-2 (win 1.00, p 0.044, R2 0.11, ex-crisis 0.17),
+  **but its price-only twin passes more strongly** (p 0.029, R2 0.125, ex-crisis 0.28), and criterion 3 is HLN-DM p 0.95 (statistic
+  +1.66: the full model is worse than the price-only one). The predictable part of the spread is price information (curve,
+  cross-commodity spreads, own lags), not LNG. **H3 fails; H0 (price-only) stands for T7a h20.**
+- **Verdict:** no H3 target passes criterion 1 against the forward-curve benchmark on either label; the LNG family adds nothing
+  DM-significant over price-only at any horizon (criterion 3). The history behind the criterion-3 failure is 5.5 years (> 5), so
+  under spec §9 this is a stop for H3 on these targets at Levels 1-2, not "inconclusive". Not done: the A5 positive-control power
+  estimate for criterion 3, and within-LNG ablations. Nothing was tuned, re-signed or re-defined after the result.
+- **Not testable yet:** the forward-looking part of H3 (fleet arrival forecasts, diversions; vintages only from 2026-10-20) and the
+  Spark freight-adjusted arbitrage (not in the store).
+- **Reporting fix:** the real-data banner was hard-coded to H1's sources; it is now generic, and the two H3 reports were patched.

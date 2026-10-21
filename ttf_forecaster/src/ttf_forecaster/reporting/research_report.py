@@ -159,10 +159,10 @@ def _world_section(r: WorldResult) -> list[str]:
 
 
 REAL_BANNER = (
-    "> **REAL DATA — RESEARCH RESULT, NOT A TRADING RECOMMENDATION.** Licensed Bloomberg data "
-    "(TZT settlements, GIE AGSI via `CGIEEU*`, EURUSD), point-in-time per "
-    "`docs/point_in_time_policy.md`; storage is grade B (lag-approximated, revisions not "
-    "reproducible). The locked holdout (origins from 2025-10-01) is NOT evaluated. Read with "
+    "> **REAL DATA — RESEARCH RESULT, NOT A TRADING RECOMMENDATION.** Licensed data from the "
+    "git-ignored live store (authorised Bloomberg pulls; sources in the introduction below), "
+    "point-in-time per `docs/point_in_time_policy.md`; grade B series are lag-approximated (revisions "
+    "not reproducible). The locked holdout (origins from 2025-10-01) is NOT evaluated. Read with "
     "`docs/limitations.md` and the success criteria in `docs/research_specification.md` §8."
 )
 

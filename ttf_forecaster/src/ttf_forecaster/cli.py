@@ -33,6 +33,23 @@ def _cmd_synthetic(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_real_run(args: argparse.Namespace) -> int:
+    from ttf_forecaster.pipelines.real_run import hypothesis, run_hypothesis
+    from ttf_forecaster.reporting.research_report import write_report
+
+    spec = hypothesis(args.hypothesis)
+    results = run_hypothesis(args.hypothesis, run_tag=args.run_tag, horizons=args.horizon)
+    out = Path(args.report or PROJECT_ROOT / spec["report"])
+    write_report(results, out, synthetic=False, title=spec["title"],
+                 intro="Licensed data from the git-ignored live store (authorised Bloomberg pulls). Same "
+                       "evaluation code as H1 and the synthetic run (`pipelines.synthetic_e2e.evaluate_bundle`), "
+                       f"hypothesis config `configs/hypotheses.yaml` entry `{args.hypothesis}`.")
+    for r in results:
+        print(f"[REAL] {r.world} run_id={r.run_id} headline={r.headline_pass}")
+    print(f"[REAL] report: {out}")
+    return 0
+
+
 def _cmd_real_h1(args: argparse.Namespace) -> int:
     from ttf_forecaster.pipelines.real_h1 import run_h1
     from ttf_forecaster.reporting.research_report import write_report
@@ -105,6 +122,12 @@ def main(argv: list[str] | None = None) -> int:
     rh.add_argument("--run-tag", default=None)
     rh.add_argument("--report", default=None)
     rh.set_defaults(func=_cmd_real_h1)
+    rr = sub.add_parser("real-run", help="one hypothesis of configs/hypotheses.yaml on the live store")
+    rr.add_argument("hypothesis")
+    rr.add_argument("--run-tag", default=None)
+    rr.add_argument("--report", default=None)
+    rr.add_argument("--horizon", type=int, action="append", default=None)
+    rr.set_defaults(func=_cmd_real_run)
     sub.add_parser("identifiers", help="vendor identifier status").set_defaults(
         func=_cmd_identifiers)
     sub.add_parser("check-config", help="validate configs").set_defaults(func=_cmd_check_config)

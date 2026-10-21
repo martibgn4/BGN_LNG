@@ -1,0 +1,41 @@
+# Real-data hypothesis runs (D-058). Read by pipelines/real_run.py. Each entry overrides keys of
+# pipeline.yaml `evaluation` and `target` for its own runs; everything else (folds, purge/embargo,
+# benchmarks, price-only twin mechanics, both labels, trading, locked holdout) is the H1 harness unchanged.
+#
+# Fixed BEFORE any H3 result (see modelling_log D-058). Do not edit an entry after seeing its result:
+# add a new, dated entry instead.
+
+H1:
+  title: "H1 — EU storage vs the TTF forward curve (real data)"
+  first_origin: "2016-01-01"
+  horizons: [5, 20]
+  report: outputs/real_h1_report.md
+  evaluation:
+    feature_families: [price, curve, calendar, storage]
+
+H3:
+  title: "H3 — LNG supply and cross-commodity arbitrage vs the TTF forward curve (real data)"
+  # The cargo-import series start 2020-02-19 (NWE); the 7-day surprise needs 35 days. An earlier first origin would
+  # let min_feature_coverage (measured before the first test fold) drop every LNG column, so H3 would test nothing
+  # LNG-related. Chosen from data availability only.
+  first_origin: "2020-04-01"
+  horizons: [5, 20]
+  report: outputs/real_h3_report.md
+  evaluation:
+    feature_families: [price, curve, calendar, cross_commodity, lng]
+    # feature_signs.md: every cross_commodity__* spread against TTF is price information, so it is in the twin.
+    # Criterion 3 therefore asks whether the LNG columns add value over prices INCLUDING JKM-TTF.
+    price_only_families: [price, curve, calendar, ar, cross_commodity]
+
+H3_T7a:
+  title: "H3 (T7a) — LNG supply and cross-commodity arbitrage vs the M1-M2 spread (real data)"
+  first_origin: "2020-04-01"
+  horizons: [5, 20]
+  report: outputs/real_h3_t7a_report.md
+  target:
+    builder: spread_change
+    builder_kwargs: {which: m1m2}
+    trading: false        # no single held contract: criterion 4 is not evaluated for a spread target
+  evaluation:
+    feature_families: [price, curve, calendar, cross_commodity, lng]
+    price_only_families: [price, curve, calendar, ar, cross_commodity]

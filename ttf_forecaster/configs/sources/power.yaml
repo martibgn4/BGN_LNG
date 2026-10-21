@@ -179,6 +179,10 @@ features:
       window_days: 30
       min_points: 30
       provenance: "Rule (k, window, min_points) fixed 2026-10-21 before any return was looked at. Motivation: power.nordpool.gen_gas_mw = 44,241 MW on 2020-02-26 and 15,499 MW on 2020-02-27 against a seasonal baseline of about 1 GW (Nordic gas output is far below that). Scope chosen from the counts above, not from returns; a tuning step, flagged for review."
+    zero_as_missing:
+      # D-058, fixed 2026-10-21 before any return: a zero daily mean of German wind or solar generation or forecast is
+      # a vendor placeholder (store: forecasts 0 on 2026-10-16..18, actuals once each in 2015/2016), so it is NaN.
+      applies_to: ["power.de.wind_*_gen_mw", "power.de.solar_gen_mw", "power.de.wind_*_fc_mw", "power.de.solar_fc_*_mw"]
   renewables:
     geographies: [de]
     techs: [wind, solar]
