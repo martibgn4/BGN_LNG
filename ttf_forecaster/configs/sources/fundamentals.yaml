@@ -382,14 +382,30 @@ storage_features:
   bootstrap_scenario: normal                # threshold probabilities are computed for this scenario
 
 flows_features:
-  norway_flow_series: flow.no.exit_total_intraday_gwhd   # mapped 2026-10-20: GAANTOTI x GCV (was a placeholder)
+  # Store series (data/live/normalised/observation) wired 2026-10-21, D-055. Publication lags are the
+  # ones stored with the rows (grade B, D+1 rules in bloomberg*.yaml); the builder never sets a lag.
+  norway_flow_series: flow.no.exit_total_intraday_gwhd   # GAANTOTI x GCV (flow.no.exit_total_mcmd is the MCM/d twin)
+  # No technical-capacity series exists in the store: utilisation and outage-adjusted capacity stay NaN.
   norway_capacity_series: flows.no.technical_capacity_gwhd
-  norway_unavailable_series: flows.no.outage_unavailable_gwhd
+  # No observed unavailability series exists; outage-adjusted capacity therefore stays NaN.
+  norway_unavailable_series: null
+  # Gassco outage sheet, FORECAST rows (grade A, issued from 2026-10-20 only): planned + unplanned.
+  # Read through resolve_forecasts_as_of; NaN for every earlier origin, never back-filled.
+  norway_unavailable_forecast_series: [outage.no.gassco_planned_gwhd, outage.no.gassco_unplanned_gwhd]
   lng_sendout_series: lng.eu.sendout_gwhd
-  lng_capacity_series: lng.eu.sendout_capacity_gwhd
-  supply_series: [flows.no.pipeline_exports_gwhd, lng.eu.sendout_gwhd]   # summed; any missing day -> NaN
+  lng_capacity_series: lng.eu.sendout_capacity_gwhd   # not in the store: lng utilisation stays NaN
+  supply_series: [flow.no.exit_total_intraday_gwhd, lng.eu.sendout_gwhd]   # summed; any missing day -> NaN
+  ru_series: [flow.ru.to_ce_europe_mcmd, flow.ru.to_se_europe_mcmd]        # MCM/d, summed
+  nl_production_series: prod.nl.gas_production_mcmd                         # MCM/d
+  demand_fr_series: demand.fr.total_gwhd                                    # GWh/d
+  demand_be_series: [demand.be.industry_mcmd, demand.be.ldz_mcmd, demand.be.power_mcmd]   # MCM/d, summed
+  # Sign applied when READING a stored series. The store holds these Belgian demand rows as negative
+  # offtake (every value < 0, read-only check 2026-10-21); the config sign -1 is applied only by
+  # LiveFundamentalsAdapter. Set to +1 for any series once the store is re-normalised.
+  read_sign: {demand.be.industry_mcmd: -1, demand.be.ldz_mcmd: -1, demand.be.power_mcmd: -1}
   max_staleness_days: 5
   change_lags_days: [1, 5]
+  component_change_days: 5                   # lag of the Russian supply and Dutch production changes
   outage_forward_days: 7
   surprise_recent_days: 5
   surprise_baseline_days: 28
