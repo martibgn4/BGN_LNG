@@ -41,11 +41,13 @@ from ttf_forecaster.data.spark import (
     diversion_series_id,
     realised_series_id,
 )
+from ttf_forecaster.features.panel import align_to_origins
 from ttf_forecaster.features.point_in_time import (
     resolve_as_of,
     resolve_forecasts_as_of,
     to_utc_timestamp,
 )
+from ttf_forecaster.features.prices import prior_gas_year_deviation
 
 FAMILY = "lng"
 SEP = "__"
@@ -100,11 +102,17 @@ DEFAULT_PARAMS: dict[str, Any] = {
     "slots_bucket": "m1",
     "slots_change_days": 20,
     "slots_max_staleness_days": 5,
+    # LNG imports by region (BSRCH cargo series, grade B; D-054 Amendment 1). Cargo-based series
+    # only: the AHOY tonnage series is never mixed with them (D-051).
+    "imports_nwe_region": "nwe",
+    "imports_eu_regions": ["nwe", "iberia", "med", "nordic_baltic", "turkey"],  # every region
+    "imports_gas_year_start_month": 10,
+    "imports_max_staleness_days": 7,
 }
 
 # Declared grade of each source family, used only when a column never saw a row.
 _DEFAULT_GRADE = {"arrivals": "C", "diversions": "C", "destination": "C", "onwater": "B",
-                  "transits": "B", "amer": "B", "arb": "A", "slots": "A"}
+                  "transits": "B", "amer": "B", "arb": "A", "slots": "A", "imports": "B"}
 
 
 def _col(name: str) -> str:
@@ -184,6 +192,119 @@ def _ratio(num: float, den: float) -> float:
     if not (np.isfinite(num) and np.isfinite(den)) or den <= 0:
         return np.nan
     return num / den
+
+
+# ---- LNG imports by region (D-054 Amendment 1) ----------------------------------------------------
+
+IMPORT_COLUMNS = ("imports_nwe_mcm_7d_vs_normal", "imports_eu_mcm_28d_vs_normal",
+                  "imports_nwe_mcm_7d_surprise", "imports_nwe_cargoes_7d")
+
+
+def _daily(resolved: pd.DataFrame, series_id: str) -> tuple[pd.Series, pd.Series, list[str]]:
+    """Value and publication time (naive UTC) per session date of one resolved daily series."""
+    sub = resolved.loc[resolved["series_id"] == series_id]
+    if sub.empty:
+        return pd.Series(dtype=float), pd.Series(dtype="datetime64[ns]"), []
+    day = pd.DatetimeIndex(pd.to_datetime(sub["event_time"], utc=True).dt.tz_localize(None)
+                           .dt.normalize().to_numpy())
+    val = pd.Series(sub["value"].to_numpy(dtype=float), index=day)
+    pub = pd.Series(pd.to_datetime(sub["publication_time"], utc=True).dt.tz_localize(None)
+                    .to_numpy(), index=day)
+    return val.sort_index(), pub.sort_index(), sub["pit_grade"].unique().tolist()
+
+
+def _import_frame(lng_obs: pd.DataFrame, origins: pd.DatetimeIndex, p: Mapping[str, Any],
+                  allowed: frozenset[str] | None) -> tuple[pd.DataFrame, dict[str, str]]:
+    """Import features at each origin under the as-of rule.
+
+    Fast path: one view resolved at the last origin, reused for all origins. That is exact only if
+    no import row was ever revised or re-published: then a row visible at the last origin is the
+    only row that would be visible at any earlier origin. Otherwise every origin is resolved
+    separately with ``resolve_as_of`` at that origin (the PIT-exact path).
+    """
+    ids = [f"lng.region.{str(r).lower()}.imports_mcm" for r in p["imports_eu_regions"]]
+    ids += [f"lng.region.{str(p['imports_nwe_region']).lower()}.imports_cargoes_count"]
+    raw = lng_obs.loc[lng_obs["series_id"].isin(ids)]
+    revised = bool((raw["revision"] > 0).any()) or bool(
+        raw.duplicated(["series_id", "event_time"]).any())
+    if not len(origins):
+        return _import_features(lng_obs.iloc[0:0], origins, p)
+    if not revised:
+        view = resolve_as_of(lng_obs, origins.max(), allowed_grades=allowed, validate=False)
+        return _import_features(view, origins, p)
+    frames, grades = [], {}
+    for i, t in enumerate(origins):
+        view = resolve_as_of(lng_obs, t, allowed_grades=allowed, validate=False)
+        one, g = _import_features(view, origins[i:i + 1], p)
+        frames.append(one)
+        grades.update(g)
+    return pd.concat(frames), grades
+
+
+def _import_features(resolved: pd.DataFrame, origins: pd.DatetimeIndex,
+                     p: Mapping[str, Any]) -> tuple[pd.DataFrame, dict[str, str]]:
+    """Region LNG import features on the session-date calendar, aligned to ``origins``.
+
+    ``resolved`` is the as-of view at the last origin (``resolve_as_of``), so only rows published by
+    then are present. Every column is a rolling function of the daily series, carries the
+    publication time of its own latest day, and is joined with ``align_to_origins``.
+
+    * ``imports_nwe_mcm_7d_vs_normal``: 7-day NWE sum minus its mean over the same calendar month of
+      strictly earlier gas years (``prior_gas_year_deviation``).
+    * ``imports_eu_mcm_28d_vs_normal``: same for the 28-day sum of every configured region; NaN
+      whenever any member region is NaN (e.g. NWE before the FR truncation date).
+    * ``imports_nwe_mcm_7d_surprise``: 7-day NWE sum minus 7 x the mean daily NWE over the 28 days
+      before those 7 days.
+    * ``imports_nwe_cargoes_7d``: 7-day NWE cargo count (a control level).
+    """
+    idx = pd.DatetimeIndex(origins)
+    nwe = str(p["imports_nwe_region"]).lower()
+    regions = [str(r).lower() for r in p["imports_eu_regions"]]
+    daily = {r: _daily(resolved, f"lng.region.{r}.imports_mcm")
+             for r in dict.fromkeys([nwe, *regions])}
+    cargo_v, cargo_p, cargo_g = _daily(resolved, f"lng.region.{nwe}.imports_cargoes_count")
+    parts = [v.index for v, _, _ in daily.values() if len(v)] + (
+        [cargo_v.index] if len(cargo_v) else [])
+    if not parts:
+        empty = pd.DataFrame(np.nan, index=idx, columns=list(IMPORT_COLUMNS))
+        return empty, {c: "B" for c in IMPORT_COLUMNS}
+    cal = pd.date_range(min(i.min() for i in parts), max(i.max() for i in parts), freq="D")
+
+    nwe_v = daily[nwe][0].reindex(cal)
+    nwe_p = daily[nwe][1].reindex(cal)
+    eu_v = pd.concat([daily[r][0].reindex(cal) for r in regions], axis=1).sum(
+        axis=1, min_count=len(regions))  # NaN unless every member is known that day
+    eu_p = pd.concat([daily[r][1].reindex(cal) for r in regions], axis=1).max(
+        axis=1, skipna=False)
+    cargo = cargo_v.reindex(cal)
+    cargo_pub = cargo_p.reindex(cal)
+
+    gy = int(p["imports_gas_year_start_month"])
+    nwe7 = nwe_v.rolling(7, min_periods=7).sum()
+    eu28 = eu_v.rolling(28, min_periods=28).sum()
+    nwe28_mean = nwe_v.rolling(28, min_periods=28).mean()
+    series = {
+        "imports_nwe_mcm_7d_vs_normal": (
+            prior_gas_year_deviation(nwe7, pd.DatetimeIndex(cal), gas_year_start_month=gy),
+            nwe_p, daily[nwe][2]),
+        "imports_eu_mcm_28d_vs_normal": (
+            prior_gas_year_deviation(eu28, pd.DatetimeIndex(cal), gas_year_start_month=gy),
+            eu_p, [g for r in regions for g in daily[r][2]]),
+        "imports_nwe_mcm_7d_surprise": (nwe7 - 7.0 * nwe28_mean.shift(7), nwe_p, daily[nwe][2]),
+        "imports_nwe_cargoes_7d": (cargo.rolling(7, min_periods=7).sum(), cargo_pub, cargo_g),
+    }
+    out = pd.DataFrame(index=idx)
+    grades: dict[str, str] = {}
+    stale = pd.Timedelta(days=float(p["imports_max_staleness_days"]))
+    et = pd.DatetimeIndex(cal).tz_localize("UTC")
+    for name, (vals, pub, gr) in series.items():
+        av = pd.DatetimeIndex(np.asarray(pub, dtype="datetime64[ns]")).tz_localize("UTC")
+        fr = pd.DataFrame({"event_time": et, "available_time": av,
+                           name: np.asarray(vals, dtype=float)})
+        fr = fr.dropna(subset=[name, "available_time"])
+        out[name] = align_to_origins(fr, idx, [name], max_staleness=stale)[name]
+        grades[name] = worst_grade(sorted(set(gr)) or ["B"]).value
+    return out, grades
 
 
 # ---- builder -------------------------------------------------------------------------------------
@@ -367,4 +488,10 @@ def build_lng_features(bundle: DataBundle, origins: pd.DatetimeIndex,
             acc.put(f"slots_{sb}_available", i, lvl, sgr)
             acc.put(f"slots_{sb}_available_chg{scd}d", i, chg, sgr)
 
-    return acc.frame()
+    frame = acc.frame()
+    imp, imp_grades = _import_frame(lng_obs, origins, p, allowed)
+    for c in imp.columns:
+        frame[_col(c)] = imp[c].to_numpy(dtype=float)
+    frame.attrs["pit_grade"] = {**frame.attrs["pit_grade"],
+                                **{_col(c): g for c, g in imp_grades.items()}}
+    return frame
