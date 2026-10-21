@@ -33,6 +33,19 @@ def _cmd_synthetic(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_real_regimes(args: argparse.Namespace) -> int:
+    from ttf_forecaster.pipelines.real_regimes import regime_table, render
+
+    t = regime_table()
+    out = PROJECT_ROOT / args.report
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(render(t), encoding="utf-8")
+    t.to_csv(out.with_suffix(".csv"), index=False)
+    print(f"[REAL] H6 supported by any cell: {bool(t['supports_h6'].any())}; tested cells {int(t['dm_p'].notna().sum())}")
+    print(f"[REAL] report: {out}")
+    return 0
+
+
 def _cmd_real_run(args: argparse.Namespace) -> int:
     from ttf_forecaster.pipelines.real_run import hypothesis, run_hypothesis
     from ttf_forecaster.reporting.research_report import write_report
@@ -139,6 +152,9 @@ def main(argv: list[str] | None = None) -> int:
     rr.add_argument("--report", default=None)
     rr.add_argument("--horizon", type=int, action="append", default=None)
     rr.set_defaults(func=_cmd_real_run)
+    rg = sub.add_parser("real-regimes", help="H6: regime-conditional evaluation of the stored real runs")
+    rg.add_argument("--report", default="outputs/real_h6_report.md")
+    rg.set_defaults(func=_cmd_real_regimes)
     sub.add_parser("identifiers", help="vendor identifier status").set_defaults(
         func=_cmd_identifiers)
     sub.add_parser("check-config", help="validate configs").set_defaults(func=_cmd_check_config)

@@ -2,7 +2,7 @@
 
 Read this first in any new session, then `CLAUDE.md`, `docs/research_specification.md` (§8 criteria +
 amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `docs/modelling_log.md`
-(D-001 … D-061; D-052 is the renumbered derived-power entry, dated 2026-10-19).
+(D-001 … D-063; D-052 is the renumbered derived-power entry, dated 2026-10-19).
 
 ## State in one paragraph
 - **Pipeline:** point-in-time research platform. It is synthetic-tested, about 770+ tests pass
@@ -15,6 +15,8 @@ amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `
   forward curve, and LNG adds nothing over price-only (D-059, `outputs/real_h3_report.md`, `outputs/real_h3_t7a_report.md`).
 - **Third real result:** H5 (realised volatility, T8) FAILED: HAR beats every fundamentals model; fundamentals vs
   the price-only twin not significant (p 0.11-0.35) (D-061, `outputs/real_h5_report.md`). T9 tails not run yet.
+- **Fourth real result:** H6 (regime dependence) REJECTED: no regime cell is significant after Holm (56 tests);
+  tight/crisis regimes coincide with the 2021-23 crisis window in the H3/H5 samples (D-063, `outputs/real_h6_report.md`).
 - **Holdout:** origins from 2025-10-01 are locked and never evaluated.
 
 ## Data in the store (all pulled with explicit user authorisation)
@@ -50,7 +52,7 @@ amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `
    and Norwegian-outage column (history from mid-October 2026). Open data checks: LNG imports `vs_normal` medians strongly positive;
    `lng.eu.sendout_gwhd` 2026-10-04 bad print (holdout); zero placeholders in TSO wind/solar; widening the gen quality rule.
 4. **General real runner: DONE** (`configs/hypotheses.yaml`, `cli real-run <name>`, D-058). H3: DONE, negative (D-059).
-   H5 (T8): DONE, negative (D-061); T9 deferred (needs a logistic model). Next: H6 (regimes), then H2 (weather revisions, preliminary; needs the BQL weather features wired).
+   H5 (T8): DONE, negative (D-061); T9 deferred (needs a logistic model). H6: DONE, rejected (D-063). Next: H2 (weather revisions, preliminary; needs the BQL weather features wired).
    Same harness, holdout locked. Open from H3: the A5 power estimate for criterion 3; an H1 rerun under the target-hub fix.
 5. **Housekeeping:** lockfile, code version in manifests, ruff/mypy.
 

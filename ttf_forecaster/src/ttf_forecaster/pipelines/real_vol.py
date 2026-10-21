@@ -49,6 +49,7 @@ class VolResult:
     dm_vs_price_only: dict[str, Any] = field(default_factory=dict)
     year_qlike: pd.DataFrame | None = None
     verdict: dict[str, dict[str, bool]] = field(default_factory=dict)
+    frame: pd.DataFrame | None = None  # per origin: fold_id, actual and every model's forecast (D-062)
 
 
 def _crisis(origins: pd.Series, start: str, end: str) -> np.ndarray:
@@ -186,6 +187,7 @@ def evaluate_vol(bundle: DataBundle, spec: dict[str, Any], *, horizon: int, labe
         c3 = res.dm_vs_price_only[m]["p"] < 0.10
         res.verdict[m] = {"criterion_1": bool(c1), "criterion_2": bool(c2), "criterion_3": bool(c3),
                           "pass": bool(c1 and c2 and c3)}
+    res.frame = frame.copy()
     yr = pd.DatetimeIndex(frame.index).tz_convert("Europe/Amsterdam").year
     res.year_qlike = loss.groupby(yr).mean()
     return res
@@ -204,8 +206,13 @@ def run_vol(name: str, *, config_dir: str | None = None) -> list[VolResult]:
                                        for o in futures_targets.build_realised_vol(ctx, [int(h)])["origin_time"]
                                        if o >= first}))
     x = cached_features(bundle, spec, origins, root / "features" / f"real_{name}_cache", config_dir)
-    return [evaluate_vol(bundle, spec, horizon=int(h), label=f"real_{name}_rv_h{h}", config_dir=config_dir,
-                         features=x) for h in spec["horizons"]]
+    results = [evaluate_vol(bundle, spec, horizon=int(h), label=f"real_{name}_rv_h{h}", config_dir=config_dir,
+                            features=x) for h in spec["horizons"]]
+    for r in results:  # per-origin forecasts for later diagnostics (git-ignored store)
+        out = root / "predictions" / r.world
+        out.mkdir(parents=True, exist_ok=True)
+        r.frame.reset_index().to_parquet(out / "vol_predictions.parquet")
+    return results
 
 
 def render(results: list[VolResult], title: str) -> str:

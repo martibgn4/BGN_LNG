@@ -1277,3 +1277,33 @@ and the Nordpool quality rule scoped to one series (widening is open). Merged; t
   per origin, ~75 min for H5). `features/power.py` `SeriesIndex` splits the frames once; output verified identical (frames and
   grades) on 15 origins, 56.3 s -> 9.9 s. A latent `derived.py` bug (min over str/NaN quality flags, exposed by the D-058 zero rule)
   was fixed with a regression test. H5 features are cached in `data/live/features/real_H5_cache/`.
+
+### D-062 · 2026-10-21 · H6 design (regime dependence), fixed before any H6 number (orchestrator)
+- **Scope (spec §9):** H1, H3 and H5 failed Levels 1-2, so no regime model (Level 3) is built for them. H6 is evaluated as the
+  spec's mandatory regime-conditional evaluation of the out-of-sample forecasts those runs already produced. No refit, no new
+  model, no feature change.
+- **Runs:** H1 (`real_T3_h5_v4`, `real_T3_h20_v4`), H3 T3 (`real_H3_m1_logret_h{5,20}_v1`), H3 T7a
+  (`real_H3_T7a_spread_change_h{5,20}_v1`), H5 (`real_H5_rv_h{5,20}`, per-origin losses persisted by a rerun from the feature
+  cache; the pooled numbers must match D-061). Models: ridge and lightgbm. Outer-test origins only; holdout not touched.
+- **Regimes:** the PIT rule label of `configs/regimes.yaml` at each origin (oversupplied, normal, tight, crisis), the same labels
+  the reports already break down by; unlabelled origins are excluded.
+- **Per (run, model, regime):** n; loss reduction vs the run's principal benchmark (MSE vs `zero` for returns and spread changes;
+  QLIKE vs `har` for H5); one-sided HLN-DM p on that regime's origins in time order (HAC lag h-1; the subsequence has gaps, a
+  stated approximation). A cell with n < 60 is reported, not tested (criterion 5's threshold).
+- **Multiple testing:** Holm across every tested cell.
+- **H6 supported** only if at least one cell has Holm-adjusted p < 0.05, a positive loss reduction, and a positive loss reduction
+  in the same regime after removing 2021-07-01..2023-06-30 (spec rejection evidence: "entirely from 2021-H2-2022"). Otherwise
+  H6 is rejected for these targets.
+
+### D-063 · 2026-10-21 · H6 RESULT: no regime-conditional predictability (design D-062)
+- **Run:** `cli real-regimes`, report `outputs/real_h6_report.md` (+ `.csv`). 8 stored runs x 2 models x 4 PIT regimes; 56 cells
+  with n >= 60 tested, 4 cells (H5 h5 tight/crisis, n = 30-32) reported only. The H5 rerun from the feature cache reproduced the
+  D-061 tables exactly before its per-origin forecasts were stored.
+- **Result:** no cell supports H6. Smallest raw one-sided HLN-DM p: 0.040 (ridge, crisis, H3 T7a h20 and h5) and 0.045 (ridge,
+  tight, H3 T3b); every Holm-adjusted p is 1.00. Three raw p < 0.05 among 56 tests is about what chance alone gives (2.8).
+- **Crisis-driven cells:** the H3 T7a h20 "normal" regime shows a loss reduction of +0.23 (lightgbm) / +0.28 (ridge), but
+  -3.54 / -1.67 once 2021-07..2023-06 is removed: the gain is the crisis window, which is the spec's rejection evidence.
+- **Confound, recorded:** in the H3 and H5 samples (origins from 2020-04 / 2021-01) every tight and crisis origin falls inside the
+  2021-07..2023-06 window (ex-crisis n = 0), so regime and crisis window cannot be separated there. Only H1 (origins from 2017)
+  has tight origins outside it (232 at h20, 305 at h5); none is significant.
+- **Verdict:** H6 rejected for H1, H3 and H5. Per spec §9 no regime model (Level 3) is built for these targets.
