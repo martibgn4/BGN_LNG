@@ -105,7 +105,7 @@ DEFAULT_PARAMS: dict[str, Any] = {
     # LNG imports by region (BSRCH cargo series, grade B; D-054 Amendment 1). Cargo-based series
     # only: the AHOY tonnage series is never mixed with them (D-051).
     "imports_nwe_region": "nwe",
-    "imports_eu_regions": ["nwe", "iberia", "med", "nordic_baltic"],  # EU members (no TURKEY)
+    "imports_eu_regions": ["nwe", "iberia", "med", "nordic_baltic", "turkey"],  # every region
     "imports_gas_year_start_month": 10,
     "imports_max_staleness_days": 7,
 }
@@ -251,7 +251,7 @@ def _import_features(resolved: pd.DataFrame, origins: pd.DatetimeIndex,
 
     * ``imports_nwe_mcm_7d_vs_normal``: 7-day NWE sum minus its mean over the same calendar month of
       strictly earlier gas years (``prior_gas_year_deviation``).
-    * ``imports_eu_mcm_28d_vs_normal``: same for the 28-day sum of the configured EU regions; NaN
+    * ``imports_eu_mcm_28d_vs_normal``: same for the 28-day sum of every configured region; NaN
       whenever any member region is NaN (e.g. NWE before the FR truncation date).
     * ``imports_nwe_mcm_7d_surprise``: 7-day NWE sum minus 7 x the mean daily NWE over the 28 days
       before those 7 days.
