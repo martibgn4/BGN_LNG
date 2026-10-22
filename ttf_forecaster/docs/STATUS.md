@@ -2,7 +2,7 @@
 
 Read this first in any new session, then `CLAUDE.md`, `docs/research_specification.md` (§8 criteria +
 amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `docs/modelling_log.md`
-(D-001 … D-065; D-052 is the renumbered derived-power entry, dated 2026-10-19).
+(D-001 … D-071; D-052 is the renumbered derived-power entry, dated 2026-10-19).
 
 ## State in one paragraph
 - **Pipeline:** point-in-time research platform. It is synthetic-tested, about 770+ tests pass
@@ -19,6 +19,13 @@ amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `
   tight/crisis regimes coincide with the 2021-23 crisis window in the H3/H5 samples (D-063, `outputs/real_h6_report.md`).
 - **Exploratory model search (user-directed, D-064/D-065):** 468 specs (all data/features, 7 models, 3 windows, 7
   targets); 0 of 21 frozen top specs confirmed on 2024-01..2025-09 (all Holm p = 1.00). `outputs/model_search_report.md`.
+- **Model search v2 (D-066/D-067):** combinations, shrinkage, HAR + features, large-move classifiers. One item
+  beats HAR by 3 % but is HAR in disguise and loses 47 % to trailing vol; nothing else confirms. `outputs/model_search_v2_report.md`.
+  BQL weather / EFOR inputs need accumulated history (BQL vintages 2025-01+, holdout from 2025-10; EFOR from 2026-10-12).
+- **Model search v3 (D-068/D-069):** M2/M3/M4 outright returns and M2-M3/M2-M4 spreads, 1,092 specs; 0 of 52 confirmed.
+  20-day spread winners (+0.40 in search) collapse in 2024-25. Lead (post hoc): M2-M4 h20 sign right 72 % with negative R2.
+- **Behaviour states chill/normal/hot (D-070/D-071):** 3-state duration-bounded HMM, stable; no price/spread/vol forecast
+  conditioned on or fed with the states confirms; 'hot ahead' beats the base rate but not the HMM's own persistence. `outputs/behaviour_states_report.md`.
 - **Holdout:** origins from 2025-10-01 are locked and never evaluated.
 
 ## Data in the store (all pulled with explicit user authorisation)

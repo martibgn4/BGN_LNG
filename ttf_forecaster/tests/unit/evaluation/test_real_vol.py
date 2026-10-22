@@ -55,3 +55,23 @@ def test_log_har_with_a_floor_accepts_zero_return_days() -> None:
         make_model("har", horizon=5, rv_columns=["d", "w", "m"], log=True).fit(X, y)
     m = make_model("har", horizon=5, rv_columns=["d", "w", "m"], log=True, log_floor=0.01).fit(X, y)
     assert np.isfinite(m.predict(X)).all() and (m.predict(X) > 0).all()
+
+
+def test_har_ridge_reduces_to_har_when_the_extra_features_are_noise() -> None:
+    import pandas as pd
+
+    from ttf_forecaster.models.interface import make_model
+
+    rng = np.random.default_rng(2)
+    n = 600
+    idx = pd.date_range("2021-01-04", periods=n, freq="B", tz="UTC")
+    X = pd.DataFrame({"d": rng.uniform(0.2, 1.0, n), "w": rng.uniform(0.2, 1.0, n), "m": rng.uniform(0.2, 1.0, n),
+                      "noise1": rng.standard_normal(n), "noise2": rng.standard_normal(n)}, index=idx)
+    y_log = 0.1 + 0.3 * np.log(X["d"]) + 0.4 * np.log(X["w"]) + 0.2 * np.log(X["m"]) + 0.05 * rng.standard_normal(n)
+    har = make_model("har", horizon=5, rv_columns=["d", "w", "m"], log=True, log_floor=0.01)
+    hr = make_model("har_ridge", horizon=5, rv_columns=["d", "w", "m"])
+    har.fit(X.iloc[:500], np.exp(y_log.iloc[:500]))
+    hr.fit(X.iloc[:500], y_log.iloc[:500])
+    p_har = np.log(har.predict(X.iloc[500:]).to_numpy())
+    p_hr = hr.predict(X.iloc[500:]).to_numpy()
+    assert np.max(np.abs(p_hr - p_har)) < 0.05  # the ridge stage adds ~nothing on pure noise

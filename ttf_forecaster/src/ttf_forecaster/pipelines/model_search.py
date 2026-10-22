@@ -108,8 +108,21 @@ def _columns(x_full: pd.DataFrame, families: list[str], ev: dict[str, Any], firs
     return _select_columns(sub, ev, first_test)
 
 
+def master_features(bundle: Any, ctx: Any, root: Path, config_dir: str | None = None) -> pd.DataFrame:
+    """The cached all-family matrix on the union of every TARGETS origin from 2017 (same key -> same cache)."""
+    first = pd.Timestamp(MASTER_SPEC["first_origin"], tz="UTC")
+    origins = set()
+    for builder, kw, h, _ in TARGETS.values():
+        origins |= {o for o in getattr(futures_targets, f"build_{builder}")(ctx, [h], **kw)["origin_time"] if o >= first}
+    return cached_features(bundle, MASTER_SPEC, pd.DatetimeIndex(sorted(origins)),
+                           root / "features" / "model_search_cache", config_dir)
+
+
 def build(*, out: Path | None = None, n_jobs: int = 16, only_targets: list[str] | None = None,
-          config_dir: str | None = None) -> Path:
+          config_dir: str | None = None, targets: dict[str, tuple] | None = None,
+          extra_features: pd.DataFrame | None = None, family_sets: dict[str, list[str]] | None = None,
+          return_models: list[str] | None = None, vol_models: list[str] | None = None,
+          samples: dict[str, tuple[str, str]] | None = None) -> Path:
     """Run every spec of ``spec_grid`` (optionally a subset of targets); returns the run directory."""
     from joblib import Parallel, delayed  # noqa: PLC0415
 
@@ -120,23 +133,29 @@ def build(*, out: Path | None = None, n_jobs: int = 16, only_targets: list[str] 
     ev = load_config("pipeline", config_dir)["evaluation"]
     base_split = SplitConfig.from_config(load_config("backtests", config_dir))
     ctx = _context(bundle, "TTF", config_dir)
+    targets = targets or TARGETS
     tgt_frames = {}
-    for name, (builder, kw, h, _) in TARGETS.items():
+    for name, (builder, kw, h, _) in targets.items():
         if only_targets and name not in only_targets:
             continue
         tgt_frames[name] = getattr(futures_targets, f"build_{builder}")(ctx, [h], **kw)
-    first = pd.Timestamp(MASTER_SPEC["first_origin"], tz="UTC")
-    origins = pd.DatetimeIndex(sorted({o for f in tgt_frames.values() for o in f["origin_time"] if o >= first}))
-    x_master = cached_features(bundle, MASTER_SPEC, origins, root / "features" / "model_search_cache", config_dir)
+    x_master = master_features(bundle, ctx, root, config_dir)
+    if extra_features is not None:  # e.g. point-in-time regime columns (D-070); grade A (derived from settlements)
+        grades = {**x_master.attrs.get("pit_grade", {}), **{c: "A" for c in extra_features.columns}}
+        x_master = x_master.join(extra_features.reindex(x_master.index))
+        x_master.attrs = {"pit_grade": grades}
+    family_sets = family_sets or FAMILY_SETS
+    samples = samples or SAMPLES
+    return_models, vol_models = return_models or RETURN_MODELS, vol_models or VOL_MODELS
     log.info("model_search: master matrix %s", x_master.shape)
 
     jobs, meta = [], {}
     for name, frame in tgt_frames.items():
-        _, _, h_decl, kind = TARGETS[name]
+        _, _, h_decl, kind = targets[name]
         h = session_horizon(frame, declared=h_decl)
         y_full = frame.set_index("origin_time")["value"]
         lags = make_target_lags(y_full, horizon=h, p=int(ev["ar_lags"])) if kind == "ret" else None
-        for sample, (start, scheme) in SAMPLES.items():
+        for sample, (start, scheme) in samples.items():
             s0 = pd.Timestamp(start, tz="UTC")
             t = frame.loc[(frame["origin_time"] >= s0) & frame["value"].notna()].reset_index(drop=True)
             if kind == "vol":
@@ -177,16 +196,16 @@ def build(*, out: Path | None = None, n_jobs: int = 16, only_targets: list[str] 
                     bp = pd.concat(parts)
                 bp = bp[["origin_time", "fold_id", "model_id", "prediction", "actual"]]
                 bp.to_parquet(bfile)
-            for fs in FAMILY_SETS:
-                xs = _columns(x_full, FAMILY_SETS[fs], ev, first_test)
-                models = RETURN_MODELS if kind == "ret" else VOL_MODELS
+            for fs in family_sets:
+                xs = _columns(x_full, family_sets[fs], ev, first_test)
+                models = return_models if kind == "ret" else vol_models
                 for m in models:
                     spec = {"id": f"{name}|{fs}|{m}|{sample}", "target": name, "features": fs, "model": m,
                             "sample": sample}
                     pfile = out / "specs" / f"{_fname(spec['id'])}.parquet"
                     if pfile.exists():
                         continue
-                    meta[spec["id"]] = {**spec, "n_features": xs.shape[1], "horizon": h}
+                    meta[spec["id"]] = {**spec, "n_features": xs.shape[1], "horizon": h, "kind": kind}
                     jobs.append((spec, xs, t, folds, h, kind, pfile))
     (out / "specs").mkdir(exist_ok=True)
     old = json.loads((out / "specs.json").read_text()) if (out / "specs.json").exists() else {}
@@ -248,7 +267,7 @@ def rank(run: Path) -> pd.DataFrame:
         if len(f) < 60:
             rows.append({**s, "status": "too_few_search_rows", "n": len(f)})
             continue
-        rows.append({**s, "status": "ok", **_score(f, TARGETS[s["target"]][3], int(s["horizon"]))})
+        rows.append({**s, "status": "ok", **_score(f, s.get("kind") or TARGETS[s["target"]][3], int(s["horizon"]))})
     r = pd.DataFrame(rows)
     r.to_csv(run / "ranking.csv", index=False)
     ok = r.loc[r["status"] == "ok"]
@@ -268,9 +287,9 @@ def confirm(run: Path) -> pd.DataFrame:
     specs = json.loads((run / "specs.json").read_text())
     rows = []
     for t, ids in top.items():
-        kind = TARGETS[t][3]
         for rank_i, sid in enumerate(ids, 1):
             s = specs[sid]
+            kind = s.get("kind") or TARGETS[t][3]
             f = _load(run, sid, s["target"], s["sample"])
             f = f.loc[f.index >= SEARCH_END]
             sc = _score(f, kind, int(s["horizon"]))
@@ -290,10 +309,18 @@ def _show(spec_id: str) -> str:
     return spec_id.replace("|", " · ")
 
 
-def report(run: Path, ranking: pd.DataFrame, confirmation: pd.DataFrame | None) -> str:
+V3_TARGETS = {  # D-068: later outright months and later month spreads
+    **{f"M{k}_h{h}": ("mk_logret", {"k": k}, h, "ret") for k in (2, 3, 4) for h in (1, 5, 20)},
+    **{f"{a}_h{h}": ("spread_change", {"which": a.lower().replace("-", "")}, h, "ret")
+       for a in ("M2-M3", "M2-M4") for h in (5, 20)},
+}
+
+
+def report(run: Path, ranking: pd.DataFrame, confirmation: pd.DataFrame | None,
+           title: str = "Exploratory model search (real data)") -> str:
     """Markdown report: search distribution per target, frozen top specs, confirmation (D-064)."""
     ok = ranking.loc[ranking["status"] == "ok"]
-    out = ["# Exploratory model search (real data)", "",
+    out = [f"# {title}", "",
            "> **REAL DATA — EXPLORATORY SPECIFICATION SEARCH, NOT A TRADING RECOMMENDATION.** Protocol "
            "`docs/modelling_log.md` D-064: specs ranked on outer-test origins before 2024-01-01 only; the top "
            f"{TOP_K} per target were frozen (`top_specs.json`, SHA-256 `{(run / 'top_specs.sha256').read_text().strip()[:16]}…`) "
@@ -302,7 +329,7 @@ def report(run: Path, ranking: pd.DataFrame, confirmation: pd.DataFrame | None) 
            "for realised vol. Positive = better than the benchmark.", "",
            "## Search period: distribution over all specs", "",
            "| target | specs run | errors | share > 0 | median | best | best spec |", "|---|---|---|---|---|---|---|"]
-    for t in TARGETS:
+    for t in sorted(ok["target"].unique()):
         g = ok.loc[ok["target"] == t]
         err = int(((ranking["target"] == t) & (ranking["status"] != "ok")).sum())
         if g.empty:
@@ -330,3 +357,28 @@ def report(run: Path, ranking: pd.DataFrame, confirmation: pd.DataFrame | None) 
                        f"{r['fold_win_share']:.2f} | {r['dm_p']:.4f} | {r['holm_p']:.4f} | {r['metric_vs_best']:.4f} "
                        f"({r['best_benchmark']}) | {hr} | {'YES' if r['confirmed'] else 'no'} |")
     return "\n".join(out) + "\n"
+
+
+def confirm_with_combos(run: Path) -> pd.DataFrame:
+    """``confirm`` plus (A1) the equal-weight mean of every spec of each target (D-068); one Holm across all."""
+    top = confirm(run).assign(item="top spec")
+    specs = json.loads((run / "specs.json").read_text())
+    rows = []
+    for t in sorted({s["target"] for s in specs.values()}):
+        ids = [i for i, s in specs.items() if s["target"] == t and (run / "specs" / f"{_fname(i)}.parquet").exists()]
+        kind, h = specs[ids[0]].get("kind", "ret"), int(specs[ids[0]]["horizon"])
+        preds = pd.concat({i: pd.read_parquet(run / "specs" / f"{_fname(i)}.parquet").set_index("origin_time")["prediction"]
+                           for i in ids}, axis=1)
+        mean = np.exp(np.log(preds).mean(axis=1)) if kind == "vol" else preds.mean(axis=1)
+        b = pd.read_parquet(run / "benchmarks" / f"{_fname(t + '|long_exp')}.parquet")
+        wide = b.pivot_table(index="origin_time", columns="model_id", values="prediction")
+        f = wide.join(b.drop_duplicates("origin_time").set_index("origin_time")[["actual", "fold_id"]])
+        f = f.join(mean.rename("prediction"), how="inner").dropna(subset=["prediction", "actual"])
+        f = f.loc[f.index >= SEARCH_END]
+        rows.append({"item": "A1 mean of all specs", "target": t, "id": f"{t}|mean of {len(ids)} specs",
+                     "search_rank": 0, **_score(f, kind, h)})
+    c = pd.concat([top, pd.DataFrame(rows)], ignore_index=True)
+    c["holm_p"] = holm(c["dm_p"])
+    c["confirmed"] = (c["holm_p"] < 0.05) & (c["metric"] > 0)
+    c.to_csv(run / "confirmation.csv", index=False)
+    return c

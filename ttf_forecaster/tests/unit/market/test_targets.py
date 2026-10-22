@@ -215,3 +215,29 @@ def test_publication_time_helper() -> None:
     lag = PublicationLag(days=0, time="19:00")
     assert publication_time(pd.Timestamp("2026-10-26"), lag) == pd.Timestamp(
         "2026-10-26 18:00", tz="UTC")
+
+
+def test_mk_logret_k1_equals_the_front_and_k2_uses_the_next_contract(ctx: CurveContext) -> None:
+    from ttf_forecaster.targets.futures_targets import build_mk_logret
+
+    t = pd.Timestamp("2022-09-01")
+    front = build_m1_logret(ctx, [5], origins=[t]).iloc[0]
+    k1 = build_mk_logret(ctx, [5], k=1, origins=[t]).iloc[0]
+    assert k1.contract_id == front.contract_id and k1.value == pytest.approx(front.value)
+    k2 = build_mk_logret(ctx, [5], k=2, origins=[t]).iloc[0]
+    i = list(ctx.chain.contract_ids).index(front.contract_id)
+    assert k2.contract_id == ctx.chain.contract_ids[i + 1]
+    e = ctx.calendar.add_sessions(t, 5)
+    assert k2.value == pytest.approx(np.log(ctx.panel.at[e, k2.contract_id] / ctx.panel.at[t, k2.contract_id]))
+
+
+def test_generic_month_spread_legs(ctx: CurveContext) -> None:
+    t = pd.Timestamp("2022-09-01")
+    old = build_spread_change(ctx, [5], "m1m2", origins=[t]).iloc[0]
+    row = build_spread_change(ctx, [5], "m2m4", origins=[t]).iloc[0]
+    front = build_m1_logret(ctx, [5], origins=[t]).iloc[0].contract_id
+    i = list(ctx.chain.contract_ids).index(front)
+    assert old.contract_id.split("|") == [front, ctx.chain.contract_ids[i + 1]]
+    assert row.contract_id.split("|") == [ctx.chain.contract_ids[i + 1], ctx.chain.contract_ids[i + 3]]
+    with pytest.raises(ValueError, match="near < far"):
+        build_spread_change(ctx, [5], "m3m2", origins=[t])

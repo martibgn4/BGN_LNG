@@ -7,6 +7,7 @@ TARGET_SCHEMA rows (see :mod:`ttf_forecaster.targets.common` for timing and miss
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 
@@ -82,6 +83,30 @@ def build_m1_logret(ctx: CurveContext, horizons: Sequence[int], *,
             rows.add(origin_time=ctx.pub_time(x.t), target_id=target_id, horizon=h,
                      value=_logret(x.p0, x.p1), label_known_time=ctx.pub_time(x.exit),
                      contract_id=x.cid, construction="single_contract")
+    return rows.frame()
+
+
+def build_mk_logret(ctx: CurveContext, horizons: Sequence[int], k: int = 2, *,
+                    origins: Iterable[pd.Timestamp] | None = None,
+                    target_id: str | None = None) -> pd.DataFrame:
+    """T3 for the k-th month (D-068): ``ln F_c(t+h) - ln F_c(t)`` on contract ``c`` = the held front contract's
+    chain position + (k - 1), fixed at ``t``. ``k = 1`` is :func:`build_m1_logret`. NaN where that contract has no
+    settlement at ``t`` or ``t + h``."""
+    if k < 1:
+        raise ValueError("k must be >= 1")
+    tid = target_id or f"m{k}_logret"
+    rows = RowCollector(ctx.is_synthetic)
+    days = normalise_origins(origins, ctx)
+    n = len(ctx.chain.contract_ids)
+    for h in horizons:
+        for x in _iter_held(ctx, days, h):
+            if x.idx is None or x.idx + k - 1 >= n:
+                val, cid = np.nan, None
+            else:
+                cid = ctx.chain.contract_ids[x.idx + k - 1]
+                val = _logret(ctx.lookup.get(cid, x.t), ctx.lookup.get(cid, x.exit))
+            rows.add(origin_time=ctx.pub_time(x.t), target_id=tid, horizon=h, value=val,
+                     label_known_time=ctx.pub_time(x.exit), contract_id=cid, construction="single_contract")
     return rows.frame()
 
 
@@ -213,12 +238,16 @@ def build_strip_logret(ctx: CurveContext, horizons: Sequence[int], tenor: str, *
 
 def _spread_legs(ctx: CurveContext, which: str, t: pd.Timestamp, exit_day: pd.Timestamp, h: int
                  ) -> tuple[FuturesContract, FuturesContract] | None:
-    if which == "m1m2":
+    m = re.fullmatch(r"m(\d)m(\d)", which)
+    if m:  # m1m2 (T7a) and any later month pair, e.g. m2m3, m2m4 (D-068); legs are chain positions of the held front
+        a, b = int(m.group(1)), int(m.group(2))
+        if not 1 <= a < b:
+            raise ValueError(f"spread {which!r}: need 1 <= near < far")
         i = ctx.chain.held_index(ctx.calendar.position(t), h, ctx.rule)
-        if i is None or i + 1 >= len(ctx.chain.contract_ids):
+        if i is None or i + b - 1 >= len(ctx.chain.contract_ids):
             return None
-        return (parse_contract_id(ctx.chain.contract_ids[i]),
-                parse_contract_id(ctx.chain.contract_ids[i + 1]))
+        return (parse_contract_id(ctx.chain.contract_ids[i + a - 1]),
+                parse_contract_id(ctx.chain.contract_ids[i + b - 1]))
     if which == "q1q2":
         q = held_strip(ctx, t, exit_day, "Q")
         return None if q is None else (q, q.next())
@@ -228,7 +257,7 @@ def _spread_legs(ctx: CurveContext, which: str, t: pd.Timestamp, exit_day: pd.Ti
     if which == "win_sum":
         w = held_strip(ctx, t, exit_day, "S", season="WIN")
         return None if w is None else (w, w.next())
-    raise ValueError(f"unknown spread {which!r}; expected m1m2, q1q2, sum_win, win_sum")
+    raise ValueError(f"unknown spread {which!r}; expected m<i>m<j> (e.g. m1m2, m2m3), q1q2, sum_win, win_sum")
 
 
 def build_spread_change(ctx: CurveContext, horizons: Sequence[int], which: str, *,

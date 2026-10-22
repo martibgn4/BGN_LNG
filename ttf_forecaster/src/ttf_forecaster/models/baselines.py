@@ -343,6 +343,42 @@ class HAR(ForecastModel):
         return _linear_predict(self.coef_, Z.to_numpy(), cols)
 
 
+@register_model
+class HARRidge(ForecastModel):
+    """HAR plus fundamentals (D-066): log-HAR(1,5,22) by OLS, then a ridge on HAR's in-sample residuals using every
+    other column (inner-CV alpha). ``y`` must already be ln(RV); the forecast is on the same log scale. With a large
+    ridge penalty the second stage is ~0 and the model returns HAR, so HAR is nested."""
+
+    name = "har_ridge"
+    level = 1
+    task = "volatility"
+    default_params: ClassVar[dict[str, Any]] = {"rv_columns": None, "log_floor": 0.01, "ridge_params": None}
+
+    def _validate_params(self) -> None:
+        cols = self.params["rv_columns"]
+        if not cols or len(cols) != 3:
+            raise ValueError("har_ridge needs rv_columns = [daily, weekly, monthly] column names")
+
+    def _har_design(self, X: pd.DataFrame) -> np.ndarray:
+        cols = list(self.params["rv_columns"])
+        return np.log(X[cols].fillna(self.means_).clip(lower=float(self.params["log_floor"])).to_numpy())
+
+    def _fit(self, X: pd.DataFrame, y: pd.Series) -> None:
+        from ttf_forecaster.models.interface import make_model  # noqa: PLC0415 - avoid an import cycle
+
+        cols = list(self.params["rv_columns"])
+        self.means_: pd.Series = X[cols].median()
+        Z = self._har_design(X)
+        self.coef_: pd.Series = hac_ols(Z, y.to_numpy(), cols, hac_lags=self.horizon - 1)["params"]
+        resid = y - _linear_predict(self.coef_, Z, cols)
+        self.ridge_ = make_model("ridge", horizon=self.horizon, **dict(self.params["ridge_params"] or {}))
+        self.ridge_.fit(X, resid, label_known_time=self.fit_label_known_time_)
+
+    def _predict(self, X: pd.DataFrame) -> np.ndarray:
+        cols = list(self.params["rv_columns"])
+        return _linear_predict(self.coef_, self._har_design(X), cols) + self.ridge_.predict(X).to_numpy()
+
+
 # ---------------------------------------------------------------------------------------------
 # Classification benchmark (T9)
 # ---------------------------------------------------------------------------------------------

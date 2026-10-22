@@ -1354,3 +1354,140 @@ and the Nordpool quality rule scoped to one series (widening is open). Merged; t
 - **Not tried (would each be a new pre-registered search):** forecast combination of many specs (Level 6), shrinkage of
   forecasts towards zero, HAR plus fundamentals for vol, classification of large moves (T9), BQL weather/EFOR inputs (history too
   short), intraday or event-time sampling.
+
+### D-066 · 2026-10-22 · Model search v2 protocol (user-directed follow-ups to D-065), fixed before any v2 number
+- **Same split as D-064:** everything chosen or fitted on outer-test origins before 2024-01-01 (search period); each confirmed
+  item scored once on 2024-01-01..2025-09-30; one Holm across ALL v2 confirmed items; holdout locked. The v1 confirmation numbers
+  are known, so no v2 choice may use them: v2 selection reads search-period rows only (enforced in code as in v1).
+- **A. Forecast combination** (stored v1 forecasts, all 7 targets): (A1) equal-weight mean of every v1 spec of the target;
+  (A2) mean of the 10 best v1 specs by search-period metric. Vol combinations average log forecasts (geometric mean).
+- **B. Shrinkage towards the benchmark:** for A2 and for the search-best single spec, a factor lambda in [0, 1] = no-intercept OLS
+  of the actual on the forecast over the search period (returns, spreads: forecast x lambda; vol: log forecast pulled towards
+  HAR's log forecast by lambda). Applied unchanged in confirmation.
+- **C. HAR plus fundamentals (T8 h5, h20):** new model `har_ridge`: log-HAR(1,5,22) by OLS (floor 0.01), then ridge on HAR's
+  log residuals with the feature set (inner-CV alpha; a large alpha returns HAR). Feature sets PX and ALL; samples long_exp and
+  short_exp; 8 specs. Top 1 per horizon by search-period QLIKE reduction vs HAR is confirmed.
+- **D. Large-move classification (T9b `build_tail`, |r(t,h)| > 1.5 sigma_t sqrt(h), h = 5, 20):** models `threshold_logistic`
+  and `lightgbm_event` (both calibrated); feature sets P, PX, PXS, ALL; samples long_exp and short_exp; 32 specs. Loss: Brier.
+  Benchmarks: base rate (expanding) and the price-only logit (`threshold_logistic` on P, same sample). Top 2 per horizon by
+  search-period Brier skill vs base rate are confirmed, against both benchmarks.
+- **Confirmed items:** A 14, B 14, C 2, D 4 = 34; Holm across the 34 (D items count twice, once per benchmark: 38 tests).
+- **E. BQL weather and EFOR forecasts: not run.** BQL forecast vintages start 2025-01-01 and the holdout starts 2025-10-01, so the
+  pre-holdout sample is one partial heating season; EFOR vintages start 2026-10-12. Both need accumulated history (see STATUS).
+- **D-066 freeze record (2026-10-22):** v2 run `data/live/search/v2` (40 C/D specs + 4 base-rate benchmarks, 0 errors; same
+  cached feature matrix as v1, `features_b65b6dbb79a14910`). All choices written to `frozen.json` before any confirmation row
+  was read, SHA-256 `2693eba17eb93ea916b001c02c226fa0df654ec4f6418adec2d6734cfa125aa3`.
+
+### D-067 · 2026-10-22 · Model search v2 RESULT: one item passes vs HAR but loses to trailing vol; nothing else confirms
+- **Run:** protocol D-066, frozen SHA-256 2693eba1..., report `outputs/model_search_v2_report.md`, 38 tests (34 items, the 4
+  classifier items against two benchmarks), Holm across all. Confirmation 2024-01-01..2025-09-30; holdout not evaluated.
+- **A (combinations) and B (shrinkage), returns and spreads:** nothing confirms. Best: T3 h5 mean of all 84 specs, R2 +0.011
+  (fold wins 0.75, p 0.25); the search-best T3 h5 spec shrunk by lambda 0.68, +0.009 (p 0.31). All T3 h20 and T7a items are
+  negative (T7a h20 combinations -1.3 to -1.5). The search-period lambdas were about 1 for returns and spreads, so shrinkage had
+  little to remove; the problem is the sign and timing of the forecasts, not only their size.
+- **B, vol:** shrinking the top-10 vol combination towards HAR (lambda 0.14 at h5, 0.06 at h20) gives +3.8 % QLIKE vs HAR at h5
+  (raw p 0.009, Holm 0.33, not confirmed) and +0.9 % at h20. In effect the shrunk forecast is HAR.
+- **C, HAR + PX (`T8_h20|PX|har_ridge|short_exp`): passes the pre-registered rule vs HAR** (QLIKE +3.35 %, all 4 folds, HLN-DM p
+  1e-6, Holm p ~0, block-bootstrap p ~0). Scrutiny:
+  - PX is price + curve + calendar + cross-commodity: price information, not fundamentals.
+  - It lost to HAR in the search period (2022 -2.2 %, 2023 -8.7 %), and was frozen only as the least-bad of four negative specs.
+  - It is HAR in disguise: correlation of log forecasts with HAR 0.999, median ratio 0.989. In calm 2024-25 the crisis-fitted
+    HAR over-forecasts, and the ridge stage trims it by about 1 %.
+  - Against the best benchmark in the confirmation period, the plain trailing 20-day vol, it is 47 % WORSE (p 0.97).
+  - Verdict: a small, regime-dependent level correction to HAR; not a useful vol forecaster and no evidence for fundamentals.
+- **D (large-move classification):** vs the base rate, T9 h20 lightgbm_event has Brier skill +0.147 (PXS, raw p 0.006, Holm 0.23)
+  and +0.148 (P, raw p 0.04), but both lose to the price-only logit (-0.012, -0.011). T9 h5 classifiers lose to the base rate.
+  Large-move risk at 20 days is partly predictable from prices alone; fundamentals add nothing.
+- **E (BQL weather, EFOR):** not run, as D-066 states.
+- **Overall (v1 + v2, 506 specs and 72 confirmed tests):** no model built from the store forecasts TTF returns or M1-M2 changes
+  better than the forward curve, or realised vol better than the best simple benchmark, out of sample. The only reproducible
+  predictability is price-based: vol clustering (HAR, trailing vol) and large-move probability from price features.
+
+### D-068 · 2026-10-22 · Model search v3 protocol: later outright months and later month spreads (user-directed)
+- **User direction:** predict outright months other than the front (M2, M3, M4) and later month spreads (M2-M3, M2-M4).
+- **New targets (code + tests in this entry):** `build_mk_logret(k)`: fixed-contract log return of the contract k-1 positions
+  after the held front (no roll inside a return, same rule as T3); `build_spread_change("m<i>m<j>")`: change of M_i - M_j with both
+  legs fixed at t (m1m2 unchanged). Targets: M2, M3, M4 returns at h = 1, 5, 20 (9) and M2-M3, M2-M4 changes at h = 5, 20 (4).
+- **Same grid and protocol as D-064:** 4 feature sets x 7 models x 3 samples per target = 1,092 specs; benchmarks zero (forward
+  curve / no change), rolling mean 60, AR on own lags; ranking on outer-test origins before 2024-01-01 only; top 3 per target
+  frozen with its SHA-256 before any confirmation row is read; plus (A1) the equal-weight mean of all 84 specs of each target.
+  Confirmation once on 2024-01-01..2025-09-30, Holm across all 52 tests (13 x 3 + 13). Holdout locked.
+- **Caveat stated before the run:** M2..M4 returns are highly correlated with M1 returns, and the T3/T7a results (D-065, D-067)
+  are known; the v3 choices use v3 search-period rows only, so they are not selected on those results.
+- **D-068 freeze record (2026-10-22):** v3 run `data/live/search/v3`, 1,092 specs, 0 errors, feature cache
+  `features_b65b6dbb79a14910` (same as v1/v2). Top-3 list frozen before any confirmation row was read, SHA-256
+  `3eb328d5461aafa752a37d6795de9a0aafd39cef8ee350cbeda4eddb79ff217b`.
+
+### D-069 · 2026-10-22 · Model search v3 RESULT: later months and later spreads, nothing confirms
+- **Run:** protocol D-068, frozen SHA-256 3eb328d5..., report `outputs/model_search_v3_report.md`. 1,092 specs; 52 confirmation
+  tests on 2024-01-01..2025-09-30 (431-450 origins each), Holm across all. Holdout not evaluated.
+- **Search period:** outright M2-M4 returns behave like the front: 2-18 % of specs beat the forward curve, best R2 +0.005..+0.10.
+  20-day later spreads looked strong (M2-M3 h20: 64 % of specs positive, best +0.40; M2-M4 h20: 49 %, best +0.40); 5-day spreads
+  weak (best +0.05..+0.07).
+- **Confirmation:** 0 of 52 confirmed; every Holm p = 1.00. The 20-day spread winners collapse exactly as M1-M2 did in v1:
+  M2-M3 h20 +0.40 -> -1.60, M2-M4 h20 +0.40 -> -0.64 (the learned crisis-sized mean reversion overshoots calm 2024-25 spreads;
+  even a 60-day rolling mean beats them). Outright returns: best M3 h1 ridge PX +0.0013 (p 0.37); the equal-weight means of all 84
+  specs are within +-0.01 for h1/h5 (best M2 h5 +0.0064, p 0.36) and negative at h20.
+- **One observation, not a result:** M2-M4 h20 forecasts got the sign right on 72 % of confirmation origins (63-66 % for the other
+  top specs and the mean) while their R2 was strongly negative: direction partly right, magnitude far too large. The 431 origins
+  overlap by 20 sessions (about 22 independent windows), and this was noticed after the confirmation, so it is a lead for a new
+  pre-registered test (sign-only or magnitude-calibrated spread forecasts), not evidence.
+- **Overall (v1-v3, 1,598 specs, 124 confirmation tests):** no outright month (M1-M4) and no month spread (M1-M2, M2-M3, M2-M4)
+  is forecast better than the forward curve / no-change benchmark out of sample with the data in the store.
+
+### D-070 · 2026-10-22 · Market-behaviour states "chill / normal / hot" (3 to 10 sessions): design and tests, fixed before any number
+- **User direction:** cluster market behaviour into "very chill", "normal" and "hot" episodes lasting 3 days to 2 weeks,
+  calibrate, and redo the earlier tests with these states in mind.
+- **Behaviour measures (daily, from the point-in-time feature matrix, all known at the origin):** v = ln(rvol_5d / median of
+  rvol_5d over the 250 previous sessions) (relative volatility); s = ln(mean of |r_1d| over 3 sessions / rvol_60d-implied daily
+  sd) (shock intensity); c = ln(mean |daily change of M1-M2| over 5 sessions / its 250-session median) (curve activity). Relative
+  measures make the states episodic (a hot week inside a calm year, a calm week inside 2022), not one long 2022 regime.
+- **Model:** 3-state Gaussian HMM with diagonal covariances, Baum-Welch EM, with every self-transition clamped to [2/3, 0.9] after
+  each M-step, so the expected episode length 1/(1 - p_ii) is 3 to 10 sessions (3 days to 2 weeks). States ordered by the mean of
+  v: chill < normal < hot. Measures standardised with training-window moments only.
+- **Point in time:** refitted every 1 January and 1 July from 2018 on all observations strictly before that date; the filtered
+  probabilities (forward recursion only, never smoothed) for origins in the following half-year use that fit. No smoothed state
+  ever enters a feature or a test.
+- **R1 calibration report:** per refit: state means, transition matrix, expected durations; on the search period: empirical run
+  lengths of the most-probable filtered state, time shares, and label agreement between consecutive refits.
+- **R2 regime-conditional evaluation (stored v1 + v3 forecasts, 20 targets):** per target, the frozen top-1 spec and the mean of all
+  specs, scored per state (argmax filtered at the origin) on the confirmation period vs the target's principal benchmark;
+  Holm across all tested cells (n >= 60).
+- **R3 regime-aware search:** add p_chill, p_hot and days-in-current-state to the feature sets PX and ALL; models ridge, lightgbm,
+  lightgbm_deep (vol targets: ridge, lightgbm on ln RV); samples long_exp, long_roll3y; all 20 targets. Top 3 per target by
+  search-period metric frozen (SHA-256) and confirmed once; Holm across them.
+- **R4 forecasting the state itself:** y = 1[at least 60 % of the next h sessions (h = 5, 10) are "hot"], label from the same
+  point-in-time filtered states. Benchmarks: base rate, and the HMM's own Markov forecast (mean over j = 1..h of P(hot at t+j) from
+  the filtered probabilities and the transition matrix). Models threshold_logistic, lightgbm_event on PX+R and ALL+R, long_exp.
+  Top 1 per h confirmed against both benchmarks (Brier), Holm across them.
+- Same search/confirmation split (before 2024-01-01 / 2024-01-01..2025-09-30); holdout locked.
+- **D-070 amendment (2026-10-22, before any R3/R4 number):** state probabilities exist from 2018-07-02 (the first refit with >= 250
+  training sessions is 2018-07-01). With samples from 2017 the coverage filter (measured before the first test fold, ~2018-01)
+  would drop every regime column. R3 samples are therefore `r_exp` and `r_roll3y`: origins from 2018-07-01, expanding and rolling
+  3 years. R4 uses `r_exp`. Nothing else changes.
+
+### D-071 · 2026-10-22 · Behaviour states RESULTS (design D-070): states are well calibrated; nothing they enable beats the benchmarks
+- **R1 calibration** (`data/live/regimes/behaviour_states.parquet`, 17 half-yearly refits 2018-07..2026-07, 2,141 origins):
+  - Stable fits: relative-vol state means about -0.47 (chill, vol ~0.6x its one-year median), +0.05..+0.26 (normal),
+    +0.53..+0.70 (hot, ~1.9x). Expected durations 6-10 sessions; "hot" sits at the 10-session clamp from 2019 on (hot spells
+    want to last longer than two weeks; the clamp shortens them by construction).
+  - Search period (2018-07..2023): time shares chill 38 %, normal 30 %, hot 32 %; median run 4 / 4 / 7 sessions; 48-59 % of runs
+    are 3-10 sessions, 16-28 % are 1-2-session blips, 13-29 % exceed 10. Hot is defined by curve activity (median +1.08) and
+    relative vol (+0.63); the shock measure barely separates hot from normal. Confirmation 2024-25: hot only 9 % of origins.
+  - Label agreement between consecutive refits: median 94 % (min 75 %); median filtered confidence 0.99.
+- **R2 conditional evaluation (stored v1/v3 forecasts):** 120 cells, 80 testable (hot has about 40 confirmation origins, < 60, so
+  no hot cell is testable in 2024-25); 0 confirmed, all Holm p = 1.00. Best: 5-day returns in chill states, mean of all specs,
+  R2 +0.013..+0.016 (p 0.22-0.30).
+  - Exploratory, not pre-registered (the mean of all specs involves no selection, so its 2018-2025-09 forecasts are out of
+    sample): in hot states the 1-day return combinations are positive for M1..M4 (R2 +0.015..+0.019, p 0.06-0.12, highly
+    correlated targets); chill/normal mostly negative; ML vol forecasts are worst in hot states (-2 to -4 vs HAR). A lead only.
+- **R3 regime-aware search** (`search/v4_regime`, 232 specs, frozen SHA-256 18aeb3ba...): 0 of 60 confirmed, all Holm p = 1.00;
+  best M2-M4 1-day ridge with regime features +0.0008..+0.0014 (p 0.36-0.42). The regime features did not stop the 2024-25 spread
+  collapse; it got worse (T7a h20 median -3.07 vs -1.49 without them; M2-M4 h20 -1.68 vs -0.64).
+- **R4 forecasting "hot" ahead** (`search/v5_hot_ahead`, frozen SHA-256 5448d289...): the frozen classifiers (lightgbm_event,
+  ALL+R) beat the base rate strongly (Brier skill +0.59 at h5, +0.47 at h10, all folds, Holm p ~0) but NOT the HMM's own Markov
+  forecast from the current state probabilities (-0.077 at h5, +0.002 at h10; p 0.75 / 0.49). Hot spells are predictable from
+  their own persistence; prices, curve and fundamentals add nothing to that.
+- **Verdict:** the clustering works as a description (stable, interpretable, 3-10-session episodes with the stated caveats), and the
+  state persistence is a real, usable forecast of the near-term market state. It does not unlock price, spread or vol forecasts that
+  beat the forward curve / HAR out of sample.
