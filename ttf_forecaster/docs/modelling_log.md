@@ -1307,3 +1307,50 @@ and the Nordpool quality rule scoped to one series (widening is open). Merged; t
   2021-07..2023-06 window (ex-crisis n = 0), so regime and crisis window cannot be separated there. Only H1 (origins from 2017)
   has tight origins outside it (232 at h20, 305 at h5); none is significant.
 - **Verdict:** H6 rejected for H1, H3 and H5. Per spec §9 no regime model (Level 3) is built for these targets.
+
+### D-064 · 2026-10-21 · Exploratory model search: protocol fixed before any search result (orchestrator, user-directed)
+- **User direction (2026-10-21):** no more hypotheses; use every available dataset and feature, train many models under different
+  training specifications and parameters, and measure predictive power for TTF. This is an explicit specification search, so it
+  carries a data-mining risk the hypothesis runs did not. The protocol below controls it; nothing here changes H1-H6.
+- **Targets:** T3 fixed-contract front-month log return h = 1, 5, 20 (the price forecast is F_t x exp(forecast): a level
+  forecast and a return forecast are the same object against the forward curve); T7a M1-M2 change h = 5, 20; T8 realised vol
+  h = 5, 20.
+- **Feature sets:** P = price + curve + calendar (+ own AR lags); PX = P + cross_commodity; PXS = PX + storage; ALL = PXS + flows +
+  lng + power. **Samples / windows:** `long_exp` (origins from 2017-01-01, expanding), `long_roll3y` (from 2017-01-01, rolling
+  3 years), `short_exp` (from 2021-01-01, expanding; the only sample where flows/LNG/power survive the coverage filter).
+- **Models (returns, spreads):** ridge, lasso, elasticnet, ridge_family_pca, lightgbm (conservative, as configured),
+  lightgbm_shallow (num_leaves 3, max_depth 2, min_child_samples 200), lightgbm_deep (num_leaves 15, max_depth 4, min_child_samples 50).
+  **Models (vol):** ridge and lightgbm on ln(RV), HAR as benchmark (D-060). Hyperparameters inside each model are chosen by its
+  own time-ordered inner CV on training data only, as everywhere else.
+- **Benchmarks:** zero (forward curve) for T3 and T7a, plus rolling mean 60 and AR on own lags; HAR for T8.
+- **Search vs confirmation:** the search scores every spec on outer-test origins **before 2024-01-01** only. Ranking metric: OOS
+  R2 vs zero (MSE) for T3/T7a; QLIKE reduction vs HAR for T8. For each target the **top 3 specs** by search-period metric are
+  frozen in a file (with its hash logged) before any confirmation-period row is read. **Confirmation:** those specs are scored once
+  on 2024-01-01..2025-09-30: one-sided HLN-DM vs the principal benchmark, Holm across all confirmed specs (7 targets x 3), plus
+  the same against the best benchmark. Origins from 2025-10-01 stay locked.
+- **Also reported:** the full search distribution (share of specs beating the benchmark in the search period), so a "winner" can
+  be read against how many specs were tried.
+- A spec that wins the search and loses in confirmation is a search artefact and is reported as such.
+- **D-064 freeze record (2026-10-21):** search run `data/live/search/v1`, 468 specs, 0 errors (lasso/elasticnet printed sklearn
+  convergence warnings, mostly on the M1-M2 spread target). Top-3 list frozen in `top_specs.json`, SHA-256
+  `e596f54916af65c3ab19bd96cbcaa9d1ac49d2b4a7def47b760fdaf2f362c5d2`, written before any confirmation row was read.
+
+### D-065 · 2026-10-21 · Exploratory model search RESULT: no specification survives confirmation (protocol D-064)
+- **Run:** `data/live/search/v1`, 468 specs (7 targets x 4 feature sets x up to 7 models x 3 samples/windows), report
+  `outputs/model_search_report.md`. Search scored on outer-test origins before 2024-01-01; top 3 per target frozen (SHA-256
+  e596f549...) and then scored once on 2024-01-01..2025-09-30 (424-448 origins per target). Holdout not evaluated.
+- **Search period:** returns rarely beat the forward curve (share of specs with R2 > 0: 0.20 at h1, 0.02 at h5, 0.04 at h20; best
+  +0.008 / +0.011 / +0.094). M1-M2 spread changes at h20 beat "no change" in 83 % of specs (best R2 +0.29): mean reversion of the
+  spread, which own-lag AR also captures. Vol: no spec beats HAR at h5; 5 of 24 beat it at h20 (best +0.14, all on the short
+  2021+ sample).
+- **Confirmation:** 0 of 21 confirmed; every Holm-adjusted p = 1.00. The search winners shrink or reverse: T3 h20 best +0.094 ->
+  -0.077; T7a h20 best +0.289 -> -3.77 (the learned spread mean reversion is crisis-sized, and 2024-25 spreads were calm, so the
+  forecasts overshoot); T8 h20 best +0.14 -> -0.56 vs HAR. Best confirmation numbers: T3 h5 lightgbm_deep ALL rolling +0.004
+  (p 0.44), T3 h1 lightgbm P rolling +0.0006 (p 0.44). Directional hit rates 0.45-0.54.
+- **Reading:** this is the classic signature of selection on noise: the ranking of specs in 2017-2023 carries no information about
+  2024-25. Across 468 specs the factor medians (feature set, model, window) are all near or below zero for returns; tree models
+  lose less than linear ones (they shrink towards zero), not more skill. With everything currently in the store, no tested model
+  forecasts TTF returns, M1-M2 changes or realised vol better than the forward curve / HAR out of sample.
+- **Not tried (would each be a new pre-registered search):** forecast combination of many specs (Level 6), shrinkage of
+  forecasts towards zero, HAR plus fundamentals for vol, classification of large moves (T9), BQL weather/EFOR inputs (history too
+  short), intraday or event-time sampling.

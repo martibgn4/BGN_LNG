@@ -2,7 +2,7 @@
 
 Read this first in any new session, then `CLAUDE.md`, `docs/research_specification.md` (§8 criteria +
 amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `docs/modelling_log.md`
-(D-001 … D-063; D-052 is the renumbered derived-power entry, dated 2026-10-19).
+(D-001 … D-065; D-052 is the renumbered derived-power entry, dated 2026-10-19).
 
 ## State in one paragraph
 - **Pipeline:** point-in-time research platform. It is synthetic-tested, about 770+ tests pass
@@ -17,6 +17,8 @@ amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `
   the price-only twin not significant (p 0.11-0.35) (D-061, `outputs/real_h5_report.md`). T9 tails not run yet.
 - **Fourth real result:** H6 (regime dependence) REJECTED: no regime cell is significant after Holm (56 tests);
   tight/crisis regimes coincide with the 2021-23 crisis window in the H3/H5 samples (D-063, `outputs/real_h6_report.md`).
+- **Exploratory model search (user-directed, D-064/D-065):** 468 specs (all data/features, 7 models, 3 windows, 7
+  targets); 0 of 21 frozen top specs confirmed on 2024-01..2025-09 (all Holm p = 1.00). `outputs/model_search_report.md`.
 - **Holdout:** origins from 2025-10-01 are locked and never evaluated.
 
 ## Data in the store (all pulled with explicit user authorisation)
