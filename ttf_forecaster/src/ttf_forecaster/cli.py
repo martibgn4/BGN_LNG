@@ -46,6 +46,14 @@ def _cmd_real_regimes(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_brief(args: argparse.Namespace) -> int:
+    from ttf_forecaster.brief.report import build
+
+    path = build(args.as_of)
+    print(f"[REAL] LNG morning brief: {path}")
+    return 0
+
+
 def _cmd_real_run(args: argparse.Namespace) -> int:
     from ttf_forecaster.pipelines.real_run import hypothesis, run_hypothesis
     from ttf_forecaster.reporting.research_report import write_report
@@ -155,6 +163,9 @@ def main(argv: list[str] | None = None) -> int:
     rg = sub.add_parser("real-regimes", help="H6: regime-conditional evaluation of the stored real runs")
     rg.add_argument("--report", default="outputs/real_h6_report.md")
     rg.set_defaults(func=_cmd_real_regimes)
+    br = sub.add_parser("brief", help="LNG morning brief (HTML) from the live store; no vendor calls")
+    br.add_argument("--as-of", default=None, help="UTC timestamp; default now")
+    br.set_defaults(func=_cmd_brief)
     sub.add_parser("identifiers", help="vendor identifier status").set_defaults(
         func=_cmd_identifiers)
     sub.add_parser("check-config", help="validate configs").set_defaults(func=_cmd_check_config)

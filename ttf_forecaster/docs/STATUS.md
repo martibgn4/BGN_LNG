@@ -2,7 +2,7 @@
 
 Read this first in any new session, then `CLAUDE.md`, `docs/research_specification.md` (§8 criteria +
 amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `docs/modelling_log.md`
-(D-001 … D-071; D-052 is the renumbered derived-power entry, dated 2026-10-19).
+(D-001 … D-072; D-052 is the renumbered derived-power entry, dated 2026-10-19).
 
 ## State in one paragraph
 - **Pipeline:** point-in-time research platform. It is synthetic-tested, about 770+ tests pass
@@ -27,6 +27,11 @@ amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `
 - **Behaviour states chill/normal/hot (D-070/D-071):** 3-state duration-bounded HMM, stable; no price/spread/vol forecast
   conditioned on or fed with the states confirms; 'hot ahead' beats the base rate but not the HMM's own persistence. `outputs/behaviour_states_report.md`.
 - **Holdout:** origins from 2025-10-01 are locked and never evaluated.
+- **LNG morning brief (D-072, operational):** `..\..\env_local\Scripts\python.exe -m ttf_forecaster.cli brief` writes
+  `outputs/brief/lng_brief_<date>.html` (~40 s, read-only, no vendor calls): headline insights, prices/curves/spreads, US netback
+  arb, storage projection, supply, global LNG, freight, weather/EFOR, fuel switching, vol cone and behaviour state. Assumptions in
+  `configs/brief.yaml`. Refresh prices, storage, flows and LNG imports first with `scripts/refresh_market_data.py` (live
+  Bloomberg, temporary authorised config; ~6 min); weather/EFOR/outages/fleet come from the daily snapshot.
 
 ## Data in the store (all pulled with explicit user authorisation)
 | Family | Content | History | Notes |

@@ -1056,3 +1056,10 @@ left for the next run (an empty variant younger than 24 h). **Two series answer 
 point-in-time, so they are `requires_discovery` and never requested. The ingest report warned of roughly 550-610
 outlier-suspect rows per batch, but every stored row carries `quality_flag = ok`; the cause and the mismatch are NOT checked. A first
 pull under off-convention series ids is in `data/live/quarantine/efor_off_convention_ids_2026-10-21/` (not deleted).
+
+## 13. Market-data top-up for the morning brief (2026-10-23, user-authorised)
+
+`scripts/refresh_market_data.py`, temporary authorised config copy, committed configs unchanged. Requests only curves and
+`known` series already in the store, from 10 days before each last point. Result: 11 curves to the 22 Oct settle (monthly only;
+TTF with volume/open interest), 412 registry series (382 advanced, 0 failed, 1,407 rows), 15 TPD:DEX import keys (13,037
+cargoes, calendar to 23 Oct). Log: `data/live/logs/refresh_market_data_2026-10-23.json`. Details and caveats: D-072.

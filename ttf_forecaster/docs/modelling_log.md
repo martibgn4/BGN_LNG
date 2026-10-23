@@ -1491,3 +1491,35 @@ and the Nordpool quality rule scoped to one series (widening is open). Merged; t
 - **Verdict:** the clustering works as a description (stable, interpretable, 3-10-session episodes with the stated caveats), and the
   state persistence is a real, usable forecast of the near-term market state. It does not unlock price, spread or vol forecasts that
   beat the forward curve / HAR out of sample.
+
+### D-072 · 2026-10-23 · LNG morning brief (operational report, not a research result)
+- **What:** `cli brief` writes `outputs/brief/lng_brief_<date>.html`, a self-contained daily brief for an LNG trader/originator, read
+  only from the live store (no vendor calls). Code `src/ttf_forecaster/brief/` (data, analytics, charts, insights, report); every
+  assumption in `configs/brief.yaml`; tests `tests/unit/brief/`.
+- **Sections:** ranked headline insights; price board (fixed-contract changes, 1y percentile, z-scores) and curves; spreads
+  (JKM-TTF same delivery month, TTF-HH, hub basis, M1-M2, summer-winter); US Gulf netbacks to NWE vs N Asia by delivery month
+  and the US margin over 115 % HH; EU storage vs the 5y range with a five-winter replay to 31 Mar and a country table; Norway
+  flows and Gassco planned work; LNG send-out, imports by region, the declared-ETA arrivals pipeline and diversions; global
+  LNG (AHOY) and Baltic freight; ECMWF ensemble HDD vs the 10y normal with day-on-day revision; EFOR gas demand, wind and
+  residual load; fuel switching and day-ahead power; TTF realised/implied/HAR vol, a forward-centred HAR cone and the
+  chill/normal/hot state (D-070, recomputed on the store with the same refit schedule).
+- **Framing:** the brief states the research result: fundamentals are context, not a directional forecast; the forward is the
+  point forecast; vol and state persistence are the forecastable parts. Insight scores are ranking heuristics.
+- **Read-path choices:** grades A-C admitted (situational, never a backtest); weather normals read without the as-of filter
+  (climatology of past years is known ahead; the store stamps publication = event day); a spike filter drops isolated prints
+  above 4x the centred 15-day median (catches the 2026-10-05 EU send-out print); partial forecast days are dropped.
+- **Units policy (2026-10-23, user request):** each table and chart axis holds one unit. Gas flows, production, demand,
+  send-out and LNG trade in GWh/d (mcm at 10.55 GWh/mcm, the factor Gassco's paired series use; LNG tonnes at 15.2 MWh/t,
+  m3 LNG at 0.45 t/m3); stocks in GWh, 30-day imports in TWh; the price board all in EUR/MWh (day-by-day FX, Brent as
+  oil-equivalent at 5.8 MMBtu/bbl) with $/MMBtu and the exchange quote alongside; spreads grouped by unit; power in EUR/MWh
+  (GB from GBP); fuel switching split into thermal and electric EUR/MWh tables; counts in their own tables. Every chart axis
+  carries a name and unit.
+- **ASSUMED (to confirm):** freight model (174k m3, 3.5 m MMBtu delivered, round trips 26 / 50 days, flat voyage and regas costs),
+  JKM expiry on the 15th of M-1 and Brent on the last business day of M-2, efficiencies gas 45 % / coal 38 %, storage target 90 %.
+- **Refresh (user-authorised 2026-10-23):** `scripts/refresh_market_data.py` tops up curves, every stored `known` registry
+  series and the TPD:DEX cargo imports from a few days before their last point (temporary authorised config copy). It keeps
+  monthly contracts only, never stores a row before its publication time (an intraday settle would block the final one),
+  drops post-expiry prints, and keeps stored values on re-delivery (a cargo reported late for a stored day is in the side
+  table but not in that day's total). First run: curves to the 22 Oct settle, 412 series (382 advanced, 0 failed), 13,037
+  cargoes. A first pass wrote quarter/season/year contracts and a 23 Oct intraday TTF row; both were stripped from the parts
+  written in that pass before anything read them. Spark freight/basis are not in this store; the Gassco sheet is manual.

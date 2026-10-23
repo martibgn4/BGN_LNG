@@ -1,0 +1,76 @@
+# LNG morning brief (src/ttf_forecaster/brief). Reads ONLY the git-ignored live store; no vendor calls.
+# Every number marked ASSUMED is a desk rule of thumb, not a vendor figure. Change it here, never in code.
+
+version: 1
+output_dir: outputs/brief            # git-ignored; one self-contained HTML per as-of date
+history_years: 6                     # loaded history (5y seasonal ranges + the current year)
+stale_bdays: 2                       # a family is flagged stale when its last point is older than this
+
+conversions:
+  mmbtu_per_mwh: 3.412142
+  mmbtu_per_therm: 0.1
+  coal_mwh_per_t: 6.978              # API2 6,000 kcal/kg NAR, thermal MWh per tonne
+  gwh_per_mcm: 10.55                 # GCV; Gassco's own mcm/GWh pairs in the store give exactly 10.55
+  lng_mwh_per_t: 15.2                # GCV, ~52 MMBtu per tonne of LNG (ASSUMED standard)
+  lng_t_per_m3: 0.45                 # LNG density (ASSUMED)
+  mmbtu_per_bbl: 5.8                 # crude oil energy content, for Brent in gas units (ASSUMED)
+
+# Units policy: gas flows/production/demand in GWh/d, stocks and period volumes in GWh/TWh, gas prices in EUR/MWh
+# (with $/MMBtu alongside), power in EUR/MWh, counts in their own tables.
+
+# Inter-basin netbacks from the US Gulf (ASSUMED, charter-only plus a flat voyage cost).
+# cost $/MMBtu = day_rate * round_trip_days / delivered_mmbtu + other_costs_usd_mmbtu
+freight:
+  delivered_mmbtu: 3500000            # 174k m3 TFDE/2-stroke, after heel and boil-off (ASSUMED)
+  routes:
+    usg_nwe:   {series: freight.blng2_usg_cont.front_future_usd_per_d, round_trip_days: 26, other_costs_usd_mmbtu: 0.45}
+    usg_nasia: {series: freight.blng3_usg_jpn.front_future_usd_per_d, round_trip_days: 50, other_costs_usd_mmbtu: 0.90}
+  regas_usd_mmbtu: 0.40              # NWE terminal tariff + send-out (ASSUMED)
+us_fob:
+  hh_multiplier: 1.15                # US feedgas formula (sunk liquefaction fee excluded: short-run cancellation test)
+  variable_usd_mmbtu: 0.00
+
+# Fuel switching (power). Project assumptions (STATUS "open user inputs": confirm efficiencies).
+power:
+  gas_efficiency: 0.45               # GCV basis (ASSUMED)
+  coal_efficiency: 0.38              # NCV basis (ASSUMED)
+  gas_t_co2_per_mwh_th: 0.202
+  coal_t_co2_per_mwh_th: 0.341
+  base_power_series: price.power_de.base_m1_eur_mwh
+
+storage:
+  target_full_pct: 90                # EU 1 Nov filling target (regulation; now a range, ASSUMED 90)
+  winter_end: "03-31"
+  countries: [de, fr, nl, it, at, be, cz, dk, gb]
+
+weather:
+  region: nwe
+  countries: [de, fr, gb, nl, it, be, pl, at]
+  model: ECMWF_ENSEMBLE_MEAN
+  normal: 10y
+  horizon_days: 14
+
+efor:
+  model: EFOR_ECMWF
+  member: ens_mean
+  gas_demand: [de, fr, gb, it, nl, be, at, cz, sk]
+  wind: [de, fr, gb, es, nl, dk, pl, be]
+  residual_load: [de, fr, gb]
+
+power_da: [de, fr, nl, be, gb, it, es, nordpool, pl]
+
+# Hubs on the price board: (curve hub, label). JKM/HH in USD/MMBtu, NBP in GBp/therm, Brent in USD/bbl.
+hubs:
+  TTF: "TTF"
+  THE: "THE (DE)"
+  PEG: "PEG (FR)"
+  PSV: "PSV (IT)"
+  PVB: "PVB (ES)"
+  NBP: "NBP"
+  JKM: "JKM"
+  HH: "Henry Hub"
+  Brent: "Brent"
+# Expiry rules where the store has no vendor last-trade date (ASSUMED exchange conventions).
+expiry:
+  JKM: {rule: day_of_prior_month, day: 15}      # Platts JKM swap: 15th of M-1
+  Brent: {rule: last_bday_two_months_prior}     # ICE Brent: last business day of M-2
