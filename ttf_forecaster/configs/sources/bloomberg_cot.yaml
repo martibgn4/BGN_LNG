@@ -1,0 +1,54 @@
+# Commitments of Traders for the morning brief's positioning section (user request 2026-10-26). Futures + options combined.
+# Served by data/bloomberg.py (reads every configs/sources/bloomberg*.yaml). Not used by any research feature.
+#
+# PROVENANCE. Tickers found with //blp/instruments and reference-checked by IntradayPrice_forecaster on 2026-10-23
+# (scripts/pull_cot.py, data_cache/cot/meta.csv: names and last updates), and studied there (D-021..D-024: positioning does
+# NOT forecast 1-day or 1-week returns in any of the three markets).
+#   HH     CFTC disaggregated, NYMEX natural gas (CFCDO*), open interest NYMONOIN. Contracts of 10,000 MMBtu.
+#   Brent  ICE Futures Europe COT, Brent crude (ICCBB*), open interest ICCBBOIN. Contracts of 1,000 bbl.
+#   TTF    ICE Endex MiFID II weekly position report, Dutch TTF (IU60*). Positions in MWh. No open-interest ticker: the brief
+#          uses the sum of the category longs; shorts = long - net.
+#
+# PIT. event_time = the report's as-of date. HH/Brent: as-of Tuesday, released Friday ~15:30 ET (21:30 CET) -> 3 days,
+# 22:00. TTF: as-of Friday, published the following Wednesday -> 5 days, 18:00. Both ASSUMED from the documented release
+# calendar, not measured. Revisions are rare; grade A.
+
+vendor: bloomberg
+entitlement: licensed_bloomberg
+
+lag_rules:
+  cftc_ice_friday: &lag_cot_us {days: 3, time: "22:00", tz: "Europe/Amsterdam", business_days: false}
+  ice_endex_wednesday: &lag_cot_ttf {days: 5, time: "18:00", tz: "Europe/Amsterdam", business_days: false}
+
+series:
+  # ---- Henry Hub (CFTC disaggregated, NYMEX NG), contracts -----------------------------------------------------
+  cot.hh.mm_net_contracts:   {vendor: bloomberg, ticker: "CFCDOMMN Index", field: px_last, unit: "contracts", frequency: weekly, geography: US, status: known, history_from: "2006-06-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "IntradayPrice_forecaster pull_cot.py 2026-10-23: CFTC NYMEX Natgas Managed Money net"}
+  cot.hh.mm_long_contracts:  {vendor: bloomberg, ticker: "CFCDOMML Index", field: px_last, unit: "contracts", frequency: weekly, geography: US, status: known, history_from: "2006-06-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: Managed Money long"}
+  cot.hh.mm_short_contracts: {vendor: bloomberg, ticker: "CFCDOMMS Index", field: px_last, unit: "contracts", frequency: weekly, geography: US, status: known, history_from: "2006-06-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: Managed Money short"}
+  cot.hh.pm_net_contracts:   {vendor: bloomberg, ticker: "CFCDOPMN Index", field: px_last, unit: "contracts", frequency: weekly, geography: US, status: known, history_from: "2006-06-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: Producer/Merchant net"}
+  cot.hh.sd_net_contracts:   {vendor: bloomberg, ticker: "CFCDOSWN Index", field: px_last, unit: "contracts", frequency: weekly, geography: US, status: known, history_from: "2006-06-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: Swap Dealers net"}
+  cot.hh.or_net_contracts:   {vendor: bloomberg, ticker: "CFCDOORN Index", field: px_last, unit: "contracts", frequency: weekly, geography: US, status: known, history_from: "2006-06-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: Other Reportables net"}
+  cot.hh.oi_contracts:       {vendor: bloomberg, ticker: "NYMONOIN Index", field: px_last, unit: "contracts", frequency: weekly, geography: US, status: known, history_from: "2006-06-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: CFTC NYMEX Natural Gas Total Open Interest"}
+
+  # ---- Brent (ICE Futures Europe COT), contracts ----------------------------------------------------------------
+  cot.brent.mm_net_contracts:   {vendor: bloomberg, ticker: "ICCBBMMN Index", field: px_last, unit: "contracts", frequency: weekly, geography: GLOBAL, status: known, history_from: "2011-01-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "IntradayPrice_forecaster pull_cot.py 2026-10-23: ICE Brent Crude COT Managed Money net"}
+  cot.brent.mm_long_contracts:  {vendor: bloomberg, ticker: "ICCBBMML Index", field: px_last, unit: "contracts", frequency: weekly, geography: GLOBAL, status: known, history_from: "2011-01-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: Managed Money long"}
+  cot.brent.mm_short_contracts: {vendor: bloomberg, ticker: "ICCBBMMS Index", field: px_last, unit: "contracts", frequency: weekly, geography: GLOBAL, status: known, history_from: "2011-01-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: Managed Money short"}
+  cot.brent.pm_net_contracts:   {vendor: bloomberg, ticker: "ICCBBPMN Index", field: px_last, unit: "contracts", frequency: weekly, geography: GLOBAL, status: known, history_from: "2011-01-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: Producer/Merchant net"}
+  cot.brent.sd_net_contracts:   {vendor: bloomberg, ticker: "ICCBBSWN Index", field: px_last, unit: "contracts", frequency: weekly, geography: GLOBAL, status: known, history_from: "2011-01-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: Swap Dealers net"}
+  cot.brent.or_net_contracts:   {vendor: bloomberg, ticker: "ICCBBORN Index", field: px_last, unit: "contracts", frequency: weekly, geography: GLOBAL, status: known, history_from: "2011-01-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: Other Reportables net"}
+  cot.brent.nr_net_contracts:   {vendor: bloomberg, ticker: "ICCBBNRN Index", field: px_last, unit: "contracts", frequency: weekly, geography: GLOBAL, status: known, history_from: "2011-01-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: Non Reportables net"}
+  cot.brent.oi_contracts:       {vendor: bloomberg, ticker: "ICCBBOIN Index", field: px_last, unit: "contracts", frequency: weekly, geography: GLOBAL, status: known, history_from: "2011-01-01", pit_grade: A, publication_lag: *lag_cot_us, provenance: "as above: ICE Brent Crude COT Total Open Interest"}
+
+  # ---- TTF (ICE Endex MiFID II weekly position report), MWh --------------------------------------------------------
+  cot.ttf.mm_net_mwh:  {vendor: bloomberg, ticker: "IU60VSQW Index", field: px_last, unit: "MWh", frequency: weekly, geography: NL, status: known, history_from: "2018-02-01", pit_grade: A, publication_lag: *lag_cot_ttf, provenance: "IntradayPrice_forecaster pull_cot.py 2026-10-23: Dutch TTF NatGas Investment Funds net"}
+  cot.ttf.mm_long_mwh: {vendor: bloomberg, ticker: "IU60MHZA Index", field: px_last, unit: "MWh", frequency: weekly, geography: NL, status: known, history_from: "2018-02-01", pit_grade: A, publication_lag: *lag_cot_ttf, provenance: "as above: Investment Funds long"}
+  cot.ttf.mm_short_mwh: {vendor: bloomberg, ticker: "IU60GKLQ Index", field: px_last, unit: "MWh", frequency: weekly, geography: NL, status: known, history_from: "2018-02-01", pit_grade: A, publication_lag: *lag_cot_ttf, provenance: "as above: Investment Funds short"}
+  cot.ttf.pm_net_mwh:  {vendor: bloomberg, ticker: "IU60WADG Index", field: px_last, unit: "MWh", frequency: weekly, geography: NL, status: known, history_from: "2018-02-01", pit_grade: A, publication_lag: *lag_cot_ttf, provenance: "as above: Commercial Undertakings net"}
+  cot.ttf.pm_long_mwh: {vendor: bloomberg, ticker: "IU60VDQG Index", field: px_last, unit: "MWh", frequency: weekly, geography: NL, status: known, history_from: "2018-02-01", pit_grade: A, publication_lag: *lag_cot_ttf, provenance: "as above: Commercial Undertakings long"}
+  cot.ttf.sd_net_mwh:  {vendor: bloomberg, ticker: "IU60OHYS Index", field: px_last, unit: "MWh", frequency: weekly, geography: NL, status: known, history_from: "2018-02-01", pit_grade: A, publication_lag: *lag_cot_ttf, provenance: "as above: Investment Firms / Credit Institutions net"}
+  cot.ttf.sd_long_mwh: {vendor: bloomberg, ticker: "IU60LTIS Index", field: px_last, unit: "MWh", frequency: weekly, geography: NL, status: known, history_from: "2018-02-01", pit_grade: A, publication_lag: *lag_cot_ttf, provenance: "as above: Investment Firms / Credit Institutions long"}
+  cot.ttf.or_net_mwh:  {vendor: bloomberg, ticker: "IU60LGHP Index", field: px_last, unit: "MWh", frequency: weekly, geography: NL, status: known, history_from: "2018-02-01", pit_grade: A, publication_lag: *lag_cot_ttf, provenance: "as above: Other Financial Institutions net"}
+  cot.ttf.or_long_mwh: {vendor: bloomberg, ticker: "IU60AEGX Index", field: px_last, unit: "MWh", frequency: weekly, geography: NL, status: known, history_from: "2018-02-01", pit_grade: A, publication_lag: *lag_cot_ttf, provenance: "as above: Other Financial Institutions long"}
+  cot.ttf.eu_net_mwh:  {vendor: bloomberg, ticker: "IU60MHIR Index", field: px_last, unit: "MWh", frequency: weekly, geography: NL, status: known, history_from: "2018-02-01", pit_grade: A, publication_lag: *lag_cot_ttf, provenance: "as above: EU ETS (Directive 2003/87/EC) operators net"}
+  cot.ttf.eu_long_mwh: {vendor: bloomberg, ticker: "IU60MXKT Index", field: px_last, unit: "MWh", frequency: weekly, geography: NL, status: known, history_from: "2018-02-01", pit_grade: A, publication_lag: *lag_cot_ttf, provenance: "as above: EU ETS operators long"}

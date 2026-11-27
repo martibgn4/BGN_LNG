@@ -1,0 +1,35 @@
+# SMARD (Bundesnetzagentur) hourly market data for the morning brief's Power Mix section (D-080): hourly day-ahead
+# prices (DE-LU, FR) and German generation by fuel. Served by src/ttf_forecaster/data/smard.py; pulled by
+# scripts/pull_smard.py into data/live/side/smard_hourly.parquet (git-ignored). Public data, no key.
+#
+# PROVENANCE: endpoint and filter ids used in PowerFundamentalsModels/power_stack (src/data_smard.py, data/SOURCES.md),
+# checked 2026-11-17 against SMARD's labelled CSV export (nip-download-manager). The public smard-api docs on GitHub
+# mislabel 258 (it is Sweden 4); not used here.
+# Units as published: prices EUR/MWh; generation and load in MWh per interval, so an hourly value is the average MW.
+# Timestamps: epoch milliseconds, interval START, UTC.
+# PIT: day-ahead prices for day D are public after the D-1 auction (~12:45 CET); actual generation within hours, then
+# revised. The brief is situational awareness (grade B): each pull overwrites the stored hours with SMARD's latest values.
+
+vendor: smard
+status: known
+entitlement: public
+base_url: "https://www.smard.de/app/chart_data"
+region: DE-LU
+resolution: hour
+pull_days: 21          # each run re-reads this many days (SMARD serves weekly chunks)
+keep_days: 400         # rows older than this are dropped from the side table
+series:                # filter id -> (name, unit, SMARD label)
+  4169: {name: price_de, unit: EUR/MWh, label: "Germany/Luxembourg [EUR/MWh]"}
+  254:  {name: price_fr, unit: EUR/MWh, label: "France [EUR/MWh]"}
+  1223: {name: gen_lignite, unit: MWh, label: "Lignite [MWh]"}
+  4069: {name: gen_hard_coal, unit: MWh, label: "Hard coal [MWh]"}
+  4071: {name: gen_gas, unit: MWh, label: "Fossil gas [MWh]"}
+  1227: {name: gen_other_conventional, unit: MWh, label: "Other conventional [MWh]"}
+  4066: {name: gen_biomass, unit: MWh, label: "Biomass [MWh]"}
+  1226: {name: gen_hydro, unit: MWh, label: "Hydropower [MWh]"}
+  1228: {name: gen_other_renewable, unit: MWh, label: "Other renewable [MWh]"}
+  4067: {name: gen_wind_onshore, unit: MWh, label: "Wind onshore [MWh]"}
+  1225: {name: gen_wind_offshore, unit: MWh, label: "Wind offshore [MWh]"}
+  4068: {name: gen_solar, unit: MWh, label: "Photovoltaics [MWh]"}
+  4070: {name: gen_pumped_storage, unit: MWh, label: "Hydro pumped storage [MWh] (generation)"}
+  410:  {name: load, unit: MWh, label: "grid load [MWh] (actual consumption)"}

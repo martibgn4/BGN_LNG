@@ -1,0 +1,24 @@
+  smard DE hour 4067 gen_wind_onshore: 70128 rows
+  smard DE hour 1225 gen_wind_offshore: 70128 rows
+  smard DE hour 4068 gen_solar: 70128 rows
+  smard DE hour 410 load_actual: 70128 rows
+  smard DE hour 1226 gen_hydro: 70128 rows
+  smard DE hour 4066 gen_biomass: 70128 rows
+  smard DE hour 1228 gen_other_renewable: 70104 rows
+  smard DE hour 1227 gen_other_conventional: 70128 rows
+  smard DE hour 4071 gen_gas: 70128 rows
+  smard DE hour 1223 gen_lignite: 70128 rows
+  smard DE hour 4069 gen_hard_coal: 70128 rows
+DONE (70128, 11) 2014-12-31 23:00:00+00:00 2022-12-31 22:00:00+00:00
+gen_wind_onshore          70128
+gen_wind_offshore         70128
+gen_solar                 70128
+load_actual               70128
+gen_hydro                 70128
+gen_biomass               70128
+gen_other_renewable       70104
+gen_other_conventional    70128
+gen_gas                   70128
+gen_lignite               70128
+gen_hard_coal             70128
+dtype: int64

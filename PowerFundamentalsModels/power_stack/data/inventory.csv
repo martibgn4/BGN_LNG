@@ -1,0 +1,123 @@
+need,source,ticker_or_endpoint,field,unit,first,last,rows,note
+de_base_m,Bloomberg,DET<code><yy> Comdty (54 contracts 2023-01..2027-06),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,10771,Phelix DE Base Month Future (EEE)
+de_base_q,Bloomberg,JXT<code><yy> Comdty (20 contracts 2023Q1..2027Q4),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,9012,Phelix DE Base Quarter Future (EEE)
+de_base_y,Bloomberg,JXY<code><yy> Comdty (7 contracts 2023..2029),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,4496,Phelix DE Base Year Future (EEE)
+de_peak_m,Bloomberg,KLE<code><yy> Comdty (54 contracts 2023-01..2027-06),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,7759,Phelix DE Peak Month Future (EEE)
+de_peak_q,Bloomberg,KQE<code><yy> Comdty (20 contracts 2023Q1..2027Q4),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,7758,Phelix DE Peak Quarter Future (EEE)
+de_peak_y,Bloomberg,KYE<code><yy> Comdty (7 contracts 2023..2029),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,4496,Phelix DE Peak Year Future (EEE)
+fr_base_m,Bloomberg,FAC<code><yy> Comdty (54 contracts 2023-01..2027-06),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,8108,"Baseload, French Monthly Financial (EEE)"
+fr_base_q,Bloomberg,FAB<code><yy> Comdty (20 contracts 2023Q1..2027Q4),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,8562,"Baseload, French Quarterly Financial (EEE)"
+fr_base_y,Bloomberg,FAA<code><yy> Comdty (7 contracts 2023..2029),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,4231,"Baseload, French Yearly Financial (EEE)"
+fr_peak_m,Bloomberg,FIC<code><yy> Comdty (54 contracts 2023-01..2027-06),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,6754,"Peakload, French Monthly Financial (EEE)"
+fr_peak_q,Bloomberg,FIB<code><yy> Comdty (20 contracts 2023Q1..2027Q4),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,7645,"Peakload, French Quarterly Financial (EEE)"
+fr_peak_y,Bloomberg,FIA<code><yy> Comdty (7 contracts 2023..2029),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,3694,"Peakload, French Yearly Financial (EEE)"
+ttf_m,Bloomberg,TZT<code><yy> Comdty (54 contracts 2023-01..2027-06),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-17,30133,TTF Natural Gas Base Load Monthly Futures (EDX)
+ttf_y,Bloomberg,QTT<code><yy> Comdty (7 contracts 2023..2029),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-17,4542,TTF Natural Gas Base Load Yearly Futures (EDX)
+api2_m,Bloomberg,XA<code><yy> Comdty (54 contracts 2023-01..2027-06),PX_SETTLE,USD/t,2023-01-03,2026-11-16,31137,"Coal, Rotterdam Monthly (ICE)"
+api2_y,Bloomberg,TM<code><yy> Comdty (7 contracts 2023..2029),PX_SETTLE,USD/t,2023-01-03,2026-11-16,4371,"Coal, Rotterdam Cal Year (ICE)"
+eua_dec,Bloomberg,MO<code><yy> Comdty (7 contracts 2023..2029),PX_SETTLE,EUR/t,2023-01-02,2026-11-17,5517,"Emissions - EUA (EDX), December contracts"
+de_base_w,Bloomberg,GER<ww>W<yy> Comdty (206 contracts),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,5130,Phelix DE Base Weekly (EEE)
+de_peak_w,Bloomberg,GEP<ww>W<yy> Comdty (206 contracts),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,5130,Phelix-DE Peak Week Future (EEE)
+fr_base_w,Bloomberg,FIB<ww>W<yy> Comdty (206 contracts),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,5130,"Baseload, French Week Financial (EEE)"
+fr_peak_w,Bloomberg,FIP<ww>W<yy> Comdty (204 contracts),PX_SETTLE,EUR/MWh,2023-01-02,2026-11-16,5075,"Peakload, French Week Financial (EEE)"
+ttf_da_egsi,Bloomberg,EGSITFAD Index,PX_LAST,EUR/MWh,2023-01-01,2026-11-16,1415,EEX TTF EGSI spot index (weekday+weekend)
+ttf_da_pegas,Bloomberg,EEDATTF1 Index,PX_LAST,EUR/MWh,2023-01-02,2026-11-17,1297,PEGAS TTF Spot Day-Ahead
+eurusd,Bloomberg,EUR Curncy,PX_LAST,USD per EUR,2023-01-02,2026-11-17,1012,Euro Spot
+de_da_base,Bloomberg,LPXBHRBS Index,PX_LAST,EUR/MWh,2023-01-01,2026-11-17,1417,Epex Spot Germany Day-Ahead Auction Baseload Index
+de_da_peak,Bloomberg,LPXBHRPK Index,PX_LAST,EUR/MWh,2023-01-01,2026-11-17,1417,Epex Spot Germany Day-Ahead Auction Daily Peakload Index
+DE-LU day-ahead hourly,Bloomberg,LPXBHR01..24 + LPXBHR25 (repeated DST hour) Index,PX_LAST,EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34030,"Epex Spot Germany Day-Ahead Auction Price, per-hour daily tickers mapped to UTC"
+DE-LU day-ahead 15-min,Bloomberg,DEDAQH01..96 + DEDAQ97..100 Index,PX_LAST,EUR/MWh,2025-10-01 00:00,2026-11-18 23:45,39742,"Epex Spot Germany Day-Ahead Auction, per-quarter-hour daily tickers mapped to UTC"
+Net physical flow DE->AT (daily avg),Bloomberg,BF1C16AV Index,PX_LAST,MW,2023-01-01,2026-11-16,1415,
+Net physical flow DE->CH (daily avg),Bloomberg,BF1C18AV Index,PX_LAST,MW,2023-01-01,2026-11-16,1414,
+Net physical flow DE->CZ (daily avg),Bloomberg,BF1C19AV Index,PX_LAST,MW,2023-01-01,2026-11-16,1415,
+Net physical flow DE->DK (daily avg),Bloomberg,BF1C20AV Index,PX_LAST,MW,2023-01-01,2026-11-16,1409,
+Net physical flow DE->NL (daily avg),Bloomberg,BF1C22AV Index,PX_LAST,MW,2023-01-01,2026-11-16,1410,
+Net physical flow DE->PL (daily avg),Bloomberg,BF1C24AV Index,PX_LAST,MW,2023-01-01,2026-11-16,1415,
+Net physical flow DE->SE (daily avg),Bloomberg,BF1C25AV Index,PX_LAST,MW,2023-01-01,2026-11-16,1414,
+Net physical flow DE->FR (daily avg),Bloomberg,BF1C70AV Index,PX_LAST,MW,2023-01-01,2026-11-16,1415,
+Net physical flow DE->BE (daily avg),Bloomberg,BF1C90AV Index,PX_LAST,MW,2023-01-01,2026-11-16,1415,
+Net physical flow DE->NO (daily avg),Bloomberg,BF1C92AV Index,PX_LAST,MW,2023-01-01,2026-11-16,1415,
+"DE unavailable capacity by fuel (REMIT, daily)",Bloomberg BSRCH,ASSET_OUTAGE:POWER_PLANT LOCATION=DE STACK=FALSE,fuel columns,MW,2025-11-18,2028-11-17,1096,rolling 1y history + ~2y forward plan; no vintages before today
+price_de_lu (hour),SMARD,chart_data/4169/DE-LU/hour,Germany/Luxembourg [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_de_lu (quarterhour),SMARD,chart_data/4169/DE-LU/quarterhour,Germany/Luxembourg [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+price_at (hour),SMARD,chart_data/4170/DE-LU/hour,Austria [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_at (quarterhour),SMARD,chart_data/4170/DE-LU/quarterhour,Austria [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+price_fr (hour),SMARD,chart_data/254/DE-LU/hour,France [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_fr (quarterhour),SMARD,chart_data/254/DE-LU/quarterhour,France [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+price_nl (hour),SMARD,chart_data/256/DE-LU/hour,Netherlands [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_nl (quarterhour),SMARD,chart_data/256/DE-LU/quarterhour,Netherlands [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+price_be (hour),SMARD,chart_data/4996/DE-LU/hour,Belgium [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_be (quarterhour),SMARD,chart_data/4996/DE-LU/quarterhour,Belgium [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+price_ch (hour),SMARD,chart_data/259/DE-LU/hour,Switzerland [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_ch (quarterhour),SMARD,chart_data/259/DE-LU/quarterhour,Switzerland [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+price_pl (hour),SMARD,chart_data/257/DE-LU/hour,Poland [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_pl (quarterhour),SMARD,chart_data/257/DE-LU/quarterhour,Poland [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+price_cz (hour),SMARD,chart_data/261/DE-LU/hour,Czech Republic [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_cz (quarterhour),SMARD,chart_data/261/DE-LU/quarterhour,Czech Republic [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+price_dk1 (hour),SMARD,chart_data/252/DE-LU/hour,Denmark 1 [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_dk1 (quarterhour),SMARD,chart_data/252/DE-LU/quarterhour,Denmark 1 [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+price_dk2 (hour),SMARD,chart_data/253/DE-LU/hour,Denmark 2 [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_dk2 (quarterhour),SMARD,chart_data/253/DE-LU/quarterhour,Denmark 2 [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+price_no2 (hour),SMARD,chart_data/4997/DE-LU/hour,Norway 2 [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_no2 (quarterhour),SMARD,chart_data/4997/DE-LU/quarterhour,Norway 2 [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+price_se4 (hour),SMARD,chart_data/258/DE-LU/hour,Sweden 4 [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_se4 (quarterhour),SMARD,chart_data/258/DE-LU/quarterhour,Sweden 4 [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+price_neighbours_avg (hour),SMARD,chart_data/5078/DE-LU/hour,DE/LU neighbours (average) [EUR/MWh],EUR/MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+price_neighbours_avg (quarterhour),SMARD,chart_data/5078/DE-LU/quarterhour,DE/LU neighbours (average) [EUR/MWh],EUR/MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+gen_lignite (hour),SMARD,chart_data/1223/DE-LU/hour,Lignite [MWh],MWh,2023-01-01 00:00,2026-11-17 17:00,34002,
+gen_lignite (quarterhour),SMARD,chart_data/1223/DE-LU/quarterhour,Lignite [MWh],MWh,2025-09-29 00:00,2026-11-17 17:30,39819,
+gen_hard_coal (hour),SMARD,chart_data/4069/DE-LU/hour,Hard coal [MWh],MWh,2023-01-01 00:00,2026-11-17 17:00,34002,
+gen_hard_coal (quarterhour),SMARD,chart_data/4069/DE-LU/quarterhour,Hard coal [MWh],MWh,2025-09-29 00:00,2026-11-17 17:30,39819,
+gen_gas (hour),SMARD,chart_data/4071/DE-LU/hour,Fossil gas [MWh],MWh,2023-01-01 00:00,2026-11-17 16:00,34001,
+gen_gas (quarterhour),SMARD,chart_data/4071/DE-LU/quarterhour,Fossil gas [MWh],MWh,2025-09-29 00:00,2026-11-17 17:00,39817,
+gen_other_conventional (hour),SMARD,chart_data/1227/DE-LU/hour,Other conventional [MWh],MWh,2023-01-01 00:00,2026-11-17 16:00,33932,
+gen_other_conventional (quarterhour),SMARD,chart_data/1227/DE-LU/quarterhour,Other conventional [MWh],MWh,2025-09-29 00:00,2026-11-17 17:00,39547,
+gen_nuclear (hour),SMARD,chart_data/1224/DE-LU/hour,Nuclear [MWh],MWh,2023-01-01 00:00,2024-01-30 11:00,9468,
+gen_nuclear (quarterhour),SMARD,chart_data/1224/DE-LU/quarterhour,Nuclear [MWh],MWh,,,0,
+gen_biomass (hour),SMARD,chart_data/4066/DE-LU/hour,Biomass [MWh],MWh,2023-01-01 00:00,2026-11-17 16:00,34001,
+gen_biomass (quarterhour),SMARD,chart_data/4066/DE-LU/quarterhour,Biomass [MWh],MWh,2025-09-29 00:00,2026-11-17 17:00,39817,
+gen_hydro (hour),SMARD,chart_data/1226/DE-LU/hour,Hydropower [MWh],MWh,2023-01-01 00:00,2026-11-17 16:00,33922,
+gen_hydro (quarterhour),SMARD,chart_data/1226/DE-LU/quarterhour,Hydropower [MWh],MWh,2025-09-29 00:00,2026-11-17 17:00,39530,
+gen_other_renewable (hour),SMARD,chart_data/1228/DE-LU/hour,Other renewable [MWh],MWh,2023-01-01 00:00,2026-11-17 17:00,34002,
+gen_other_renewable (quarterhour),SMARD,chart_data/1228/DE-LU/quarterhour,Other renewable [MWh],MWh,2025-09-29 00:00,2026-11-17 17:30,39819,
+gen_wind_onshore (hour),SMARD,chart_data/4067/DE-LU/hour,Wind onshore [MWh],MWh,2023-01-01 00:00,2026-11-17 16:00,34001,
+gen_wind_onshore (quarterhour),SMARD,chart_data/4067/DE-LU/quarterhour,Wind onshore [MWh],MWh,2025-09-29 00:00,2026-11-17 17:00,39816,
+gen_wind_offshore (hour),SMARD,chart_data/1225/DE-LU/hour,Wind offshore [MWh],MWh,2023-01-01 00:00,2026-11-17 17:00,34002,
+gen_wind_offshore (quarterhour),SMARD,chart_data/1225/DE-LU/quarterhour,Wind offshore [MWh],MWh,2025-09-29 00:00,2026-11-17 17:30,39819,
+gen_solar (hour),SMARD,chart_data/4068/DE-LU/hour,Photovoltaics [MWh],MWh,2023-01-01 00:00,2026-11-17 16:00,34001,
+gen_solar (quarterhour),SMARD,chart_data/4068/DE-LU/quarterhour,Photovoltaics [MWh],MWh,2025-09-29 00:00,2026-11-17 17:00,39816,
+gen_pumped_storage (hour),SMARD,chart_data/4070/DE-LU/hour,Hydro pumped storage [MWh] (generation),MWh,2023-01-01 00:00,2026-11-17 17:00,34002,
+gen_pumped_storage (quarterhour),SMARD,chart_data/4070/DE-LU/quarterhour,Hydro pumped storage [MWh] (generation),MWh,2025-09-29 00:00,2026-11-17 17:30,39818,
+load_actual (hour),SMARD,chart_data/410/DE-LU/hour,grid load [MWh] (actual consumption),MWh,2023-01-01 00:00,2026-11-17 16:00,34001,
+load_actual (quarterhour),SMARD,chart_data/410/DE-LU/quarterhour,grid load [MWh] (actual consumption),MWh,2025-09-29 00:00,2026-11-17 16:30,39815,
+residual_load_actual (hour),SMARD,chart_data/4359/DE-LU/hour,Residual load [MWh] (actual consumption),MWh,2023-01-01 00:00,2026-11-17 16:00,34001,
+residual_load_actual (quarterhour),SMARD,chart_data/4359/DE-LU/quarterhour,Residual load [MWh] (actual consumption),MWh,2025-09-29 00:00,2026-11-17 16:30,39814,
+pumped_storage_consumption (hour),SMARD,chart_data/4387/DE-LU/hour,Hydro pumped storage [MWh] (consumption),MWh,2023-01-01 00:00,2026-11-17 17:00,34002,
+pumped_storage_consumption (quarterhour),SMARD,chart_data/4387/DE-LU/quarterhour,Hydro pumped storage [MWh] (consumption),MWh,2025-09-29 00:00,2026-11-17 17:30,39818,
+load_forecast (hour),SMARD,chart_data/411/DE-LU/hour,grid load [MWh] (forecasted consumption),MWh,2023-01-01 00:00,2026-11-18 23:00,33982,
+load_forecast (quarterhour),SMARD,chart_data/411/DE-LU/quarterhour,grid load [MWh] (forecasted consumption),MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+residual_load_forecast (hour),SMARD,chart_data/4362/DE-LU/hour,Residual load [MWh] (forecasted consumption),MWh,2023-01-01 00:00,2026-11-17 23:00,33957,
+residual_load_forecast (quarterhour),SMARD,chart_data/4362/DE-LU/quarterhour,Residual load [MWh] (forecasted consumption),MWh,2025-09-29 00:00,2026-11-17 23:45,39840,
+fc_wind_onshore (hour),SMARD,chart_data/123/DE-LU/hour,Wind onshore [MWh] (forecasted generation),MWh,2023-01-01 00:00,2026-11-17 23:00,34005,
+fc_wind_onshore (quarterhour),SMARD,chart_data/123/DE-LU/quarterhour,Wind onshore [MWh] (forecasted generation),MWh,2025-09-29 00:00,2026-11-17 23:45,39840,
+fc_wind_offshore (hour),SMARD,chart_data/3791/DE-LU/hour,Wind offshore [MWh] (forecasted generation),MWh,2023-01-01 00:00,2026-11-18 23:00,34032,
+fc_wind_offshore (quarterhour),SMARD,chart_data/3791/DE-LU/quarterhour,Wind offshore [MWh] (forecasted generation),MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+fc_solar (hour),SMARD,chart_data/125/DE-LU/hour,Photovoltaics [MWh] (forecasted generation),MWh,2023-01-01 00:00,2026-11-17 23:00,34005,
+fc_solar (quarterhour),SMARD,chart_data/125/DE-LU/quarterhour,Photovoltaics [MWh] (forecasted generation),MWh,2025-09-29 00:00,2026-11-17 23:45,39840,
+fc_other (hour),SMARD,chart_data/715/DE-LU/hour,Other [MWh] (forecasted generation),MWh,2023-01-01 00:00,2026-11-17 23:00,33062,
+fc_other (quarterhour),SMARD,chart_data/715/DE-LU/quarterhour,Other [MWh] (forecasted generation),MWh,2025-09-29 00:00,2026-11-17 23:45,39840,
+fc_total (hour),SMARD,chart_data/122/DE-LU/hour,Total [MWh] (forecasted generation),MWh,2023-01-01 00:00,2026-11-18 23:00,33694,
+fc_total (quarterhour),SMARD,chart_data/122/DE-LU/quarterhour,Total [MWh] (forecasted generation),MWh,2025-09-29 00:00,2026-11-18 23:45,39940,
+Installed capacity Biomass,SMARD,download-center module 300xxxx (annual),Biomass,MW,2015-01-01,2026-01-01,12,
+Installed capacity Wind offshore,SMARD,download-center module 300xxxx (annual),Wind offshore,MW,2015-01-01,2026-01-01,12,
+Installed capacity Wind onshore,SMARD,download-center module 300xxxx (annual),Wind onshore,MW,2015-01-01,2026-01-01,12,
+Installed capacity Photovoltaics,SMARD,download-center module 300xxxx (annual),Photovoltaics,MW,2015-01-01,2026-01-01,12,
+Installed capacity Other renewable,SMARD,download-center module 300xxxx (annual),Other renewable,MW,2015-01-01,2026-01-01,12,
+Installed capacity Nuclear,SMARD,download-center module 300xxxx (annual),Nuclear,MW,2015-01-01,2023-01-01,9,
+Installed capacity Lignite,SMARD,download-center module 300xxxx (annual),Lignite,MW,2015-01-01,2026-01-01,12,
+Installed capacity Hard coal,SMARD,download-center module 300xxxx (annual),Hard coal,MW,2015-01-01,2026-01-01,12,
+Installed capacity Fossil gas,SMARD,download-center module 300xxxx (annual),Fossil gas,MW,2015-01-01,2026-01-01,12,
+Installed capacity Hydro pumped storage,SMARD,download-center module 300xxxx (annual),Hydro pumped storage,MW,2015-01-01,2026-01-01,12,
+Installed capacity Other conventional,SMARD,download-center module 300xxxx (annual),Other conventional,MW,2015-01-01,2026-01-01,12,
+Plant list,"Bundesnetzagentur Kraftwerksliste (MaStR, Datenstand 05.11.2026)",Kraftwerksliste_CSV.csv,Nettonennleistung_MW,MW,,2026-11-05,2672,units >=10 MW; status incl. reserves
+Solar capacity monthly net additions,Bundesnetzagentur EE-Statistik (MaStR),"EEStatistikMaStR_XLS.xlsx, Tab. 1",Nettozubau Bruttoleistung,MW,2025-10-01,2026-10-01,13,last 13 months only

@@ -1,0 +1,25 @@
+# Aggregate options activity on a futures root (all strikes and expiries), for the morning brief's options section
+# (user request 2026-10-26: =BDH("FJSA Comdty","AGGREGATE_CALL_VOL, AGGREGATE_PUT_VOL",...)). Served by data/bloomberg.py.
+#
+# PROVENANCE. Reference-checked and history-probed from Python on 2026-10-26: FJSA (TTF, ICE Endex options) from 2020-12-01,
+# COA (Brent, ICE options) from 2010-01-04. NGA (Henry Hub) also answers but with ~2-7k lots/day, far below NYMEX natural-gas
+# options volume, so its aggregate evidently covers only part of the HH options complex: NOT registered.
+# Units: lots (contracts). TTF option lot = the TTF futures lot of its month; Brent = 1,000 bbl.
+# PIT. The current day's value is intraday until the exchange's end-of-day report -> usable from the next European morning
+# (ASSUMED, not measured). Grade A.
+
+vendor: bloomberg
+entitlement: licensed_bloomberg
+
+lag_rules:
+  eod_next_morning: &lag_opt {days: 1, time: "07:00", tz: "Europe/Amsterdam", business_days: true}
+
+series:
+  opt.ttf.call_volume_lots: {vendor: bloomberg, ticker: "FJSA Comdty", field: aggregate_call_vol, unit: "lots", frequency: daily, geography: NL, status: known, history_from: "2020-12-01", pit_grade: A, publication_lag: *lag_opt, provenance: "reference check 2026-10-26: TTF NAT GAS options aggregate call volume (user's BDH)"}
+  opt.ttf.put_volume_lots:  {vendor: bloomberg, ticker: "FJSA Comdty", field: aggregate_put_vol,  unit: "lots", frequency: daily, geography: NL, status: known, history_from: "2020-12-01", pit_grade: A, publication_lag: *lag_opt, provenance: "reference check 2026-10-26: aggregate put volume"}
+  opt.ttf.call_oi_lots:     {vendor: bloomberg, ticker: "FJSA Comdty", field: aggregate_call_open_int, unit: "lots", frequency: daily, geography: NL, status: known, history_from: "2020-12-01", pit_grade: A, publication_lag: *lag_opt, provenance: "reference check 2026-10-26: aggregate call open interest"}
+  opt.ttf.put_oi_lots:      {vendor: bloomberg, ticker: "FJSA Comdty", field: aggregate_put_open_int,  unit: "lots", frequency: daily, geography: NL, status: known, history_from: "2020-12-01", pit_grade: A, publication_lag: *lag_opt, provenance: "reference check 2026-10-26: aggregate put open interest"}
+  opt.brent.call_volume_lots: {vendor: bloomberg, ticker: "COA Comdty", field: aggregate_call_vol, unit: "lots", frequency: daily, geography: GLOBAL, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_opt, provenance: "reference check 2026-10-26: Brent options aggregate call volume"}
+  opt.brent.put_volume_lots:  {vendor: bloomberg, ticker: "COA Comdty", field: aggregate_put_vol,  unit: "lots", frequency: daily, geography: GLOBAL, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_opt, provenance: "reference check 2026-10-26: aggregate put volume"}
+  opt.brent.call_oi_lots:     {vendor: bloomberg, ticker: "COA Comdty", field: aggregate_call_open_int, unit: "lots", frequency: daily, geography: GLOBAL, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_opt, provenance: "reference check 2026-10-26: aggregate call open interest"}
+  opt.brent.put_oi_lots:      {vendor: bloomberg, ticker: "COA Comdty", field: aggregate_put_open_int,  unit: "lots", frequency: daily, geography: GLOBAL, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_opt, provenance: "reference check 2026-10-26: aggregate put open interest"}

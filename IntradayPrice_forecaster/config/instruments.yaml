@@ -1,0 +1,40 @@
+# What we forecast. Every instrument is built from generic slots, and every
+# return is computed on fixed contracts: a window that crosses a roll of any
+# leg is dropped, never stitched.
+#
+# kind:
+#   outright  value = log price; target = log return
+#   calendar  value = price(leg1) - price(leg2), in the commodity unit;
+#             target = change in spread
+#   ratio     value = log(leg1) - log(leg2); target = change in log ratio, i.e.
+#             return of leg1 minus return of leg2. FX-free for TTF vs USD legs
+#             up to the EURUSD move over the horizon (none intraday here).
+
+outright:
+  - {name: TTF_M1,   legs: [[TTF, 1]]}
+  - {name: TTF_M2,   legs: [[TTF, 2]]}
+  - {name: TTF_M3,   legs: [[TTF, 3]]}
+  - {name: HH_M1,    legs: [[HH, 1]]}
+  - {name: HH_M2,    legs: [[HH, 2]]}
+  - {name: HH_M3,    legs: [[HH, 3]]}
+  - {name: Brent_M1, legs: [[Brent, 1]]}
+  - {name: Brent_M2, legs: [[Brent, 2]]}
+  - {name: Brent_M3, legs: [[Brent, 4]]}   # CO3 is sparse in the raw file; M4 used as third liquid tenor
+
+calendar:
+  - {name: TTF_M1M2,   legs: [[TTF, 1], [TTF, 2]]}
+  - {name: TTF_M2M3,   legs: [[TTF, 2], [TTF, 3]]}
+  - {name: HH_M1M2,    legs: [[HH, 1], [HH, 2]]}
+  - {name: HH_M2M3,    legs: [[HH, 2], [HH, 3]]}
+  - {name: Brent_M1M2, legs: [[Brent, 1], [Brent, 2]]}
+  - {name: Brent_M2M4, legs: [[Brent, 2], [Brent, 4]]}
+
+ratio:
+  - {name: TTF_HH_M1,    legs: [[TTF, 1], [HH, 1]]}      # transatlantic gas arb
+  - {name: TTF_Brent_M1, legs: [[TTF, 1], [Brent, 1]]}   # gas vs oil (indexation / switching)
+  - {name: HH_Brent_M1,  legs: [[HH, 1], [Brent, 1]]}
+
+# A leg is "fresh" at bar t if it printed volume in bar t. Targets and spread
+# values require every leg to be fresh at the origin; otherwise a stale last
+# trade fakes mean reversion.
+require_fresh_legs: true

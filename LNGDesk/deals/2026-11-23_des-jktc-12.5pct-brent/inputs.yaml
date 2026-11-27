@@ -1,0 +1,52 @@
+# BGN BUYS DES JKTC (Japan, Korea, Taiwan, China) at 12.5% Brent, one cargo per quarter.
+# Question (trader, 23-Nov-26): is the price fair against the JKM (JKTC) forward curve at
+# the last settlement? Terms and decisions: trader, 23-Nov-26 (LNGDesk/questions.md Q11-Q14).
+#
+# Run:  python LNGDesk/deals/2026-11-23_des-jktc-12.5pct-brent/value.py [--no-excel]
+
+deal:
+  name: Purchase DES JKTC - 12.5% Brent
+  side: buy                        # trader, 23-Nov-26: BGN buys DES at 12.5% Brent. P&L = (JKM - deal
+                                   # price) x volume, > 0 when BGN buys below the JKM forward.
+  slope_of_brent: 0.125            # 12.5% x Brent ($/bbl) = $/MMBtu
+  constant_usd_mmbtu: 0.0          # "12.5% Brent": no constant (Q11)
+  brent_averaging_months: 1        # Q11: Brent of the delivery month itself, no lag
+  brent_lag_months: 0
+  first_quarter: 2030-01           # Q14: Q1-30 ...
+  last_quarter: 2034-10            # ... to Q4-34, 20 cargoes
+  cargo_tbtu_delivered: 3.5        # Q14
+  delivery: quarter average        # Q12: delivery month unknown, so the quarter's 3 months
+  jkm_premium_usd_mmbtu: 0.0       # JKM is assessed DES JKTC, so no differential
+
+market:
+  brent:
+    root: CO                       # ICE Brent futures on Bloomberg
+    yellow_key: Comdty
+    field: px_settle
+    date_field: px_settle_last_dt
+    contract_offset_months: 2      # Brent for calendar month M = contract M+2, the front month
+                                   # traded during M (contract M+2 expires at the end of M)
+  jkm:
+    # The desk's JKM settlements (same master as the daily settlement mail), not Bloomberg:
+    # Bloomberg JKL (NYMEX JKM) stops at Dec-32 and was up to 1.4 $/MMBtu off the master in
+    # 2032 on 20-Nov-26.
+    beyond_master: repeat last 12 months   # Q13: months past the master's last month repeat
+                                           # the last 12 quoted months (same month of year)
+    xlsx_crosscheck: "C:/Users/marti.fernandezreal/BAYEGAN DIS TIC. A.S/LNG Team - 01. Miscellaneous/14. BGN Tools/JKM_settlements.xlsx"
+  platts_lt:
+    # Second tab ("DES JKTC-Brent LT Platts", trader 23-Nov-26): the same deal on Platts'
+    # long-term view. The newest file in the folder (date in its name) is used.
+    folder: "C:/Users/marti.fernandezreal/BAYEGAN DIS TIC. A.S/LNG Team - 01. Miscellaneous/14. BGN Tools/LT_curves"
+    file_glob: "SP_Global_LNG_and_Gas_Prices_*.xlsx"
+    sheet: "Forecast prices (annual, nom.)"   # nominal $, one value per year
+    brent_row: Brent                          # $/bbl
+    # The Asia leg: the tab's toggle (C1) picks one of these rows (trader, 24-Nov-26, Q19).
+    # Asia Spot = S&P Global Energy Asia spot price (the JKM); Asia Term = oil-linked term
+    # contract average. Both $/MMBtu. The refresh values and checks every row listed here.
+    asia_rows: [Asia Term, Asia Spot]
+    asia_row_default: Asia Term               # the tab opens on it (Q19)
+  months_before_first_delivery: 6  # the Market block starts 6 months early, so the Brent
+                                   # averaging and lag inputs can be changed in Excel
+
+workbook_template: LNGDesk/templates/FOB_US_template.xlsx   # desk style (FOB template)
+output_stem: DES_JKTC_12.5pct_Brent_2030_2034

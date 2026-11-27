@@ -1,0 +1,129 @@
+# ---------------------------------------------------------------------------
+# market.yaml - data sources, risk factors and VaR methodology.
+#
+# Every Bloomberg ticker pattern and Spark contract id below was checked live
+# from this machine on 2026-10-28 before being written down:
+#   - TZT/JKL/NG contracts resolve with a TWO-digit year for expired months
+#     (TZTZ24 Comdty has history; TZTZ4 returns nothing).
+#   - sparknwe-fin-monthly: 985 releases 2022-11-29..2026-10-28, tenors M+1..M+14.
+#   - spark30ffa-monthly (174-2stroke): 1301 releases 2021-09-01..2026-10-28,
+#     tenors M+0..M+14.
+# ---------------------------------------------------------------------------
+
+units:
+  # 1 MWh = 3.412142 MMBtu. TTF is quoted EUR/MWh; everything is valued in USD.
+  mmbtu_per_mwh: 3.412142
+  # Paper booked in bbl is converted at the barrel-of-oil-equivalent convention
+  # (1 BOE = 5.8 MMBtu). Change it if your desk books gas paper on another BOE.
+  mmbtu_per_bbl: 5.8
+  report_currency: USD
+
+# Each curve is a monthly forward curve and one risk factor per delivery month.
+curves:
+  TTF:
+    source: bloomberg
+    root: TZT
+    yellow_key: Comdty
+    field: px_settle
+    currency: EUR
+    unit: EUR/MWh
+    shock: log          # relative shocks: a 2022 move of 10% is applied as 10% today
+    # One lot = 1 MW in every hour of the delivery month (ICE Endex), so its MWh
+    # depend on the month: Bloomberg FUT_CONT_SIZE gives 744 for Jan-27 and 720
+    # for Apr-27 (checked 2026-10-29). DST months come out at 743 / 745.
+    lot: {size: 1, unit: MW, timezone: Europe/Amsterdam}
+  JKM:
+    source: bloomberg
+    root: JKL
+    yellow_key: Comdty
+    field: px_settle
+    currency: USD
+    unit: USD/MMBtu
+    shock: log
+    lot: {size: 10000, unit: MMBtu}     # NYMEX JKM (Platts) futures; FUT_CONT_SIZE 10000
+  HH:
+    source: bloomberg
+    root: NG
+    yellow_key: Comdty
+    field: px_settle
+    currency: USD
+    unit: USD/MMBtu
+    shock: log
+    lot: {size: 10000, unit: MMBtu}     # NYMEX Henry Hub; FUT_CONT_SIZE 10000
+  NWE_BASIS:
+    # DES NWE minus TTF, USD/MMBtu, negative = discount. It is a spread that
+    # can cross zero, so it is shocked in absolute terms.
+    source: spark
+    contract: sparknwe-fin-monthly
+    price_key: usdPerMMBtu
+    unit: USD/MMBtu
+    shock: abs
+  FREIGHT_ATL:
+    # Spark30 Atlantic FFA, USD per charter day (174k cbm 2-stroke).
+    source: spark
+    contract: spark30ffa-monthly
+    price_key: usdPerDay
+    vessel_type: 174-2stroke
+    unit: USD/day
+    shock: log
+
+# Scalar (non-curve) factors.
+scalars:
+  EURUSD:
+    source: bloomberg
+    ticker: EURUSD Curncy
+    field: px_last
+    unit: USD per EUR
+    shock: log
+
+bloomberg:
+  batch_size: 20          # tickers per bdh call; each ticker is verified individually
+  # Pulled at refresh for every paper trade booked in lots and checked against
+  # the `lot` rules above; a mismatch stops the run.
+  contract_size_field: FUT_CONT_SIZE
+
+spark:
+  credentials_path: "C:/Marti/python_tests_2/BGN_LNG/adhoc_scripts/client_credentials.csv"
+  api_base_url: "https://api.sparkcommodities.com"
+  release_limit: 3000     # covers the full history of both contracts
+
+history:
+  start: "2022-01-03"     # first scenario day pulled; Spark basis only starts 2022-11-29
+  calendar_curve: TTF     # scenario days are TTF settlement days
+  ffill_limit_days: 3     # other curves carried across at most 3 missing TTF days (holidays)
+
+# Tenor mapping. A factor for delivery month D is shocked on scenario day t by
+# the return of the contract that was the same number of months ahead on t
+# (D - asof month). Returns are always the SAME contract day on day.
+tenor_mapping:
+  # When that contract has no return on t (JKM expires mid-month, Spark stops
+  # at M+14), look this many tenors further out first, then step back in.
+  max_forward_fallback: 2
+
+var:
+  window_days: 250
+  confidence_levels: [0.95, 0.99]
+  es_confidence: 0.975
+  horizon_days: 10        # reported by sqrt-time scaling of the 1-day figure
+  # numpy quantile method. 'lower' takes the 3rd worst of 250 at 99%: the
+  # conservative order statistic.
+  quantile_method: lower
+  stressed_window:
+    start: "2022-01-03"
+    end: "2022-12-30"
+  backtest:
+    window_days: 250
+    test_days: 250
+    confidence: 0.99
+    # Basel traffic-light boundaries (exceptions in 250 days at 99%).
+    green_max: 4
+    yellow_max: 9
+
+checks:
+  outlier_abs_return: 0.4         # |log return| or |abs change in USD/MMBtu| flagged, never removed
+  stale_run_days: 5               # consecutive unchanged prices on a live contract
+  smoothed_zero_share_warn: 0.2   # curve-average share of zero-change days that triggers a warning
+  delta_normal_gap_warn: 0.3      # |hist / delta-normal - 1| above this is flagged
+  delta_bump_rel: 0.0001          # relative bump for numerical deltas
+  delta_bump_abs: 0.001           # absolute bump for abs-shocked factors
+  rate_bump: 0.0001               # 1bp on the financing rate for the per-cargo DV01

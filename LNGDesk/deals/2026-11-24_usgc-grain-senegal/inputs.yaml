@@ -1,0 +1,99 @@
+# BGN buys one FOB USGC cargo at TTF - 1.46, sells part DES at Isle of Grain on NBP and the rest
+# DES in Senegal. Question (trader, 24-Nov-26): the breakeven DES price to ask Senegal (whole
+# voyage P&L = 0), and the price Senegal must pay to beat sending the whole cargo to NWE.
+#
+# Run:  python LNGDesk/deals/2026-11-24_usgc-grain-senegal/value.py [--no-excel]
+#
+# Trader's answers of 24-Nov-26 (questions.md Q20, Q21, Q23, Q24, Q26-Q28) are applied below (v2).
+# Lines still marked DEFAULT are open questions (Q22 distances, Q25 laycan date, Q29 port days,
+# Q30 alternative); change them here, with who decided and when, once the desk answers.
+
+deal:
+  name: USGC FOB - Isle of Grain (part) - Senegal
+  laycan: {first: 2027-01-08, last: 2027-01-10}
+  laycan_date_used: 2027-01-09      # DEFAULT (Q25): middle of the laycan drives the schedule
+  load_port: Sabine Pass            # trader, 24-Nov-26: "assume Sabine Pass unless the desk files say otherwise"
+  purchase:
+    qty_tbtu: 3.7                   # trader, 24-Nov-26; loaded quantity
+    index: TTF
+    index_month: 2027-01            # trader, 24-Nov-26 (Q20): TTF Jan-27
+    premium_usd_mmbtu: -1.46        # trader, 24-Nov-26: TTF - 1.46
+  grain:
+    port: Isle of Grain
+    qty_tbtu: 1.5                   # trader, 24-Nov-26 (Q27): Grain takes 1.5 TBtu, fixed
+    nbp_month: 2027-01              # trader, 24-Nov-26 (Q21): NBP Jan-27
+    slope_of_nbp: 0.985             # trader, 24-Nov-26: 98.5% x NBP - 1.30 $/MMBtu
+    constant_usd_mmbtu: -1.30
+  senegal:
+    port: Dakar                     # trader, 24-Nov-26 (Q22): Dakar FSRU
+    # Volume (trader, 24-Nov-26, Q26/Q27): Senegal takes everything left after boil-off,
+    #   Q_senegal = Q_loaded - Q_grain - laden boil-off (Sabine departure -> Grain -> Dakar discharge)
+    #               - ballast heel for the return leg Dakar -> Sabine
+    # The loading days at Sabine carry no boil-off: 3.7 TBtu is the quantity loaded.
+    qty: remainder after boil-off
+    asking_x_steps: [0.0, 0.5, 1.0, 2.0]   # P&L table: x = ROUNDUP(breakeven x, 0.1) + these
+  price_expressions:
+    ttf_month: 2027-01              # trader, 24-Nov-26 (Q28): Senegal is quoted TTF Jan-27 + x only
+
+voyage:
+  # Same ship and figures as the FOB model's Isle of Grain voyage (config/fob_us.yaml nwe_ports:
+  # Isle of Grain, trader's v3 workbook 23-Nov-26): 17 kn, boil-off 0.06%/day laden and ballast,
+  # 3 days at port for one load + one discharge. DEFAULT (Q29): 1.5 days per port call here, so
+  # 4.5 days for Sabine + Grain + Dakar.
+  speed_knots: 17
+  laden_boiloff_per_day: 0.0006
+  ballast_boiloff_per_day: 0.0006
+  days_per_port_call: 1.5
+  vessel_capacity_m3: 174000        # config/fob_us.yaml cargo
+  fill_ratio: 0.985
+  conversion_mmbtu_per_m3: 22.5
+  fo_consumption_t_per_day: 4
+  canal_cost_musd: 0.0
+  legs:                             # in sailing order; laden until Dakar discharge, then ballast home
+    - {from: Sabine Pass, to: Isle of Grain, state: Laden}
+    - {from: Isle of Grain, to: Dakar, state: Laden}
+    - {from: Dakar, to: Sabine Pass, state: Ballast}
+  # Legs not in the port database. NOT desk data and NOT written to the port DB: analyst
+  # estimates (Marti, 24-Nov-26), great circle through the waypoints listed, +1% (the same
+  # method gives Sabine-Grain 4,902 nm vs 4,943 DB / 4,946 Spark and Sabine-Gate 4,977 vs 4,975).
+  # Spark routes (24-Nov-26) have no Grain-Dakar or Dakar-USG route; the public distance sites
+  # were unreachable. Open question Q22: the desk to give the distances. A DB row wins over these.
+  distance_estimates:
+    - {from: Isle of Grain, to: Dakar, nm: 2500,
+       method: "great circle Grain-Dover-Ushant-Finisterre-off Canaries-Dakar 2,473 nm +1%"}
+    - {from: Dakar, to: Sabine Pass, nm: 4450,
+       method: "great circle Dakar-NW Providence Channel-Florida Straits-Sabine 4,394 nm +1%"}
+  # EU ETS: none of Sabine Pass, Isle of Grain (UK), Dakar is an EU/EEA port, so no leg is in the
+  # EU ETS (desk Q16a for Sabine-Grain; same reasoning for Grain-Dakar and Dakar-Sabine). UK ETS
+  # maritime covers domestic UK voyages only.
+  eu_ets_legs: {}                   # leg index -> EUA M$; empty = 0 everywhere
+
+charter:
+  # Desk chain (Q2a/Q2b): Spark30FFA monthly (174k 2-stroke), then BLNG2 to Dec-27, then 84,000 $/d.
+  month: load month                 # trader, 24-Nov-26 (Q24): spot charter at Spark30FFA Jan-27, ballast back to USGC
+  sensitivity_usd_day: [20000, 28500, 40000, 60000, 84000]
+nbp_sensitivity_usd_mmbtu: [-3, -2, -1, 0, 1, 2, 3]
+
+port_charges:                       # M$ per call, from database/port_costs.csv unless noted
+  Sabine Pass: db                   # 0.25 (Q6)
+  Isle of Grain: db                 # 0.35: trader, 24-Nov-26, keep it for this deal (Q16b stays open)
+  Dakar: db                         # 0.34: trader, 24-Nov-26 (Q23), in the port DB
+
+alternatives:
+  # Opportunity cost: the same 3.7 TBtu cargo, whole, to NWE. Picker in C1. DEFAULT (Q30):
+  # Isle of Grain priced as the FOB model (TTF + Spark NWE discount, M/M+1 blend).
+  default: Isle of Grain - FOB model
+  rows:
+    Isle of Grain - FOB model: {port: Isle of Grain, sale: TTF+NWE, blend: true}
+    Gate - FOB model: {port: Gate, sale: TTF+NWE, blend: true}
+    Isle of Grain - NBP formula: {port: Isle of Grain, sale: NBP formula, blend: false}
+
+market:
+  months: {first: 2027-01, last: 2027-03}
+  gbpusd:                           # NBP GBp/therm -> USD/MMBtu = p/th x GBPUSD / 10
+    spot: GBP BGN Curncy
+    tenors: [[1M, 1], [2M, 2], [3M, 3], [6M, 6]]   # GBP<tenor> BGN Curncy, pips over spot
+    pips_per_unit: 10000
+
+workbook_template: LNGDesk/templates/FOB_US_template.xlsx
+output_stem: USGC_Grain_Senegal_Jan27

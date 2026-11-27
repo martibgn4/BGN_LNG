@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "lng-brief",
+      "runtimeExecutable": "C:\\Marti\\python_tests_2\\env_local\\Scripts\\python.exe",
+      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "C:\\Marti\\python_tests_2\\BGN_LNG\\ttf_forecaster\\outputs\\brief"],
+      "port": 8765
+    }
+  ]
+}

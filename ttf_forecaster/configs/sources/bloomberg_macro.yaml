@@ -1,0 +1,71 @@
+# Rates and inflation for the morning brief's "Inflation and Fixed Income" section (user request 2026-10-26).
+# Served by data/bloomberg.py, which reads every configs/sources/bloomberg*.yaml. Not used by any research feature.
+#
+# PROVENANCE. Every ticker was reference-checked read-only on 2026-10-26 (NAME, PX_LAST, LAST_UPDATE_DT, QUOTE_UNITS),
+# all live that day. Not found / empty and therefore NOT registered: ECPIJN 26..28 (Japan forecasts are ECPIJP),
+# JNCPXFFY, JCPNEFFY, JNCPICOR, JYSWIT1/2/5 (empty), FWISJY55 (empty), JYBE10.
+# "Euro" yields use the German Bund generics as the euro-area benchmark (the ECB sets the policy rate, not a curve).
+#
+# PIT. Market closes are taken as usable after the close (lags below are ASSUMED, not measured). Monthly CPI prints carry
+# event_time = the reference month end and an ASSUMED ~20-day release lag. Consensus forecasts (ECFC, "ECPI.. YY Index")
+# are the Bloomberg economist median for the calendar-year average YoY CPI, updated as surveys arrive; history holds the
+# value that was current each day. Grade B where revisions/vintages are unknown.
+
+vendor: bloomberg
+entitlement: licensed_bloomberg
+
+lag_rules:
+  eu_close: &lag_eu_close {days: 0, time: "19:00", tz: "Europe/Amsterdam", business_days: false}
+  us_close: &lag_us_close {days: 1, time: "19:00", tz: "Europe/Amsterdam", business_days: true}   # NY close is after 19:00 CET
+  tokyo_close: &lag_tokyo_close {days: 0, time: "12:00", tz: "Europe/Amsterdam", business_days: false}
+  policy: &lag_policy {days: 0, time: "23:00", tz: "Europe/Amsterdam", business_days: false}
+  cpi_monthly: &lag_cpi {days: 20, time: "14:30", tz: "Europe/Amsterdam", business_days: false}         # ASSUMED
+  consensus: &lag_consensus {days: 1, time: "07:00", tz: "Europe/Amsterdam", business_days: false}     # ASSUMED
+
+series:
+  # ---- Government yields (generic benchmarks), % ---------------------------------------------------------------
+  rates.us.govt_2y_pct:  {vendor: bloomberg, ticker: "USGG2YR Index",  field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_us_close, provenance: "reference check 2026-10-26: US Generic Govt 2 Yr"}
+  rates.us.govt_10y_pct: {vendor: bloomberg, ticker: "USGG10YR Index", field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_us_close, provenance: "reference check 2026-10-26: US Generic Govt 10 Yr"}
+  rates.us.govt_30y_pct: {vendor: bloomberg, ticker: "USGG30YR Index", field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_us_close, provenance: "reference check 2026-10-26: US Generic Govt 30 Yr"}
+  rates.de.bund_2y_pct:  {vendor: bloomberg, ticker: "GDBR2 Index",  field: px_last, unit: "pct", frequency: daily, geography: DE, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_eu_close, provenance: "reference check 2026-10-26: GERMANY GOVT BND 2 YR BKO"}
+  rates.de.bund_10y_pct: {vendor: bloomberg, ticker: "GDBR10 Index", field: px_last, unit: "pct", frequency: daily, geography: DE, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_eu_close, provenance: "reference check 2026-10-26: GERMANY GOVT BND 10 YR DBR"}
+  rates.de.bund_30y_pct: {vendor: bloomberg, ticker: "GDBR30 Index", field: px_last, unit: "pct", frequency: daily, geography: DE, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_eu_close, provenance: "reference check 2026-10-26: GERMANY GOVT BND 30 YR DBR"}
+  rates.jp.jgb_2y_pct:   {vendor: bloomberg, ticker: "GJGB2 Index",  field: px_last, unit: "pct", frequency: daily, geography: JP, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_tokyo_close, provenance: "reference check 2026-10-26: Japan Govt 2Y Simple Yield"}
+  rates.jp.jgb_10y_pct:  {vendor: bloomberg, ticker: "GJGB10 Index", field: px_last, unit: "pct", frequency: daily, geography: JP, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_tokyo_close, provenance: "reference check 2026-10-26: Japan Govt 10Y Simple Yield"}
+  rates.jp.jgb_30y_pct:  {vendor: bloomberg, ticker: "GJGB30 Index", field: px_last, unit: "pct", frequency: daily, geography: JP, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_tokyo_close, provenance: "reference check 2026-10-26: Japan Govt 30Y Simple Yield"}
+
+  # ---- Policy rates, % ------------------------------------------------------------------------------------------
+  rates.us.fed_funds_upper_pct: {vendor: bloomberg, ticker: "FDTR Index",     field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_policy, provenance: "reference check 2026-10-26: Federal Funds Target Rate - Upper"}
+  rates.ea.ecb_deposit_pct:     {vendor: bloomberg, ticker: "EUORDEPO Index", field: px_last, unit: "pct", frequency: daily, geography: EA, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_policy, provenance: "reference check 2026-10-26: ECB Deposit Facility Announcement Rate"}
+  rates.jp.boj_policy_pct:      {vendor: bloomberg, ticker: "BOJDTR Index",   field: px_last, unit: "pct", frequency: daily, geography: JP, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_policy, provenance: "reference check 2026-10-26: Bank Of Japan Unsecured Overnight Call Rate target"}
+
+  # ---- Realised inflation, % YoY, monthly ----------------------------------------------------------------------
+  infl.us.cpi_yoy_pct:        {vendor: bloomberg, ticker: "CPI YOY Index",   field: px_last, unit: "pct", frequency: monthly, geography: US, status: known, history_from: "2010-01-01", pit_grade: B, publication_lag: *lag_cpi, provenance: "reference check 2026-10-26: US CPI Urban Consumers YoY NSA"}
+  infl.us.core_cpi_yoy_pct:   {vendor: bloomberg, ticker: "CPI XYOY Index",  field: px_last, unit: "pct", frequency: monthly, geography: US, status: known, history_from: "2010-01-01", pit_grade: B, publication_lag: *lag_cpi, provenance: "reference check 2026-10-26: US CPI Less Food and Energy YoY"}
+  infl.ea.hicp_yoy_pct:       {vendor: bloomberg, ticker: "ECCPEMUY Index",  field: px_last, unit: "pct", frequency: monthly, geography: EA, status: known, history_from: "2010-01-01", pit_grade: B, publication_lag: *lag_cpi, provenance: "reference check 2026-10-26: Euro Area MUICP All Items YoY"}
+  infl.ea.core_hicp_yoy_pct:  {vendor: bloomberg, ticker: "CPEXEMUY Index",  field: px_last, unit: "pct", frequency: monthly, geography: EA, status: known, history_from: "2010-01-01", pit_grade: B, publication_lag: *lag_cpi, provenance: "reference check 2026-10-26: Eurostat Eurozone Core MUICP YoY"}
+  infl.jp.cpi_yoy_pct:        {vendor: bloomberg, ticker: "JNCPIYOY Index",  field: px_last, unit: "pct", frequency: monthly, geography: JP, status: known, history_from: "2010-01-01", pit_grade: B, publication_lag: *lag_cpi, provenance: "reference check 2026-10-26: Japan CPI Nationwide YoY"}
+  infl.jp.core_cpi_yoy_pct:   {vendor: bloomberg, ticker: "JNCPIXFF Index",  field: px_last, unit: "pct", frequency: monthly, geography: JP, status: known, history_from: "2010-01-01", pit_grade: B, publication_lag: *lag_cpi, provenance: "reference check 2026-10-26: Japan CPI Nationwide Ex Fresh Food YoY"}
+
+  # ---- Consensus forecasts (Bloomberg ECFC median, calendar-year average CPI YoY), % -----------------------------
+  infl.us.consensus_cy2026_pct: {vendor: bloomberg, ticker: "ECPIUS 26 Index", field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2024-01-01", pit_grade: B, publication_lag: *lag_consensus, provenance: "reference check 2026-10-26: US CPI Economic Forecast (YoY%) 2026"}
+  infl.us.consensus_cy2027_pct: {vendor: bloomberg, ticker: "ECPIUS 27 Index", field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2024-01-01", pit_grade: B, publication_lag: *lag_consensus, provenance: "reference check 2026-10-26"}
+  infl.us.consensus_cy2028_pct: {vendor: bloomberg, ticker: "ECPIUS 28 Index", field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2024-01-01", pit_grade: B, publication_lag: *lag_consensus, provenance: "reference check 2026-10-26"}
+  infl.ea.consensus_cy2026_pct: {vendor: bloomberg, ticker: "ECPIEU 26 Index", field: px_last, unit: "pct", frequency: daily, geography: EA, status: known, history_from: "2024-01-01", pit_grade: B, publication_lag: *lag_consensus, provenance: "reference check 2026-10-26: Eurozone CPI Economic Forecast (YoY%) 2026"}
+  infl.ea.consensus_cy2027_pct: {vendor: bloomberg, ticker: "ECPIEU 27 Index", field: px_last, unit: "pct", frequency: daily, geography: EA, status: known, history_from: "2024-01-01", pit_grade: B, publication_lag: *lag_consensus, provenance: "reference check 2026-10-26"}
+  infl.ea.consensus_cy2028_pct: {vendor: bloomberg, ticker: "ECPIEU 28 Index", field: px_last, unit: "pct", frequency: daily, geography: EA, status: known, history_from: "2024-01-01", pit_grade: B, publication_lag: *lag_consensus, provenance: "reference check 2026-10-26"}
+  infl.jp.consensus_cy2026_pct: {vendor: bloomberg, ticker: "ECPIJP 26 Index", field: px_last, unit: "pct", frequency: daily, geography: JP, status: known, history_from: "2024-01-01", pit_grade: B, publication_lag: *lag_consensus, provenance: "reference check 2026-10-26: Japan CPI Economic Forecast (YoY%) 2026"}
+  infl.jp.consensus_cy2027_pct: {vendor: bloomberg, ticker: "ECPIJP 27 Index", field: px_last, unit: "pct", frequency: daily, geography: JP, status: known, history_from: "2024-01-01", pit_grade: B, publication_lag: *lag_consensus, provenance: "reference check 2026-10-26"}
+  infl.jp.consensus_cy2028_pct: {vendor: bloomberg, ticker: "ECPIJP 28 Index", field: px_last, unit: "pct", frequency: daily, geography: JP, status: known, history_from: "2024-01-01", pit_grade: B, publication_lag: *lag_consensus, provenance: "reference check 2026-10-26"}
+
+  # ---- Market-implied inflation, % ------------------------------------------------------------------------------
+  infl.us.breakeven_2y_pct:  {vendor: bloomberg, ticker: "USGGBE02 Index", field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_us_close, provenance: "reference check 2026-10-26: US Breakeven 2 Year"}
+  infl.us.breakeven_5y_pct:  {vendor: bloomberg, ticker: "USGGBE05 Index", field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_us_close, provenance: "reference check 2026-10-26: US Breakeven 5 Year"}
+  infl.us.breakeven_10y_pct: {vendor: bloomberg, ticker: "USGGBE10 Index", field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_us_close, provenance: "reference check 2026-10-26: US Breakeven 10 Year"}
+  infl.jp.breakeven_10y_pct: {vendor: bloomberg, ticker: "JYGGBE10 Index", field: px_last, unit: "pct", frequency: daily, geography: JP, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_tokyo_close, provenance: "reference check 2026-10-26: Japan Breakeven 10 Year"}
+  infl.us.swap_5y5y_pct:     {vendor: bloomberg, ticker: "FWISUS55 Index", field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_us_close, provenance: "reference check 2026-10-26: USD Inflation Swap Forward 5Y5Y"}
+  infl.ea.swap_5y5y_pct:     {vendor: bloomberg, ticker: "FWISEU55 Index", field: px_last, unit: "pct", frequency: daily, geography: EA, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_eu_close, provenance: "reference check 2026-10-26: EUR Inflation Swap Forward 5Y5Y"}
+  infl.us.swap_zc_1y_pct:    {vendor: bloomberg, ticker: "USSWIT1 Curncy", field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_us_close, provenance: "reference check 2026-10-26: USD INFL SWAP ZC 1Y"}
+  infl.us.swap_zc_2y_pct:    {vendor: bloomberg, ticker: "USSWIT2 Curncy", field: px_last, unit: "pct", frequency: daily, geography: US, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_us_close, provenance: "reference check 2026-10-26: USD INFL SWAP ZC 2Y"}
+  infl.ea.swap_zc_1y_pct:    {vendor: bloomberg, ticker: "EUSWI1 Curncy",  field: px_last, unit: "pct", frequency: daily, geography: EA, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_eu_close, provenance: "reference check 2026-10-26: EUR INFL TOB EX ZC 1Y"}
+  infl.ea.swap_zc_2y_pct:    {vendor: bloomberg, ticker: "EUSWI2 Curncy",  field: px_last, unit: "pct", frequency: daily, geography: EA, status: known, history_from: "2015-01-01", pit_grade: A, publication_lag: *lag_eu_close, provenance: "reference check 2026-10-26: EUR INFL TOB EX ZC 2Y"}

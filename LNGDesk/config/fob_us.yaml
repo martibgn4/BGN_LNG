@@ -1,0 +1,163 @@
+# FOB US fair value refresh: every assumption the workbook starts from.
+#
+# The refreshed workbook is a copy of the desk template (workbook_template) with these
+# values written into its input cells; the template's formulas read those cells, so any of
+# them can be overridden in Excel afterwards. Change a default HERE when the desk's view
+# changes for good.
+#
+# Provenance: unless a line says otherwise, each default is copied from the desk
+# template FOBs_2027_2029.xlsx (sheet "Fair Value - FOB US") as it stood on 2026-11-23.
+# Open questions about these numbers are tracked in LNGDesk/questions.md.
+#
+# Sign convention: every COST is a positive number here; the workbook shows them with the
+# template's signs (port charges, EUA and hedging negative, canal positive).
+
+load_months: {first: 2027-01, last: 2029-12}
+load_port: Sabine Pass                    # default of the load port picker (K1); --load-port overrides
+load_ports: [Sabine Pass, Soyo]           # picker choices (trader, 25-Nov-26: Angola LNG, Soyo). Each needs
+                                          # 'port charges per cargo' and a distance to every NWE port and
+                                          # to Tianjin (via the NEA route_via) in the port database.
+
+output_dir: LNGDesk/output/fobs           # relative to the BGN_LNG folder; gitignored
+file_stem: FOBs_{first_year}_{last_year}  # -> FOBs_2027_2029_<valuation date>.xlsx
+workbook_template: LNGDesk/templates/FOB_US_template.xlsx  # layout of every refresh: a copy of
+                                          # FOBs_2027_2029.xlsx taken 23-Nov-26 (trader: keep the
+                                          # template's format, prices and valuation in one tab)
+template_path: FOBs_2027_2029.xlsx        # the desk's last template run: "vs previous" on the first refresh
+
+cargo:
+  purchase_qty_tbtu: 3.75
+  conversion_mmbtu_per_m3: 22.5
+  vessel_capacity_m3: 174000
+  fill_ratio: 0.985
+  laden_boiloff_per_day: 0.00085
+  ballast_boiloff_per_day: 0.00075
+  speed_knots: 16.5
+  fo_consumption_t_per_day: 4
+  third_party_purchase_premium_vs_ttf: -1.46  # template C15: the 3rd party's own purchase price,
+                                          # TTF + this. Shown in its P&L lines only; it cancels
+                                          # out of the fair FOB and the P&L vs our offer.
+  bgn_fob_offer_vs_ttf: -1.92             # template K25: the FOB price BGN offers, TTF + this.
+                                          # Confirmed by the desk 23-Nov-26 (questions.md Q10).
+
+# Months in which a cargo is scheduled. Drives the yearly P&L summary only. Taken from
+# the template's "Third 20xx FOBS PnL" cells, which picked Jan, Mar, Jul and Dec.
+cargo_schedule_months: [1, 3, 7, 12]
+
+# Two destinations; the fair FOB is the better of the two netbacks. The workbook layout
+# expects exactly these two keys.
+# Port charges are NOT here: the refresh adds the load port's and the discharge port's
+# "port charges per cargo" from database/port_costs.csv (desk, 23-Nov-26, questions.md Q6:
+# Sabine Pass 0.25 always, Gate 0.35, Tianjin 0.30). Distances come from
+# database/port_distances.csv for (load_port, discharge_port, route_via).
+routes:
+  NWE:
+    discharge_port: Gate                  # DEFAULT NWE port (trader, 23-Nov-26). The workbook opens
+                                          # on it; the picker at its top (C1) switches to any port
+                                          # in nwe_ports. Via, port days, speed, boil-off and EUA
+                                          # come from that port's nwe_ports entry.
+    sale_index: TTF+NWE                   # DES NWE = TTF + Spark NWE discount, for every NWE port
+    delivery_month_offset: 0              # base delivery month = load month M ...
+    delivery_blend_load_days: 1           # ... blended with M+1 (desk, 23-Nov-26, Q3): M+1 share =
+                                          # (sea days + 1 loading day) / days in M. Must stay set:
+                                          # the workbook's M+1 toggle (G1) uses it when on YES.
+    delivery_blend_default_on: true       # G1 opens on YES (trader, 24-Nov-26, Q18); false = NO.
+                                          # The refresh values and checks both states either way.
+    sea_days_override: null               # must stay null: the workbook takes sea days from distance
+    freight_months_averaged: 1
+    canal_cost_musd: 0.0
+    hedging_cost_usd_mmbtu: 0.0
+  NEA:
+    label: NEA (Tianjin)
+    discharge_port: Tianjin
+    route_via: Cape of Good Hope          # desk, 23-Nov-26 (Q7): Cape, sea days from distance
+    sale_index: JKM
+    delivery_month_offset: 1              # template: JKM of load month + 1
+    delivery_blend_load_days: null        # the workbook blends the NWE route only
+    port_days: 3
+    sea_days_override: null               # template's 36.5-day override removed (Q7)
+    freight_months_averaged: 3            # template: average of load month M, M+1, M+2
+    eua_cost_musd: 0.0
+    canal_cost_musd: 0.0
+    hedging_cost_usd_mmbtu: 0.10          # template "Hedging Costs (-)" -0.10 on the FE leg
+
+# NWE discharge ports offered by the picker at the top of the workbook (trader, 23-Nov-26:
+# Gate by default, Isle of Grain as the alternative). Each is a row of the workbook's NWE Ports
+# table, which the NWE block reads through the picker. Distance and discharge port charges
+# come from the port database. speed_knots / boil-off null = the cargo's own value.
+# The refresh values every port in Python and checks each one against Excel.
+nwe_ports:
+  Gate:
+    route_via: direct
+    port_days: 5                          # round trip, load + discharge (template)
+    speed_knots: null                     # cargo: 16.5 kn
+    laden_boiloff_per_day: null           # cargo: 0.085%/day
+    ballast_boiloff_per_day: null         # cargo: 0.075%/day
+    eua_cost_musd: 0.35                   # desk, 23-Nov-26 (Q5): keep 0.35 M$ per cargo fixed
+    source: Desk template FOBs_2027_2029.xlsx
+  Isle of Grain:
+    # Trader's v3 workbook (FOBs_2027_2029_2026-11-23_v3.xlsx, saved 23-Nov-26), NWE block.
+    route_via: direct                     # 4,943 nm in the port database
+    port_days: 3
+    speed_knots: 17
+    laden_boiloff_per_day: 0.0006
+    ballast_boiloff_per_day: 0.0006
+    eua_cost_musd: 0.0                    # trader, 23-Nov-26 (Q16): no EUA, neither end of the
+                                          # voyage is an EU port
+    source: Trader's v3 workbook, 23-Nov-26
+
+sources:
+  ttf:
+    # Desk, 23-Nov-26 (questions.md Q4). Settlements mode (default): ICE Endex TTF USD/MMBtu
+    # contract TMR, PX_SETTLE. Live mode (--ttf live): TZT (EUR/MWh) PX_LAST x EUR/USD forward
+    # per month / 3.412141633, using the daily settlement mail's forward curve.
+    root: TMR
+    live_root_eur: TZT
+    yellow_key: Comdty
+    settle_field: px_settle
+    settle_date_field: px_settle_last_dt
+    live_field: px_last
+    live_date_field: last_update_dt
+    # Live mode per month (desk, 23-Nov-26): bid/ask mid, else a trade from today, else the
+    # last settle. A mid only counts when ask - bid <= this % of the mid: on 23-Nov-26 the
+    # liquid months were 0.04-4% wide, while Jun-29 was quoted 19.5/28.745 (38%).
+    live_max_spread_pct: 5.0
+  fuel_oil:
+    ticker: GMP02176 Index                # GX Very Low Sulphur Fuel Oil, as in the template's BDP
+    field: px_last
+    date_field: last_update_dt
+  jkm:
+    # Same file and reader as the daily settlement mail
+    # (Data/lng_report/daily_market_data_reporting.py: JKM_MASTER_PATH -> master.csv).
+    # The SharePoint JKM_settlements.xlsx is generated from that CSV; it is only
+    # checked for agreement on the latest settlement date.
+    xlsx_crosscheck: "C:/Users/marti.fernandezreal/BAYEGAN DIS TIC. A.S/LNG Team - 01. Miscellaneous/14. BGN Tools/JKM_settlements.xlsx"
+  nwe_discount:
+    # First contract that quotes a month wins. DECIDED 2026-11-23 (trader, questions.md Q1):
+    # SparkNWE-B Fo is the desk reference. It is what the template used (it matched the
+    # 19-Nov-26 release to the cent). Fin Monthly, which the daily settlement mail shows,
+    # only fills months B-Fo and B-F do not quote.
+    chain:
+      - {contract: sparknwe-b-fo, label: "Spark NWE-B Fo"}
+      - {contract: sparknwe-b-f, label: "Spark NWE-B F"}
+      - {contract: sparknwe-fin-monthly, label: "Spark NWE-Fin Monthly"}
+    price_key: usdPerMMBtu
+    beyond_curve: {value: -0.50, label: "Desk -0.50 (template)"}
+    crosscheck_contract: sparknwe-fin-monthly
+  freight:
+    # Desk, 23-Nov-26 (Q2a/Q2b): Spark30FFA monthly first; then Bloomberg BLNG2 (IKD,
+    # US Gulf-Continent) only where it has its own monthly shape, i.e. up to Dec-27 (its
+    # 2028-29 settles are flat blocks); then the desk's owned vessel at 84,000 $/day
+    # (10-year charter from 2028). BLNG2 uses PX_SETTLE in settlements mode, PX_LAST live.
+    chain:
+      - {system: spark, contract: spark30ffa-monthly, label: "Spark30FFA"}
+      - {system: bloomberg, root: IKD, label: "BLNG2", use_until: 2027-12}
+    vessel_type: 174-2stroke              # Atlantic 174k 2-stroke, as on the template's Spark table
+    price_key: usdPerDay
+    beyond_curve: {value: 84000, label: "Owned vessel 84,000 $/d"}
+    crosscheck_yearly_contract: spark30ffa-yearly
+    crosscheck_bloomberg_root: IKD        # BLNG2 for every month, shown but not used past use_until
+  spark_netback:
+    # Spark's own US Gulf netback, shown next to ours as a cross-check.
+    fob_port_uuid: 003dec0a-ce8f-41db-8c24-4d7ef6addf70   # Sabine Pass
+    via_point: cogh                                      # mandatory, or the API returns nothing

@@ -1,0 +1,53 @@
+# Raw inputs and market conventions. Every number here is a convention or an
+# assumption, never a fitted value. Change it here, not in code.
+
+raw_dir: "C:/Marti"
+cache_dir: "data_cache"
+
+commodities:
+  TTF:
+    root: TZT                       # ICE Endex Dutch TTF monthly, EUR/MWh
+    file_30m: TTF_intraday_data.csv
+    file_10m: new_intraday_10mins_TTF.csv
+    tz: Europe/London
+    unit: EUR/MWh
+    tick: 0.005
+    # Exchange rule: expires at close two UK business days before the first
+    # calendar day of the delivery month. Bloomberg's generic rolls at the
+    # next session open.
+    expiry_rule: ttf
+    calendar: XLON
+    core_session: ["07:00", "17:30"]   # local time; 99% of front volume (see docs)
+  HH:
+    root: NG                        # NYMEX Henry Hub, USD/MMBtu
+    file_30m: HH_intraday_data.csv
+    file_10m: new_intraday_10mins_NG.csv
+    tz: America/New_York
+    unit: USD/MMBtu
+    tick: 0.001
+    # Exchange rule: trading terminates three US business days before the
+    # first calendar day of the delivery month.
+    expiry_rule: nymex_ng
+    calendar: XNYS
+    core_session: ["08:00", "15:00"]
+  Brent:
+    root: CO                        # ICE Brent, USD/bbl
+    file_30m: Brent_intraday_data.csv
+    file_10m: new_intraday_10mins_CO.csv
+    tz: Europe/London
+    unit: USD/bbl
+    tick: 0.01
+    # Exchange rule: last UK business day of the second month preceding the
+    # delivery month.
+    expiry_rule: ice_brent
+    calendar: XLON
+    core_session: ["08:00", "19:30"]
+
+# Contract slots loaded. Liquidity drops sharply after ~M6 for TTF; deferred
+# slots are kept for features and strips but not traded as targets by default.
+max_slot: 12
+
+# Where the 30-minute file stops being used and the 10-minute file takes over.
+# Verified 2026-10-22: in the overlap the 10m bars aggregate exactly to the
+# 30m bars (same close, same summed volume) for all three commodities.
+stitch: "use_10m_from_first_10m_bar"
