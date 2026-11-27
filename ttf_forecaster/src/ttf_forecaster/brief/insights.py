@@ -10,6 +10,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from ttf_forecaster.brief import power_mix as PM
+
 BULL, BEAR, INFO = "bullish", "bearish", "info"
 
 
@@ -30,18 +32,20 @@ def build(v: dict[str, Any]) -> list[dict[str, Any]]:
     def add(score: float, tag: str, text: str, section: str) -> None:
         out.append({"score": float(score) if np.isfinite(score) else 0.0, "tag": tag, "text": text, "section": section})
 
+    # Gas and oil prices in the headlines are quoted in $/MMBtu (user request 2026-11-20); power stays in EUR/MWh.
+    usd = float(v.get("usd_mmbtu_per_eur_mwh", np.nan))  # latest EURUSD / 3.412: EUR/MWh -> $/MMBtu
     board = v["board"]
     ttf = _row(board, "TTF", "hub")
     if ttf is not None:
-        add(abs(ttf["z_1w"]) + (1.5 if ttf["pct_1y"] > 95 or ttf["pct_1y"] < 5 else 0),
-            BULL if ttf["chg_1w"] > 0 else BEAR,
-            f"TTF {ttf['contract']} at {ttf['last']:.2f} EUR/MWh ({_f(ttf['chg_1w'], 2)} w/w, {ttf['z_1w']:+.1f}σ); "
-            f"{ttf['pct_1y']:.0f}th percentile of the past year.", "prices")
+        add(abs(ttf["z_1w_usd"]) + (1.5 if ttf["pct_1y_usd"] > 95 or ttf["pct_1y_usd"] < 5 else 0),
+            BULL if ttf["chg_1w_usd"] > 0 else BEAR,
+            f"TTF {ttf['contract']} at {ttf['usd_mmbtu']:.2f} $/MMBtu ({_f(ttf['chg_1w_usd'], 2)} w/w, {ttf['z_1w_usd']:+.1f}σ); "
+            f"{ttf['pct_1y_usd']:.0f}th percentile of the past year.", "prices")
     jkm = _row(board, "JKM", "hub")
-    if jkm is not None and abs(jkm["z_1w"]) > 1.5:
-        add(abs(jkm["z_1w"]), BULL if jkm["chg_1w"] > 0 else BEAR,
-            f"JKM {jkm['contract']} moved {_f(jkm['chg_1w'], 2)} EUR/MWh w/w ({jkm['z_1w']:+.1f}σ), to {jkm['last']:.2f} EUR/MWh "
-            f"({jkm['usd_mmbtu']:.2f} $/MMBtu).", "prices")
+    if jkm is not None and abs(jkm["z_1w_usd"]) > 1.5:
+        add(abs(jkm["z_1w_usd"]), BULL if jkm["chg_1w_usd"] > 0 else BEAR,
+            f"JKM {jkm['contract']} moved {_f(jkm['chg_1w_usd'], 2)} $/MMBtu w/w ({jkm['z_1w_usd']:+.1f}σ), to "
+            f"{jkm['usd_mmbtu']:.2f} $/MMBtu.", "prices")
 
     sp = v["spread_table"]
     sw = sp.loc[sp["spread"].str.contains("Sum-")]
@@ -49,11 +53,12 @@ def build(v: dict[str, Any]) -> list[dict[str, Any]]:
         r = sw.iloc[0]
         if r["last"] > 0:
             add(2.0 + max(0, (r["pct_1y"] - 80) / 10), BULL,
-                f"Summer over winter: {r['spread']} = {_f(r['last'], 2)} EUR/MWh "
+                f"Summer over winter: {r['spread']} = {_f(r['last'] * usd, 2)} $/MMBtu "
                 f"({r['pct_1y']:.0f}th pct, 1y). Intrinsic storage value is negative, so the market is paying for next summer's refill.",
                 "curve")
         else:
-            add(0.5, INFO, f"{r['spread']} at {_f(r['last'], 2)}: normal contango, injection pays intrinsically.", "curve")
+            add(0.5, INFO, f"{r['spread']} at {_f(r['last'] * usd, 2)} $/MMBtu: normal contango, injection pays intrinsically.",
+                "curve")
 
     arb = v["arb"]
     if len(arb):
@@ -147,8 +152,8 @@ def build(v: dict[str, Any]) -> list[dict[str, Any]]:
     if len(fs):
         z = fs.iloc[-1]
         add(1.0, INFO if z["TTF"] > z["switch_price"] else BEAR,
-            f"Fuel switching: TTF {z['TTF']:.1f} vs coal-switch price {z['switch_price']:.1f} EUR/MWh "
-            f"(clean spark {z['clean_spark']:+.1f}, clean dark {z['clean_dark']:+.1f}). "
+            f"Fuel switching: TTF {z['TTF'] * usd:.2f} vs coal-switch price {z['switch_price'] * usd:.2f} $/MMBtu "
+            f"(power margins: clean spark {z['clean_spark']:+.1f}, clean dark {z['clean_dark']:+.1f} EUR/MWh). "
             + ("Coal is in merit ahead of gas; power-sector gas demand has little room to fall further." if z["TTF"] > z["switch_price"]
                else "Gas is in merit ahead of coal."), "power")
 
@@ -157,6 +162,65 @@ def build(v: dict[str, Any]) -> list[dict[str, Any]]:
         if np.isfinite(r["vs_ly_pct"]) and abs(r["vs_ly_pct"]) > 25:
             add(abs(r["vs_ly_pct"]) / 40, INFO, f"{r['series']} {r['avg_7d']:.1f} k$/d, {_f(r['vs_ly_pct'], 0)}% y/y.", "freight")
             break
+
+    lq = v.get("liq") or {}
+    if lq:
+        s = lq["summary"]
+        up = lq["upcoming"]
+        nxt = up.head(3)
+        names = ", ".join(f"{r['train']} ({r['capacity']:.1f}, {r['start_est']})" for _, r in nxt.iterrows())
+        add(1.0 + s["add_12m"] / 25, BEAR,
+            f"Liquefaction: {s.get('available', s['operating']):.0f} mtpa available to the market ({s['operating']:.0f} "
+            + (f"nameplate; {', '.join(lq.get('disrupted', {}))} cut off by "
+               f"{next(iter(lq['disrupted'].values()))['route']}); " if lq.get("disrupted") else "nameplate); ")
+            + f"firm additions +{s['add_12m']:.0f} mtpa in 12 months and "
+            f"+{s['add_24m']:.0f} in 24 (S&P dates). Next up: {names}.", "supply")
+
+    ot = v.get("options")
+    if ot is not None and len(ot):
+        for _, r in ot.iterrows():
+            unusual = abs(r["vs_avg20_pct"]) >= 40 or r["pct_1y"] >= 90 or r["pc_20d"] <= 0.6 or r["pc_20d"] >= 1.6
+            if unusual:
+                skew = "call-heavy" if r["pc_20d"] < 0.8 else ("put-heavy" if r["pc_20d"] > 1.25 else "balanced")
+                add(abs(r["vs_avg20_pct"]) / 40 + 0.4, INFO,
+                    f"Options: {r['market']} traded {r['total']:,.0f} lots on {r['day']} ({_f(r['vs_avg20_pct'], 0)}% vs "
+                    f"20-day avg; 20-day activity at percentile {r['pct_1y']:.0f} of the year); flow {skew}, put/call "
+                    f"{r['pc_20d']:.2f} (20d), open interest {r['pc_oi']:.2f}.", "options")
+
+    cs = v.get("cot_summary")
+    if cs is not None and len(cs):
+        for _, r in cs.iterrows():
+            if np.isfinite(r["z_3y"]) and (abs(r["z_3y"]) >= 1.5 or r["pct_3y"] <= 5 or r["pct_3y"] >= 95):
+                side = "short" if r["mm_net_pct"] < 0 else "long"
+                add(abs(r["z_3y"]) + 0.5, INFO,
+                    f"Positioning: {r['market']} {r['fund_label'].lower()} net {side} {abs(r['mm_net_pct']):.1f}% of open "
+                    f"interest ({_f(r['chg_1w_pp'], 1)} pp w/w; percentile {r['pct_3y']:.0f} of the last 3 years, z {r['z_3y']:+.1f}), "
+                    f"report {r['report']}. Crowding context, not a return signal.", "cot")
+
+    yt = v.get("yields_table")
+    if yt is not None and len(yt):
+        y10 = yt.loc[yt["tenor"] == "10Y"]
+        if len(y10):
+            r = y10.loc[y10["chg_1w_bp"].abs().idxmax()]
+            add(abs(r["chg_1w_bp"]) / 10, INFO,
+                f"Rates: {r['market']} 10Y at {r['last']:.2f}% ({_f(r['chg_1w_bp'], 0)} bp w/w, {_f(r['chg_1y_bp'], 0)} bp y/y); "
+                + "; ".join(f"{x['market']} {x['last']:.2f}%" for _, x in y10.iterrows() if x["market"] != r["market"]) + ".",
+                "macro")
+    it = v.get("inflation")
+    if it is not None and len(it):
+        ea = it.loc[it["market"] == "Euro area"]
+        if len(ea):
+            e = ea.iloc[0]
+            yrs = sorted(int(c[5:9]) for c in it.columns if c.startswith("cons_") and c.endswith(tuple("0123456789")) and len(c) == 9)
+            cons = f"; consensus {yrs[0]} {e[f'cons_{yrs[0]}']:.1f}% ({_f(e[f'cons_{yrs[0]}_chg_1m'], 1)} pp 1m)" if yrs else ""
+            add(max(0.0, e["cpi"] - 2.0) / 1.5 + 0.3, INFO,
+                f"Euro-area HICP {e['cpi']:.1f}% ({e['ref_month']}), core {e['core']:.1f}%{cons}; 1Y swap {e['swap_1y']:.2f}%, "
+                f"5y5y {e['fwd_5y5y']:.2f}%. Energy is the swing component of headline inflation.", "macro")
+
+    pm = v.get("power_mix") or {}
+    if pm and not pm.get("error"):
+        for score, tag, text in sorted(PM.insights(pm), key=lambda r: -r[0])[:4]:  # a gas brief: at most 4 power lines
+            add(score, tag, text, "power")
 
     vv, bv = v["vol"], v["state"]
     iv = vv["iv"].iloc[-1] if len(vv["iv"]) else np.nan

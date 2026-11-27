@@ -12,15 +12,16 @@ from typing import Any
 
 import pandas as pd
 
+from ttf_forecaster.data import jkm_moc, power_forwards, smard
 from ttf_forecaster.data.storage import ParquetStore
 from ttf_forecaster.features.point_in_time import resolve_as_of, resolve_curves_as_of
 from ttf_forecaster.settings import PROJECT_ROOT, load_config
 
 LOCAL_TZ = "Europe/Amsterdam"
 
-OBS_PREFIXES = ("price.", "storage.", "flow.", "lng.", "freight.", "fx.", "vol.", "prod.", "gas.", "demand.",
-                "weather.")
-FC_PREFIXES = ("weather.", "efor.", "outage.no.", "lng.arrivals.")
+OBS_PREFIXES = ("price.", "storage.", "flow.", "lng.", "freight.", "fx.", "vol.", "prod.", "gas.", "demand.", "rates.", "infl.", "cot.", "opt.",
+                "weather.", "power.de.", "power.fr.")
+FC_PREFIXES = ("weather.", "efor.", "outage.no.", "lng.arrivals.", "power.de.outage_", "power.fr.outage_")
 
 
 @dataclass
@@ -35,6 +36,9 @@ class BriefData:
     volume: pd.DataFrame = field(default_factory=pd.DataFrame)
     last_points: dict[str, pd.Timestamp] = field(default_factory=dict)  # series/hub -> last local date
     fleet: pd.DataFrame = field(default_factory=pd.DataFrame)  # LNG vessel snapshots (COMDTY:SHIP), visible ones
+    moc: pd.DataFrame = field(default_factory=pd.DataFrame)    # Platts JKM MOC trades (data/jkm_moc.py), visible ones
+    power_fwd: pd.DataFrame = field(default_factory=pd.DataFrame)  # EEX DE/FR power settles (data/power_forwards.py)
+    smard: pd.DataFrame = field(default_factory=pd.DataFrame)      # SMARD hourly, wide, UTC index (data/smard.py)
 
 
 def brief_config(config_dir: str | None = None) -> dict[str, Any]:
@@ -100,6 +104,9 @@ def load(as_of: pd.Timestamp | str | None = None, *, config_dir: str | None = No
     fids = _series_ids(root, "forecast", FC_PREFIXES)
     keep_w = {f"weather.{g}.hdd18_degc_day" for g in [cfg["weather"]["region"], *cfg["weather"]["countries"]]}
     fids = [i for i in fids if not i.startswith("weather.") or i in keep_w]
+    keep_o = {f"power.{c}.outage_{x}_unavail_mw" for c, fuels in ((cfg.get("power_mix") or {}).get("outages") or {}).items()
+              for cols in fuels.values() for x in cols}
+    fids = [i for i in fids if not i.startswith(("power.de.outage_", "power.fr.outage_")) or i in keep_o]
     fc = store.read_normalised("forecast", series_ids=fids, start=as_of - pd.Timedelta(days=45))
     fc = fc.loc[fc["publication_time"] <= as_of]
 
@@ -109,7 +116,22 @@ def load(as_of: pd.Timestamp | str | None = None, *, config_dir: str | None = No
     if len(fleet):
         fleet = fleet.loc[fleet["publication_time"] <= as_of]
 
+    moc = jkm_moc.load(root)
+    if len(moc):  # update_time is naive UTC
+        moc = moc.loc[moc["update_time"] <= as_of.tz_localize(None)].reset_index(drop=True)
+
+    pfwd = power_forwards.load(root, as_of)
+    sm = smard.load(root, as_of)
+
     last = {f"curve:{h}": w.index.max() for h, w in curves.items()}
+    if len(moc):
+        last["jkm_moc"] = moc["update_time"].max().normalize()
+    if len(pfwd):
+        last["power_fwd"] = pd.Timestamp(pfwd["trade_date"].max())
+    if len(sm) and "price_de" in sm:
+        p = sm["price_de"].dropna()
+        if len(p):
+            last["smard"] = p.index.max().tz_convert(LOCAL_TZ).tz_localize(None).normalize()
     for sid in wide.columns:
         s = wide[sid].dropna()
         s = s.loc[s.index <= as_of.tz_convert(LOCAL_TZ).tz_localize(None)]
@@ -117,7 +139,12 @@ def load(as_of: pd.Timestamp | str | None = None, *, config_dir: str | None = No
             last[sid] = s.index.max()
     if len(fleet):
         last["fleet"] = fleet["snapshot_time"].max().tz_convert(LOCAL_TZ).tz_localize(None)
+    liq_path = root / "side" / "liquefaction_trains.parquet"
+    if liq_path.exists():
+        lm = pd.read_parquet(liq_path, columns=["modifiedDate"])["modifiedDate"].max()
+        if pd.notna(lm):
+            last["liquefaction"] = pd.Timestamp(lm).tz_localize(None) if pd.Timestamp(lm).tzinfo else pd.Timestamp(lm)
     for sid, g in fc.groupby("series_id"):
         last[f"forecast:{sid}"] = g["issue_time"].max().tz_convert(LOCAL_TZ).tz_localize(None)
     return BriefData(as_of=as_of, curves=curves, units=units, obs=wide, forecasts=fc, contracts=contracts,
-                     oi=oi, volume=vol, last_points=last, fleet=fleet)
+                     oi=oi, volume=vol, last_points=last, fleet=fleet, moc=moc, power_fwd=pfwd, smard=sm)

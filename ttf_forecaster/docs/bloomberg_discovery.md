@@ -1063,3 +1063,10 @@ pull under off-convention series ids is in `data/live/quarantine/efor_off_conven
 `known` series already in the store, from 10 days before each last point. Result: 11 curves to the 22 Oct settle (monthly only;
 TTF with volume/open interest), 412 registry series (382 advanced, 0 failed, 1,407 rows), 15 TPD:DEX import keys (13,037
 cargoes, calendar to 23 Oct). Log: `data/live/logs/refresh_market_data_2026-10-23.json`. Details and caveats: D-072.
+
+## 14. Weather through BSRCH COMDTY:WEATHER (2026-10-26)
+
+From the user's Bloomberg_WeatherData_EFOR workbook: `BSRCH("comdty:weather","provider=wsi","location=..","model=ECMWF|GFS|ACTUALS",
+"type=ENSEMBLE_MEAN|DETERMINISTIC|ENSEMBLE_MIN|ENSEMBLE_MAX|ENSEMBLE_MEDIAN","publication_date=YYYY-MM-DDT00:00:00","frequency=DAILY",
+"location_time=true","fields=HDD_18C|CDD_18C|TEMPERATURE|WIND_SPEED|SOLAR_RADIATION")`; actuals with `target_start_date/target_end_date`;
+normals with `model=10_year_normal|30_year_normal`. Works from Python (`blp.bsrch`). Values identical to BQL `weather()`; details D-077.

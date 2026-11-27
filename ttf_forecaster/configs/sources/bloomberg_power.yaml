@@ -89,6 +89,15 @@ series:
     geography: DE
     provenance: "Bloomberg discovery 2026-10-19: 'Germany Power Load Actual Daily Average', megawatt, last update 2026-10-18"
 
+  # ---- France load: actual (Power Mix section of the morning brief, D-080) ---------------------
+  power.fr.load_act_mw:
+    <<: *act
+    ticker: "LD1CFR ACT 24AV Index"
+    unit: MW
+    geography: FR
+    history_from: "2020-01-01"
+    provenance: "Bloomberg reference check 2026-11-20 (read-only, user instruction 'work on it' for the brief's Power Mix section): LONG_COMP_NAME 'France Power Load Actual Daily Average', QUOTE_UNITS megawatt, LAST_UPDATE_DT 2026-11-19, bdh PX_LAST 2,514 daily points from 2020-01-01 (54,432 MW on 2026-11-19). Same family as LD1CDE ACT 24AV Index"
+
   # ---- France nuclear: GENERATION (availability is not on Bloomberg; see power.yaml) ----------
   power.fr.nuclear_gen_mw:
     <<: *act

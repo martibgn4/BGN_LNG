@@ -112,6 +112,7 @@ def fetch_series(
     force: bool = False,
     scale_market_cap: bool = True,
     overrides: dict | None = None,
+    slack_days: int = 5,
 ) -> dict:
     """Fetch and cache a historical panel, pulling only what is missing.
 
@@ -133,9 +134,14 @@ def fetch_series(
             todo.append((sec, start_ts))
             continue
         first, last = cov[(sec, kind)]
-        # Refresh only if the cache genuinely lags. 5 calendar days of slack
-        # absorbs weekends/holidays without triggering pointless pulls.
-        if last < end_ts - pd.Timedelta(days=5):
+        # Refresh only if the cache genuinely lags. The default 5 days of slack
+        # absorbs weekends and holidays without triggering pointless pulls on
+        # the weekly job.
+        #
+        # The daily revaluation job must pass slack_days=0: with the default it
+        # would decide yesterday's cache was "current enough" and quietly mark
+        # the portfolio at a stale price every single day.
+        if last < end_ts - pd.Timedelta(days=slack_days):
             todo.append((sec, last + pd.Timedelta(days=1)))
 
     stats = {"requested": len(securities), "fetched": 0, "skipped": len(securities) - len(todo), "empty": 0}

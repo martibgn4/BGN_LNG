@@ -127,7 +127,7 @@ PUBLICATION_GROUPS = [
                             "Fuel Oil HS", "Fuel Oil LS"]),
 ]
 
-DEFAULT_RECIPIENTS = "marti.fernandezreal@bgn-int.com; "
+DEFAULT_RECIPIENTS = "marti.fernandezreal@bgn-int.com; ugo.ercolano@bgn-int.com; "
 
 # A dated copy is published to the shared drive next to the gas report, so the
 # last send can be eyeballed after the fact without re-running the pull.

@@ -11,7 +11,7 @@ python calibrate.py            # Job 1: Bloomberg -> data/calibration/<date>/
 python price.py                # Job 2: files -> output/<timestamp>/   (no Bloomberg)
 python price.py --calib 2026-09-23_edited --only NovDec26,DecJan27 --as-of 2026-09-24
 python diagnose.py             # plots of how the calibration data behaved
-python -m pytest tests -q      # 40 tests, no Bloomberg
+python -m pytest tests -q      # 47 tests, no Bloomberg
 ```
 
 Config: `config/market.yaml` holds the hubs, calibration settings and engine
@@ -134,11 +134,64 @@ USD/MMBtu). The older form `{hub, slope}` plus `strike_usd_mmbtu` still
 works; giving both a `sell.constant` and a `strike_usd_mmbtu` is an error.
 `config/trades_brent_2028_2031.yaml` holds the 47 Brent CSOs.
 
+**A leg fixed to month M.** `price_month: M` on a leg prices it off month
+M's contract whichever month is delivered; the default, `delivery`, follows the
+delivered month. With a TTF purchase fixed at M and a TTF sale at the
+delivered month, the margins are X_M = 0 and X_M1 = TTF(M+1) - TTF(M): a call
+on the TTF calendar spread. With both TTF legs following delivery, the
+margins are identically zero and the option is worth nothing.
+
+```yaml
+sell: {underlying: TTF, weight: 1.0}
+buy:  {underlying: TTF, weight: 1.0, price_month: M}
+```
+
+`config/trades_turkey_2027_2031.yaml`: 35 Brent CSOs, M = Jul-27 to May-30 (deliveries to Jun-30), buying at TTF flat and selling at 16% Brent + 1.5 for Jul-27 to Dec-28 deliveries and 11.61% Brent + 1.5 for Jan-29 to Jun-30 (Dec-28/Jan-29 carries [0.16, 0.1161]).
+
 **Haircuts** extend automatically: `Brent_vol_haircut`, `Brent_corr_haircut`,
 `TTF_Brent_corr_haircut` and `HH_Brent_corr_haircut`, with flags such as
 `--brent-vol-haircut`. `trades_summary.csv` follows each trade's hubs:
 `vol Brent_M`, `corr TTF_M/Brent_M`, `corr_sens_usd_mc TTF/Brent all cross
 pairs`, and so on.
+
+### India (GEL): buy JKM - 0.2, sell slope x ICE Brent
+
+```
+python calibrate.py --market config/market_india.yaml --trades config/trades_india_2028_2037.yaml
+python price.py     --market config/market_india.yaml --trades config/trades_india_2028_2037.yaml
+```
+
+119 CSOs, M = Jan-28 .. Nov-37. Margin `w_m x Brent_m - (JKM_m - 0.2)`, with
+`w` = 18% for 2028 deliveries and 13.3% after. Volume 3.5 TBtu.
+
+- **Own registry.** `market_india.yaml` has the hubs JKM, Brent and TTF.
+  - It is separate because every hub in a registry enters every pair's
+    calibration, and JKM's short history would thin out the TTF/HH runs.
+  - Calibrations go to `data/calibration_india` and prices to `output_india`,
+    so `--calib latest` never mixes the two setups.
+- **Brent.** `contract_month_offset: 0` puts contract m in place of the
+  termsheet's mean of contracts m-1, m and m+1.
+- **JKM vol.** JKL option chains carry one deep-ITM strike with no vol.
+  `vol_proxy: TTF` gives JKM the TTF vol of the same month, and the horizon
+  adjustment uses TTF's vol profile too. Rows are flagged `vol PROXY TTF` in
+  `contracts.csv`.
+- **JKM forwards.** JKL lists to Dec-31. `extend_forwards:
+  same_month_previous_year` repeats the last listed year, with the fixing
+  moved a year on. Rows are flagged `FWD EXTENDED`.
+- **Decision (termsheet with options).** Each month one cargo may get an
+  Initial Delivery Window from the 28th of M to the 3rd of M+1. The 2-day window
+  is nominated 25 days before the 28th, so each trade has `decision_date` = the
+  3rd of M, and the cargo prices in M or M+1.
+  - By then JKM M and Brent M have fixed, while JKM M+1 trades until the 15th.
+  - Brent M+1 is treated as fixed, although a third of its average is still to
+    come.
+  - `decision_hub: JKM` (deciding at JKM M's expiry) is still supported, for the
+    original termsheet.
+- **JKM history is short.** Contracts print from about 2-3 years before
+  expiry, so the long-dated correlation windows only have data near their
+  end. Check `correlation_summary.csv` (n_obs, stale share).
+- **Haircuts.** The defaults match IndiaBrent_CancellationOptions.xlsm: JKM
+  and Brent vols x0.5, and the JKM/Brent cross correlations x1.5.
 
 ### Diagnostics (how the calibration data behaved)
 

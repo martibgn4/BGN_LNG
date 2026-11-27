@@ -70,13 +70,79 @@ def fetch_contracts(hubs: dict, months_by_hub: dict[str, list[pd.Period]]) -> pd
                    "future": fut, "fwd": fwd,
                    "fixing": pd.Timestamp(ref.loc[fut, "last_tradeable_dt"]).date(),
                    "lot_size": float(ref.loc[fut, "fut_cont_size"]), "note": ""}
+            if not spec.get("option_root"):
+                row.update(atm_vol=np.nan, vol_source="", option_expiry=None, note="no listed options")
+                rows.append(row)
+                continue
             try:
                 vol, source, expiry = atm_vol(hub_contract(spec, month, "option_root"), fwd)
                 row.update(atm_vol=vol, vol_source=source, option_expiry=expiry.date())
             except ValueError as e:
                 row.update(atm_vol=np.nan, vol_source="", option_expiry=None, note=str(e))
             rows.append(row)
-    return pd.DataFrame(rows)
+    out = pd.DataFrame(rows)
+    for hub, spec in hubs.items():
+        if spec.get("extend_forwards"):
+            out = extend_forwards(out, hub, spec["extend_forwards"])
+    return out
+
+
+def extend_forwards(contracts: pd.DataFrame, hub: str, how: str) -> pd.DataFrame:
+    """Give a hub's unpriced months a forward past the end of its listed curve.
+
+    same_month_previous_year: each unpriced month takes the forward, lot size
+    and fixing (+1 year) of the same calendar month one year earlier, itself
+    possibly extended, so the last listed year repeats flat year on year.
+    Rows are flagged in `note`.
+    """
+    if how != "same_month_previous_year":
+        raise ValueError(f"unknown extend_forwards {how!r}")
+    out = contracts.copy()
+    for col in ("fwd", "lot_size", "fixing", "contract_month", "atm_vol"):
+        if col not in out:
+            out[col] = np.nan
+    out["fixing"] = out["fixing"].astype(object)
+    is_hub = out["hub"] == hub
+    by_month = {m: i for i, m in out.loc[is_hub, "month"].items()}
+    for m in sorted(by_month, key=lambda s: pd.Period(s, "M")):
+        i = by_month[m]
+        if pd.notna(out.at[i, "fwd"]):
+            continue
+        src = str(pd.Period(m, "M") - 12)
+        if src not in by_month or pd.isna(out.at[by_month[src], "fwd"]):
+            continue
+        j = by_month[src]
+        out.at[i, "fwd"] = out.at[j, "fwd"]
+        out.at[i, "lot_size"] = out.at[j, "lot_size"]
+        out.at[i, "fixing"] = (pd.Timestamp(out.at[j, "fixing"]) + pd.DateOffset(years=1)).date()
+        out.at[i, "contract_month"] = m
+        out.at[i, "atm_vol"] = np.nan
+        root_note = out.at[j, "note"] if isinstance(out.at[j, "note"], str) else ""
+        origin = root_note.split("FWD EXTENDED flat YoY from ")[-1].split(";")[0] \
+            if "FWD EXTENDED" in root_note else src
+        out.at[i, "note"] = f"FWD EXTENDED flat YoY from {origin}; fixing estimated"
+    return out
+
+
+def apply_vol_proxies(contracts: pd.DataFrame, hubs: dict) -> pd.DataFrame:
+    """`vol_proxy: TTF` on a hub with no usable options: its `vol` is the proxy
+    hub's `vol` for the same delivery month (market or filled), flagged in
+    `note`. `atm_vol` stays blank. The pricer then also uses the proxy hub's
+    vol profile for the horizon adjustment (deal._vol)."""
+    out = contracts.copy()
+    for hub, spec in hubs.items():
+        proxy = spec.get("vol_proxy")
+        if not proxy:
+            continue
+        src = out[out["hub"] == proxy].set_index("month")["vol"]
+        is_hub = out["hub"] == hub
+        for i in out.index[is_hub]:
+            m = out.at[i, "month"]
+            if pd.notna(out.at[i, "atm_vol"]) or m not in src.index or pd.isna(src[m]):
+                continue
+            out.at[i, "vol"] = float(src[m])
+            out.at[i, "note"] = f"vol PROXY {proxy} {m}; " + str(out.at[i, "note"] or "")
+    return out
 
 
 def atm_vol(option_future: str, fwd: float) -> tuple[float, str, pd.Timestamp]:

@@ -168,6 +168,47 @@ series:
      publication_lag: *lag_lng_daily, entitlement: licensed_bloomberg,
      provenance: "LNGFreightModel/config/sources.yaml flows block, live-verified 2026-09-17 (not in the desk-notes list given to this agent)"}
 
+  # ---- Gulf exporters (AHOY; user request 2026-10-26, reference-checked that day). The UAE ships from Das Island INSIDE
+  #      the Strait of Hormuz; Oman (Qalhat) is outside it. Used for the brief's available-capacity overlay.
+  lng.uae.exports_t_per_d:
+    {vendor: bloomberg, ticker: "AHOYEXAE Index", field: px_last, unit: "t_LNG/d", frequency: daily,
+     geography: AE, status: known, history_from: "2017-01-01", pit_grade: B,
+     publication_lag: *lag_lng_daily, entitlement: licensed_bloomberg,
+     provenance: "Bloomberg reference check 2026-10-26 (read-only): United Arab Emirates Daily LNG Exports (AHOY)"}
+  lng.oman.exports_t_per_d:
+    {vendor: bloomberg, ticker: "AHOYEXOM Index", field: px_last, unit: "t_LNG/d", frequency: daily,
+     geography: OM, status: known, history_from: "2017-01-01", pit_grade: B,
+     publication_lag: *lag_lng_daily, entitlement: licensed_bloomberg,
+     provenance: "Bloomberg reference check 2026-10-26 (read-only): Oman Daily LNG Exports (AHOY)"}
+
+  # ---- Asian importers (AHOY family; user request 2026-10-26, reference-checked that day: NAME "<Country> Daily LNG
+  #      Net Imports (AHOY)", metric tonne, last update 2026-10-25). Net imports: re-exports are subtracted.
+  lng.china.imports_t_per_d:
+    {vendor: bloomberg, ticker: "AHOYIMCN Index", field: px_last, unit: "t_LNG/d", frequency: daily,
+     geography: CN, status: known, history_from: "2017-01-01", pit_grade: B,
+     publication_lag: *lag_lng_daily, entitlement: licensed_bloomberg,
+     provenance: "Bloomberg reference check 2026-10-26 (read-only), user request; AHOYIMCH/AHOYIMCI do not exist"}
+  lng.japan.imports_t_per_d:
+    {vendor: bloomberg, ticker: "AHOYIMJP Index", field: px_last, unit: "t_LNG/d", frequency: daily,
+     geography: JP, status: known, history_from: "2017-01-01", pit_grade: B,
+     publication_lag: *lag_lng_daily, entitlement: licensed_bloomberg,
+     provenance: "Bloomberg reference check 2026-10-26 (read-only)"}
+  lng.korea.imports_t_per_d:
+    {vendor: bloomberg, ticker: "AHOYIMKR Index", field: px_last, unit: "t_LNG/d", frequency: daily,
+     geography: KR, status: known, history_from: "2017-01-01", pit_grade: B,
+     publication_lag: *lag_lng_daily, entitlement: licensed_bloomberg,
+     provenance: "Bloomberg reference check 2026-10-26 (read-only)"}
+  lng.taiwan.imports_t_per_d:
+    {vendor: bloomberg, ticker: "AHOYIMTW Index", field: px_last, unit: "t_LNG/d", frequency: daily,
+     geography: TW, status: known, history_from: "2017-01-01", pit_grade: B,
+     publication_lag: *lag_lng_daily, entitlement: licensed_bloomberg,
+     provenance: "Bloomberg reference check 2026-10-26 (read-only)"}
+  lng.india.imports_t_per_d:
+    {vendor: bloomberg, ticker: "AHOYIMIN Index", field: px_last, unit: "t_LNG/d", frequency: daily,
+     geography: IN, status: known, history_from: "2017-01-01", pit_grade: B,
+     publication_lag: *lag_lng_daily, entitlement: licensed_bloomberg,
+     provenance: "Bloomberg reference check 2026-10-26 (read-only)"}
+
   # ---- Baltic LNG freight futures: GENERIC 1st, roll monthly -> levels / roll-masked only -------
   freight.blng1_aus_jpn.front_future_usd_per_d:
     {vendor: bloomberg, ticker: "IKA1 Comdty", field: px_last, unit: "USD/d", frequency: daily,

@@ -138,7 +138,20 @@ def build_panel(
     lo = pd.Timestamp(start) if start else tech["date"].min()
     hi = pd.Timestamp(end) if end else tech["date"].max()
     rebal = pd.date_range(lo, hi, freq=freq)
-    log.info("Rebalance grid: %s dates (%s -> %s)", len(rebal), rebal.min().date(), rebal.max().date())
+
+    # Append the upcoming rebalance date, the one we are about to trade into.
+    # Its price bar does not exist yet, so it carries no forward return and is
+    # useless for research -- but it is the only row the live job can act on,
+    # and without it a Friday run would be scoring the previous Monday.
+    live_date = None
+    if end is None and len(rebal):
+        nxt = rebal[-1] + pd.tseries.frequencies.to_offset(freq)
+        if nxt > hi:
+            live_date = nxt
+            rebal = rebal.append(pd.DatetimeIndex([nxt]))
+    log.info("Rebalance grid: %s dates (%s -> %s)%s", len(rebal),
+             rebal.min().date(), rebal.max().date(),
+             f"  [live row {live_date.date()}]" if live_date is not None else "")
 
     # ---- execution prices: VWAP on the rebalance bar ---------------------
     px = stock_prices[["date", "security", "PX_LAST", "EQY_WEIGHTED_AVG_PX", "PX_VOLUME", "CUR_MKT_CAP"]].copy()
@@ -169,6 +182,23 @@ def build_panel(
         # Drop rows where the located bar is too far after the rebalance date.
         gap = (sub["date"] - sub["rebal_date"]).dt.days
         sub = sub[(gap >= 0) & (gap <= 7)]
+
+        # The live rebalance date has no bar at or after it by construction.
+        # Give it the last bar that *did* print as a reference price, so the
+        # name can be scored and an order sized against a real number. The
+        # forward return stays NaN -- the week has not happened yet.
+        #
+        # Only for names that are still trading: a company delisted in 2008
+        # would otherwise be handed a live row carrying its final 2008 price.
+        # The index filter downstream would drop it anyway, but a stale price
+        # should never reach a cross-section that sizes real orders.
+        if live_date is not None and len(g):
+            last_bar = g["date"].iloc[-1]
+            if last_bar < live_date and (hi - last_bar).days <= 10:
+                last = g.iloc[[-1]].copy()
+                last["rebal_date"] = live_date
+                sub = pd.concat([sub, last], ignore_index=True)
+
         if not sub.empty:
             exec_rows.append(sub)
     if not exec_rows:
@@ -223,22 +253,36 @@ def build_panel(
     )
 
     # ---- lag features by one trading day, then sample on rebalance dates --
-    log.info("Aligning features (lagged 1 trading day) to rebalance dates ...")
+    log.info("Aligning features to rebalance dates (strictly prior observation) ...")
     tech = tech.sort_values(["security", "date"])
-    feat_cols = [c for c in tech.columns if c not in ("date", "security")]
-    # shift(1) => the value carried into date t is the one known at t-1 close
-    tech[feat_cols] = tech.groupby("security", sort=False)[feat_cols].shift(1)
 
+    # The rebalance date becomes the panel's primary date from here on. The
+    # price bar actually used for execution is kept as ``px_date`` so a holiday
+    # roll can always be audited.
+    execp = execp.rename(columns={"date": "px_date", "rebal_date": "date"})
+
+    # Features are joined on the REBALANCE date, taking the most recent
+    # observation STRICTLY BEFORE it (``allow_exact_matches=False``).
+    #
+    # This replaced a shift(1)-then-join-on-the-execution-bar. For every
+    # backtest row the two are identical -- a Monday rebalance resolves to
+    # Friday's close either way -- but only this version works for a rebalance
+    # date whose price bar does not exist yet. That matters because the live
+    # job runs on Friday evening to trade the following Monday: the shift
+    # version had no row for that Monday, so the newest cross-section it could
+    # score was the *previous* Monday, i.e. signals a full week stale. The lag
+    # study put the cost of that at roughly a third of the Sharpe.
     merged = pd.merge_asof(
         execp.sort_values("date")[
-            ["date", "security", "rebal_date", "exec_px", "fwd_ret_1w", "trail_ret_1w",
+            ["date", "security", "px_date", "exec_px", "fwd_ret_1w", "trail_ret_1w",
              "PX_VOLUME", "PX_LAST", "CUR_MKT_CAP"]
         ],
         tech.sort_values("date"),
         on="date",
         by="security",
         direction="backward",
-        tolerance=pd.Timedelta(days=7),
+        allow_exact_matches=False,
+        tolerance=pd.Timedelta(days=10),
     )
 
     # ---- fundamentals ----------------------------------------------------
@@ -271,11 +315,13 @@ def build_panel(
         if f_frames:
             fund = pd.concat(f_frames, ignore_index=True).sort_values(["security", "date"])
             fcols = [c for c in fund.columns if c not in ("date", "security")]
-            fund[fcols] = fund.groupby("security", sort=False)[fcols].shift(1)
+            # Strictly-prior join, as for the technicals above: the weekly
+            # shift is unnecessary once the join itself excludes same-day data.
             merged = pd.merge_asof(
                 merged.sort_values("date"),
                 fund.sort_values("date"),
                 on="date", by="security", direction="backward",
+                allow_exact_matches=False,
                 tolerance=pd.Timedelta(days=21),
             )
 
@@ -292,18 +338,18 @@ def build_panel(
         if o_frames:
             opt = pd.concat(o_frames, ignore_index=True).sort_values(["security", "date"])
             ocols = [c for c in opt.columns if c not in ("date", "security")]
-            opt[ocols] = opt.groupby("security", sort=False)[ocols].shift(1)
             merged = pd.merge_asof(
                 merged.sort_values("date"),
                 opt.sort_values("date"),
                 on="date", by="security", direction="backward",
+                allow_exact_matches=False,
                 tolerance=pd.Timedelta(days=21),
             )
 
     # ---- membership mask + metadata --------------------------------------
-    mask = membership_mask(membership, rebal).rename(columns={"date": "rebal_date"})
+    mask = membership_mask(membership, rebal)
     mask["in_index"] = True
-    merged = merged.merge(mask, on=["rebal_date", "security"], how="left")
+    merged = merged.merge(mask, on=["date", "security"], how="left")
     merged["in_index"] = merged["in_index"].notna()
 
     if not meta.empty:
@@ -312,12 +358,6 @@ def build_panel(
         merged = merged.merge(meta[keep], on="security", how="left")
     if SECTOR_COL in merged.columns:
         merged[SECTOR_COL] = merged[SECTOR_COL].fillna("Unknown")
-
-    # ---- promote the rebalance date to the panel's primary date ----------
-    # From here on ``date`` means "the rebalance this row belongs to". The
-    # underlying price-bar date is kept as ``px_date`` for auditing, so a
-    # holiday roll can always be traced back to the bar actually used.
-    merged = merged.rename(columns={"date": "px_date", "rebal_date": "date"})
 
     # ---- sector relative strength ----------------------------------------
     merged = compute_sector_features(

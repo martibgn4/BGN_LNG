@@ -1,69 +1,43 @@
-import requests
-import datetime
-import pandas as pd
-import plotly.express as px
-import dash
-from dash import Dash, dcc, html
+
+def example_function():
+    print("Hello World!")
 
 
-grokn_token = "36Hl0cc4t8HQ1EjZLh9utMNTvdo_6CPQKyet16154uLDCE7c"
+class Person:
+    def __init__(self, name, age, net_worth=0, is_couple=False):
+        self.name = name
+        self.age = age
+        self.net_worth = net_worth
 
+class Couple:
+    def __init__(self, person1, person2):
+        self.person1 = person1
+        self.person2 = person2
 
-# Step 1: Fetch data from ZEMA API
-def get_forward_curve(market):
-    # url = "https://zema-api-endpoint/forwardcurve"
-    # params = {"market": market, "curveType": "Forward", "dateRange": "latest"}
-    # response = requests.get(url, params=params, auth=("user", "password"))
-    # data = response.json()
-    columns = ["TTF", "NBP", "THE"]
-    dates = [datetime.date(2025, 3, i) for i in range(2, 8)]
-    data = {
-        "TTF": pd.DataFrame(data={"Date": dates, "Price": [10, 11, 12, 13, 14, 15], "Market": "TTF"}),
-        "NBP": pd.DataFrame(data={"Date": dates, "Price": [20, 21, 22, 23, 24, 25], "Market": "NBP"}),
-        "THE": pd.DataFrame(data={"Date": dates, "Price": [30, 31, 32, 33, 34, 35], "Market": "THE"})
-    }
-    if market not in data:
-        raise ValueError(f"No such market '{market}' available")
-    return data[market]
+    def total_net_worth(self):
+        return self.person1.net_worth + self.person2.net_worth
 
-# Step 2: Prepare data
-markets = ["TTF", "NBP", "THE"]
-data_dict = {m: get_forward_curve(m) for m in markets}
-# Combine all data into one DataFrame
-df_all = pd.concat(data_dict.values())
+    def combined_age(self):
+        return self.person1.age + self.person2.age
 
-
-# Step 3: Build dashboard
-app = Dash(__name__)
-
-app.layout = html.Div([
-    html.H1("Forward Curve Dashboard"),
-    dcc.Dropdown(
-        id="market-select",
-        options=[{"label": m, "value": m} for m in markets],
-        value=["TTF"],  # default selection
-        multi=True  # Enable multi-select
-    ),
-    dcc.Graph(id="curve-chart")
-])
+    def print_couple_names(self):
+        print(f"Name of first person in the couple is {self.person1.name}")
+        print(f"Name of second person in the couple is {self.person2.name}")
 
 
 
-@app.callback(
-    dash.dependencies.Output("curve-chart", "figure"),
-    [dash.dependencies.Input("market-select", "value")]
-)
-def update_chart(selected_markets):
-    # df = data_dict[selected_market]
-    # fig = px.line(df, x="Date", y="Price", title=f"{selected_market} Forward Curve")
-    # return fig
-
-    filtered_df = df_all[df_all["Market"].isin(selected_markets)]
-    fig = px.line(filtered_df, x="Date", y="Price", color="Market",
-                  title="Forward Curves", markers=True)
-    return fig
 
 
 if __name__ == "__main__":
-    update_chart(["TTF", "NBP"])
-    app.run(debug=True)
+
+    a = 100
+    b = 200
+
+    c = a + b
+
+
+    print(f"The result of a + b is {c}.")
+
+
+    #
+    # example_function()

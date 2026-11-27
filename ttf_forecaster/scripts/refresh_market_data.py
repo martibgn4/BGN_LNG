@@ -105,10 +105,20 @@ def refresh_curves(adapter: LiveBloombergAdapter, store: ParquetStore, cfg: Bloo
     return report
 
 
+def _history_from(spec, cfg_dir: str) -> pd.Timestamp:
+    entry = (load_config(f"sources/{Path(spec.source_file).stem}", cfg_dir).get("series") or {}).get(spec.series_id) or {}
+    return pd.Timestamp(str(entry.get("history_from") or "2015-01-01"), tz="Europe/Amsterdam")
+
+
 def refresh_series(adapter: LiveBloombergAdapter, store: ParquetStore, cfg: BloombergConfig, lookback: int,
-                   today: date) -> dict[str, object]:
+                   today: date, new_prefixes: tuple[str, ...] = ()) -> dict[str, object]:
+    """Top up stored series; ``new_prefixes`` also backfills known series not stored yet whose id starts with one of
+    them, from their ``history_from`` (explicit, so a run never pulls unrelated registered series)."""
     last = _last_by_series(store)
     todo = {sid: last[sid] for sid, spec in cfg.series.items() if spec.is_known and sid in last}
+    for sid, spec in cfg.series.items():
+        if new_prefixes and spec.is_known and sid not in last and sid.startswith(new_prefixes):
+            todo[sid] = _history_from(spec, str(cfg.config_dir)) + pd.Timedelta(days=lookback)
     report: dict[str, object] = {"requested": len(todo), "written": 0, "failed": {}, "advanced": 0}
     for i, (sid, ts) in enumerate(sorted(todo.items())):
         start = (ts.tz_convert("Europe/Amsterdam") - pd.Timedelta(days=lookback)).date()
@@ -134,6 +144,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--skip-curves", action="store_true")
     ap.add_argument("--skip-series", action="store_true")
     ap.add_argument("--skip-imports", action="store_true")
+    ap.add_argument("--new-prefix", action="append", default=[], metavar="PREFIX",
+                    help="also backfill known series not stored yet whose id starts with PREFIX (repeatable)")
     args = ap.parse_args(argv)
     try:
         check_terminal()
@@ -149,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.skip_curves:
         report["curves"] = refresh_curves(adapter, store, cfg, args.lookback_days, today)
     if not args.skip_series:
-        report["series"] = refresh_series(adapter, store, cfg, args.lookback_days, today)
+        report["series"] = refresh_series(adapter, store, cfg, args.lookback_days, today, tuple(args.new_prefix))
         print(f"series: {json.dumps({k: v for k, v in report['series'].items() if k != 'failed'})}; "
               f"failed {len(report['series']['failed'])}", flush=True)
     if not args.skip_imports:

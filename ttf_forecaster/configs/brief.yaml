@@ -59,6 +59,48 @@ efor:
 
 power_da: [de, fr, nl, be, gb, it, es, nordpool, pl]
 
+# "Power Mix Generation" section (D-080; brief/power_mix.py). Prices and costs EUR/MWh, power and capacity GW.
+# Gas-plant cost uses `power:` above (efficiency, CO2 factor), so it matches the fuel-switching section.
+power_mix:
+  board:                             # EEX contracts on the forward board (configs/sources/eex_power.yaml), by product
+    de_base: [W+1, M+1, Q+1, Q+2, Cal+1, Cal+2]
+    de_peak: [W+1, M+1, Q+1, Cal+1]
+    fr_base: [W+1, M+1, Q+1, Q+2, Cal+1, Cal+2]
+    fr_peak: [M+1, Q+1, Cal+1]
+  passthrough_days: 250              # trade dates in the fuel pass-through fit (daily fixed-contract changes)
+  regression_days: 120               # delivery days in the day-ahead driver fit
+  normal_years: 5                    # complete calendar years in the wind/solar load-factor normal
+  # Thermal capacity in the German market (GW), from the Bundesnetzagentur Kraftwerksliste (MaStR, Datenstand 05.11.2026):
+  # units in operation or due back from reserve on 2026-11-20, net MW, summed by technology with
+  # PowerFundamentalsModels/power_stack/src/fleet.py (fleet_on). Gas = CCGT 10.62 + CHP turbines 6.64 + steam 6.37 +
+  # engines 2.09 + OCGT 0.83. Grid reserve and closed units excluded. REMIT outages cover units >= 100 MW only, so
+  # "available = installed - unavailable" is an upper bound. France: no verified thermal capacity in this repo, so the
+  # brief shows French non-nuclear outages in GW out, not as availability.
+  installed_gw:
+    de: {lignite: 14.24, hard_coal: 7.58, gas: 26.55, oil: 1.80}
+  fr_nuclear_mw: 63000               # ASSUMED: RTE/EDF published fleet incl. Flamanville 3, same constant as configs/sources/power.yaml
+  outages:                           # BSRCH ASSET_OUTAGE:POWER_PLANT fuel columns (configs/sources/bloomberg_outages.yaml)
+    de: {lignite: [lignite], hard_coal: [coal], gas: [natural_gas, other_gas], oil: [oil]}
+    fr: {nuclear: [nuclear], gas: [natural_gas], coal: [coal], hydro: [hydro], oil: [oil]}
+  stack_model:                       # optional: PowerFundamentalsModels/power_stack outputs, read if present
+    fv_file: ../PowerFundamentalsModels/power_stack/data/derived/forward_fv_vs_settle.csv
+    sensitivity_file: ../PowerFundamentalsModels/power_stack/data/derived/forward_sensitivity.csv
+    max_age_days: 21
+
+# Liquefaction: nameplate capacity (S&P) vs capacity that can reach the market. During a declared disruption, an affected
+# country's AVAILABLE capacity = its observed exports annualised (AHOY, monthly mean), capped at nameplate; ahead of today the
+# last `window_days` rate is held flat while `end` is null (scenario: disruption persists), nameplate again from `end`.
+liquefaction:
+  disruptions:
+    - name: "Strait of Hormuz"
+      start: "2026-03-04"      # Qatar AHOY exports fell to zero on 2026-03-04 (~80 mtpa annualised before, 5-16 after)
+      end: null                # ongoing as of 2026-10-26
+      window_days: 30
+      countries:               # country (as in the brief's liquefaction tables) -> AHOY daily export series (t/d)
+        Qatar: lng.qatar.exports_t_per_d
+        United Arab Emirates: lng.uae.exports_t_per_d   # Das Island ships through Hormuz
+      note: "LNG from Ras Laffan and Das Island must transit the Strait of Hormuz."
+
 # Hubs on the price board: (curve hub, label). JKM/HH in USD/MMBtu, NBP in GBp/therm, Brent in USD/bbl.
 hubs:
   TTF: "TTF"
@@ -74,3 +116,10 @@ hubs:
 expiry:
   JKM: {rule: day_of_prior_month, day: 15}      # Platts JKM swap: 15th of M-1
   Brent: {rule: last_bday_two_months_prior}     # ICE Brent: last business day of M-2
+
+# Platts JKM MOC counterparty flow (configs/sources/platts_moc.yaml): JKM front + next outrights, net lots per name.
+moc:
+  history_sessions: 45     # cumulative-net lines start at zero this many MOC sessions back (~2 months, as the desk report)
+  history_top_n: 10        # most active names by gross lots; the rest summed as OTHER
+  heatmap_sessions: 10
+  heatmap_top_n: 15

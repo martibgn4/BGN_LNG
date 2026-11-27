@@ -15,6 +15,13 @@ from Data.lng_report.config import (
 )
 
 
+def _year_code(year, suffix_hub):
+    """Year part of a ticker. PNX/EEX hubs (add_suffix_underlyings) use ONE digit for the listed
+    contract (NCGX6M = Nov26, NCGX8M = Nov28; verified on the Terminal 2026-10-19). A two-digit year
+    would give NCGX10M, which Bloomberg does not know. Other hubs keep two digits."""
+    return str(year % 10) if suffix_hub else str(year)
+
+
 class BloombergExtractor:
     """Build Bloomberg tickers for a curve and pull the latest quotes.
 
@@ -48,7 +55,8 @@ class BloombergExtractor:
 
     def get_monthly_tickers(self):
         if not self.is_fx:
-            tickers = [self.commodity_code + code + str(year)
+            suffix_hub = self.commodity in add_suffix_underlyings
+            tickers = [self.commodity_code + code + _year_code(year, suffix_hub)
                        for year in range(self.start_year, self.start_year + self.years)
                        for code in bbg_month_codes]
             raw_tickers = [code + "_" + str(year)[-2:]
@@ -80,7 +88,8 @@ class BloombergExtractor:
         q_codes = ["J", "N", "V", "F"]
         _q_codes = ["Q2", "Q3", "Q4", "Q1"]
 
-        tickers = [self.q_ticker + code + str(year)
+        suffix_hub = self.commodity in add_suffix_underlyings
+        tickers = [self.q_ticker + code + _year_code(year, suffix_hub)
                    for year in range(self.start_year, self.start_year + self.years)
                    for code in q_codes]
         if self.commodity in add_suffix_underlyings:
@@ -97,7 +106,8 @@ class BloombergExtractor:
         q_codes = ["J", "V"]
         _q_codes = ["SS", "WS"]
 
-        tickers = [self.s_ticker + code + str(year)
+        suffix_hub = self.commodity in add_suffix_underlyings
+        tickers = [self.s_ticker + code + _year_code(year, suffix_hub)
                    for year in range(self.start_year, self.start_year + self.years)
                    for code in q_codes]
         if self.commodity in add_suffix_underlyings:
@@ -184,3 +194,30 @@ def get_historical_prices_for_underlyings(underlyings, start_date, end_date, pri
         end_date,
     )
     return df_h
+
+
+if __name__ == "__main__":
+    import pandas as pd
+
+    for ticker in ["CO", "NG"]:
+        for minutes in ["10"]:
+            contracts = [ticker+str(i)+" Comdty" for i in range(1, 36)]
+            fields = ["open", "high", "low", "close", "volume", "num_trds", "value"]
+            # Same layout as TTF_intraday_data.csv: one "<ticker>/<field>" column per contract and field.
+            all_columns = [f"{c}/{f}" for c in contracts for f in fields]
+
+            # Bloomberg's IntradayBarRequest takes one security per request, so the contract loop is
+            # unavoidable; but one call covers the whole date range, so there is no loop over days.
+            contract_dfs = []
+            for contract in contracts:
+                cn_df = blp.bdib(contract, start_datetime="2026-01-19 00:00", end_datetime="2026-10-21 23:59",
+                                 interval=int(minutes), ref=ticker+"1 Comdty")
+                if cn_df.empty:
+                    continue
+                # bdib returns (ticker, field) MultiIndex columns; keeping level 0 alone leaves 7
+                # columns all named after the ticker, and the duplicates break join/append.
+                cn_df.columns = [f"{t}/{f}" for t, f in cn_df.columns]
+                contract_dfs.append(cn_df)
+
+            big_df = pd.concat(contract_dfs, axis=1).sort_index().reindex(columns=all_columns)
+            big_df.to_csv(f"C:\\Marti\\new_intraday_{minutes}mins_{ticker}.csv")

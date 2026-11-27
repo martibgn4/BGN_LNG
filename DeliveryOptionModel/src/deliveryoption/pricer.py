@@ -229,13 +229,27 @@ def value_kirk_basket(model: BasketModel, payoff: SwitchPayoff) -> dict:
 
     mp, _, mpp = moments_of_linear(model, p_w, p_w)
     mn, _, mnn = moments_of_linear(model, n_w, n_w)
+    strike = -payoff.k          # D^+ = (P - (N + strike))^+
+    base = payoff.df0 * (model.fwd @ payoff.w0 + payoff.k0)
+
+    # An empty basket (e.g. both legs of a TTF/TTF trade follow the delivery
+    # month, so D has no forward in it) leaves one lognormal or none: exact.
+    if mp <= 0 or mn <= 0:
+        k = payoff.k
+        if mp <= 0 and mn <= 0:                       # D = k
+            return {"value": base + max(k, 0.0)}
+        if mn <= 0:                                   # D = P + k
+            vp = max(np.log(mpp / mp ** 2), 0.0)
+            call = mp + k if k >= 0 else _black_call(mp, -k, np.sqrt(vp))
+            return {"value": base + call, "basket_pos": mp, "basket_vol_pos": np.sqrt(vp)}
+        vn = max(np.log(mnn / mn ** 2), 0.0)          # D = k - N: a put on N
+        put = _black_call(mn, k, np.sqrt(vn)) - (mn - k) if k > 0 else 0.0
+        return {"value": base + put, "basket_neg": mn, "basket_vol_neg": np.sqrt(vn)}
+
     _, _, mpn = moments_of_linear(model, p_w, n_w)
     vp = max(np.log(mpp / mp ** 2), 0.0)   # rounding can give -1e-16 at zero vol
     vn = max(np.log(mnn / mn ** 2), 0.0)
     rho = np.log(mpn / (mp * mn)) / np.sqrt(vp * vn) if vp * vn > 0 else 0.0
-
-    strike = -payoff.k          # D^+ = (P - (N + strike))^+
-    base = payoff.df0 * (model.fwd @ payoff.w0 + payoff.k0)
     out = {"basket_pos": mp, "basket_neg": mn, "basket_corr": rho,
            "basket_vol_pos": np.sqrt(vp), "basket_vol_neg": np.sqrt(vn)}
     if mn + strike <= 0:

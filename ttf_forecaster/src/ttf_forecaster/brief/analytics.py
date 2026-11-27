@@ -98,10 +98,25 @@ def mlabel(m: pd.Timestamp) -> str:
 # Units
 # ---------------------------------------------------------------------------------------------------------------
 
+FX_CARRY_ROWS = 3
+
+
+def _fx(b: BriefData, sid: str, index: pd.Index) -> pd.Series:
+    s = b.obs.get(sid, pd.Series(dtype=float)).dropna()
+    if s.empty:
+        return pd.Series(np.nan, index=index, dtype=float)
+    return s.reindex(s.index.union(index)).ffill(limit=FX_CARRY_ROWS).reindex(index)
+
+
 def fx_series(b: BriefData, index: pd.Index) -> tuple[pd.Series, pd.Series]:
-    eurusd = b.obs.get("fx.eurusd.spot_usd_per_eur", pd.Series(dtype=float)).reindex(index, method="ffill")
-    eurgbp = b.obs.get("fx.eurgbp.spot_gbp_per_eur", pd.Series(dtype=float)).reindex(index, method="ffill")
-    return eurusd, eurgbp
+    """EURUSD and EURGBP on ``index``, the last print carried forward up to ``FX_CARRY_ROWS`` dates.
+
+    The store publishes FX the next business day at 19:00 (registry rule), so the latest settle day has no FX print
+    yet. Without the carry, every converted price of that day was NaN and the board silently fell back to the day
+    before: $/MMBtu levels one day stale and day-on-day changes over a different pair of days than the native price
+    (found 2026-11-20: TTF +3.61 EUR/MWh d/d shown as -1.52 $/MMBtu). The carried rate moves the converted level by
+    the day's FX move only (typically < 0.5 %)."""
+    return _fx(b, "fx.eurusd.spot_usd_per_eur", index), _fx(b, "fx.eurgbp.spot_gbp_per_eur", index)
 
 
 def to_usd_mmbtu(values: pd.Series | pd.DataFrame, unit: str, eurusd: pd.Series, eurgbp: pd.Series,
@@ -192,6 +207,7 @@ def price_board(b: BriefData, cfg: dict[str, Any], pr: dict[str, Prompt]) -> pd.
         unit = b.units[hub]
         eurusd, eurgbp = fx_series(b, w.index)
         we = to_eur_mwh(w, unit, eurusd, eurgbp, cfg)  # every hub in EUR/MWh, converted day by day
+        wu = to_usd_mmbtu(w, unit, eurusd, eurgbp, cfg)  # and in $/MMBtu (headlines), also day by day
         lvl_e = to_eur_mwh(p.level, unit, eurusd, eurgbp, cfg)
         native = float(w[p.month].dropna().iloc[-1])
         last = float(we[p.month].dropna().iloc[-1])
@@ -201,19 +217,28 @@ def price_board(b: BriefData, cfg: dict[str, Any], pr: dict[str, Prompt]) -> pd.
              "native": f"{native:,.3f} {nat_unit}" if unit != "EUR/MWh" else "", "native_value": native}
         for k, lag in LAGS.items():
             r[f"chg_{k}"] = fixed_change(we, p.month, lag)
+            r[f"chg_{k}_usd"] = fixed_change(wu, p.month, lag)
         r["pct_1y"] = percentile_rank(lvl_e, last)
         r["z_1w"] = zscore_change(lvl_e, 5)
+        r["pct_1y_usd"] = percentile_rank(p.usd, r["usd_mmbtu"])
+        r["z_1w_usd"] = zscore_change(p.usd, 5)
         rows.append(r)
     ttf = b.curves["TTF"]
+    fx_d, _ = fx_series(b, ttf.index)
     eurusd = float(b.obs["fx.eurusd.spot_usd_per_eur"].dropna().iloc[-1])
     for name, months in seasons(ttf.index[-1]).items():
         s = strip(ttf, months).dropna()
         if s.empty:
             continue
+        su = (s * fx_d.reindex(s.index) / cfg["conversions"]["mmbtu_per_mwh"]).dropna()
+        chg = lambda x, lag: float(x.iloc[-1] - x.iloc[-1 - lag]) if len(x) > lag else np.nan  # noqa: E731
         rows.append({"hub": f"TTF {name}", "contract": name, "native": "", "last": float(s.iloc[-1]),
-                     "usd_mmbtu": float(s.iloc[-1]) * eurusd / cfg["conversions"]["mmbtu_per_mwh"], **{f"chg_{k}": float(s.iloc[-1] - s.iloc[-1 - lag]) if len(s) > lag else np.nan
-                                             for k, lag in LAGS.items()},
-                     "pct_1y": percentile_rank(s, float(s.iloc[-1])), "z_1w": zscore_change(s, 5)})
+                     "usd_mmbtu": float(s.iloc[-1]) * eurusd / cfg["conversions"]["mmbtu_per_mwh"],
+                     **{f"chg_{k}": chg(s, lag) for k, lag in LAGS.items()},
+                     **{f"chg_{k}_usd": chg(su, lag) for k, lag in LAGS.items()},
+                     "pct_1y": percentile_rank(s, float(s.iloc[-1])), "z_1w": zscore_change(s, 5),
+                     "pct_1y_usd": percentile_rank(su, float(su.iloc[-1])) if len(su) else np.nan,
+                     "z_1w_usd": zscore_change(su, 5)})
     return pd.DataFrame(rows)
 
 
@@ -457,6 +482,11 @@ GLOBAL_LNG = [("lng.global.exports_t_per_d", "Global exports", GWHD, "t"),
               ("lng.global.imports_t_per_d", "Global imports", GWHD, "t"),
               ("lng.nwe.imports_t_per_d", "NW Europe imports", GWHD, "t"),
               ("lng.nasia.imports_t_per_d", "North Asia imports", GWHD, "t"),
+              ("lng.china.imports_t_per_d", "China imports", GWHD, "t"),
+              ("lng.japan.imports_t_per_d", "Japan imports", GWHD, "t"),
+              ("lng.korea.imports_t_per_d", "South Korea imports", GWHD, "t"),
+              ("lng.taiwan.imports_t_per_d", "Taiwan imports", GWHD, "t"),
+              ("lng.india.imports_t_per_d", "India imports", GWHD, "t"),
               ("lng.amer_to_nwe.flow_t_per_d", "Americas to NWE", GWHD, "t"),
               ("lng.amer_to_nasia.flow_t_per_d", "Americas to N Asia", GWHD, "t"),
               ("lng.amer_to_med.flow_t_per_d", "Americas to Med", GWHD, "t")]
@@ -730,8 +760,23 @@ def switching_table(b: BriefData, cfg: dict[str, Any], pr: dict[str, Prompt], fs
     return mk(th), mk(el), mk(qt)
 
 
+def to_delivery_day(s: pd.Series) -> pd.Series:
+    """Re-date a day-ahead index from auction day to delivery day.
+
+    Bloomberg dates the daily day-ahead indices by AUCTION day, so the store's day D holds delivery D+1. Checked
+    2026-11-20 for every market in ``power_da`` (D-080): DE, FR, NL and BE equal SMARD's delivery-day means exactly
+    after a one-day shift (correlation 1.000, vs 0.63-0.77 unshifted); PL correlates 0.98 (PLN vs SMARD's EUR); and in
+    all nine series (also IT, ES, Nordpool, GB) the cheapest store day is Saturday, i.e. Sunday delivery.
+    """
+    if s is None or s.empty:
+        return pd.Series(dtype=float) if s is None else s
+    out = s.copy()
+    out.index = out.index + pd.Timedelta(days=1)
+    return out
+
+
 def power_da(b: BriefData, cfg: dict[str, Any]) -> pd.DataFrame:
-    """Day-ahead base prices, all in EUR/MWh (GB converted from GBP at the day's EURGBP)."""
+    """Day-ahead base prices by delivery day, all in EUR/MWh (GB converted from GBP at the auction day's EURGBP)."""
     rows = []
     _, eurgbp = fx_series(b, b.obs.index)
     for c in cfg["power_da"]:
@@ -740,7 +785,7 @@ def power_da(b: BriefData, cfg: dict[str, Any]) -> pd.DataFrame:
             s = s / eurgbp.ffill().reindex(s.index)
         else:
             s = obs_series(b, f"price.power_{c}.da_eur_mwh")
-        r = series_row(s, c.upper(), "EUR/MWh", agg=7)
+        r = series_row(to_delivery_day(s), c.upper(), "EUR/MWh", agg=7)
         if r:
             rows.append(r)
     return pd.DataFrame(rows)
@@ -839,3 +884,301 @@ def open_interest(b: BriefData) -> dict[str, float]:
             "oi_pct_1y": percentile_rank(tot, float(tot.iloc[-1])),
             "vol_5d": float(vol.iloc[-5:].mean()) if len(vol) else np.nan,
             "vol_60d": float(vol.iloc[-60:].mean()) if len(vol) else np.nan, "oi_series": tot}
+
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Inflation and fixed income (configs/sources/bloomberg_macro.yaml). Yields and rates in %, changes in basis points.
+# ---------------------------------------------------------------------------------------------------------------
+
+ASIA_IMPORTS = ["lng.china.imports_t_per_d", "lng.japan.imports_t_per_d", "lng.korea.imports_t_per_d",
+                "lng.taiwan.imports_t_per_d", "lng.india.imports_t_per_d"]
+COUNTRIES = {"US": "us", "Euro area (Bund)": "de", "Japan": "jp"}
+YIELD_IDS = {"us": "rates.us.govt_{}y_pct", "de": "rates.de.bund_{}y_pct", "jp": "rates.jp.jgb_{}y_pct"}
+POLICY_IDS = {"us": ("rates.us.fed_funds_upper_pct", "Fed funds (upper)"), "de": ("rates.ea.ecb_deposit_pct", "ECB deposit"),
+              "jp": ("rates.jp.boj_policy_pct", "BoJ policy")}
+INFL_GEO = {"us": "us", "de": "ea", "jp": "jp"}
+TENORS = (2, 10, 30)
+CHG_DAYS = {"1d": 1, "1w": 7, "1m": 30, "1y": 365}
+
+
+def _at_or_before(s: pd.Series, d: pd.Timestamp) -> float:
+    s = s.loc[:d].dropna()
+    return float(s.iloc[-1]) if len(s) else np.nan
+
+
+def _bp_changes(s: pd.Series) -> dict[str, float]:
+    s = s.dropna()
+    end = s.index[-1]
+    out = {}
+    for k, n in CHG_DAYS.items():
+        ref = s.iloc[-2] if k == "1d" and len(s) > 1 else _at_or_before(s, end - pd.Timedelta(days=n))
+        out[f"chg_{k}_bp"] = 100 * (float(s.iloc[-1]) - ref)
+    return out
+
+
+def yields(b: BriefData) -> dict[str, pd.DataFrame]:
+    """{country label: daily frame with columns 2Y, 10Y, 30Y and policy rate}, in %."""
+    out = {}
+    for lab, g in COUNTRIES.items():
+        cols = {f"{n}Y": b.obs.get(YIELD_IDS[g].format(n), pd.Series(dtype=float)) for n in TENORS}
+        pid, plab = POLICY_IDS[g]
+        cols[plab] = b.obs.get(pid, pd.Series(dtype=float))
+        df = pd.DataFrame(cols)
+        out[lab] = df.loc[df.notna().any(axis=1)]
+    return out
+
+
+def yields_table(b: BriefData) -> pd.DataFrame:
+    rows = []
+    for lab, g in COUNTRIES.items():
+        for n in TENORS:
+            s = b.obs.get(YIELD_IDS[g].format(n), pd.Series(dtype=float)).dropna()
+            if s.empty:
+                continue
+            rows.append({"market": lab, "tenor": f"{n}Y", "last": float(s.iloc[-1]), "as_of": s.index[-1].strftime("%d %b"),
+                         **_bp_changes(s), "pct_1y": percentile_rank(s, float(s.iloc[-1]))})
+    return pd.DataFrame(rows)
+
+
+def slopes_table(b: BriefData) -> pd.DataFrame:
+    rows = []
+    for lab, g in COUNTRIES.items():
+        y = {n: b.obs.get(YIELD_IDS[g].format(n), pd.Series(dtype=float)) for n in TENORS}
+        for name, (a, z) in (("2s10s", (2, 10)), ("10s30s", (10, 30))):
+            s = (100 * (y[z] - y[a])).dropna()
+            if s.empty:
+                continue
+            ch = {k: float(s.iloc[-1] - (s.iloc[-2] if k == "1d" else _at_or_before(s, s.index[-1] - pd.Timedelta(days=n))))
+                  for k, n in CHG_DAYS.items()}
+            rows.append({"market": lab, "slope": name, "last_bp": float(s.iloc[-1]),
+                         **{f"chg_{k}_bp": v for k, v in ch.items()}, "pct_1y": percentile_rank(s, float(s.iloc[-1]))})
+    return pd.DataFrame(rows)
+
+
+def policy_table(b: BriefData) -> pd.DataFrame:
+    rows = []
+    for lab, g in COUNTRIES.items():
+        pid, plab = POLICY_IDS[g]
+        s = b.obs.get(pid, pd.Series(dtype=float)).dropna()
+        if s.empty:
+            continue
+        chg = s.diff().loc[lambda x: x != 0]
+        rows.append({"market": lab.replace(" (Bund)", ""), "rate": plab, "last": float(s.iloc[-1]),
+                     "last_move": f"{chg.iloc[-1] * 100:+.0f} bp on {chg.index[-1]:%d %b %Y}" if len(chg) else "",
+                     "chg_1y_bp": 100 * (float(s.iloc[-1]) - _at_or_before(s, s.index[-1] - pd.Timedelta(days=365)))})
+    return pd.DataFrame(rows)
+
+
+def _infl(b: BriefData, geo: str, what: str) -> pd.Series:
+    return b.obs.get(f"infl.{geo}.{what}", pd.Series(dtype=float)).dropna()
+
+
+def consensus_years(b: BriefData, geo: str) -> dict[int, pd.Series]:
+    out = {}
+    for c in b.obs.columns:
+        if c.startswith(f"infl.{geo}.consensus_cy") and b.obs[c].notna().any():
+            out[int(c.split("consensus_cy")[1][:4])] = b.obs[c].dropna()
+    return dict(sorted(out.items()))
+
+
+def inflation_table(b: BriefData) -> pd.DataFrame:
+    """Realised vs expected inflation per economy, all in % (YoY; swaps and breakevens annualised)."""
+    rows = []
+    for lab, g in COUNTRIES.items():
+        geo = INFL_GEO[g]
+        cpi, core = _infl(b, geo, "cpi_yoy_pct" if geo != "ea" else "hicp_yoy_pct"), \
+            _infl(b, geo, "core_cpi_yoy_pct" if geo != "ea" else "core_hicp_yoy_pct")
+        r = {"market": lab.replace(" (Bund)", ""), "cpi": float(cpi.iloc[-1]) if len(cpi) else np.nan,
+             "core": float(core.iloc[-1]) if len(core) else np.nan,
+             "ref_month": cpi.index[-1].strftime("%b %Y") if len(cpi) else ""}
+        for y, s in consensus_years(b, geo).items():
+            r[f"cons_{y}"] = float(s.iloc[-1])
+            r[f"cons_{y}_chg_1m"] = float(s.iloc[-1]) - _at_or_before(s, s.index[-1] - pd.Timedelta(days=30))
+        for key, sid in (("swap_1y", "swap_zc_1y_pct"), ("swap_2y", "swap_zc_2y_pct"), ("fwd_5y5y", "swap_5y5y_pct"),
+                         ("be_10y", "breakeven_10y_pct")):
+            s = _infl(b, geo, sid)
+            r[key] = float(s.iloc[-1]) if len(s) else np.nan
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
+def implied_inflation(b: BriefData) -> pd.DataFrame:
+    """Daily market-implied inflation (%) for the history chart."""
+    m = {"US 1Y swap": "infl.us.swap_zc_1y_pct", "US 10Y breakeven": "infl.us.breakeven_10y_pct",
+         "US 5y5y swap": "infl.us.swap_5y5y_pct", "EUR 1Y swap": "infl.ea.swap_zc_1y_pct",
+         "EUR 5y5y swap": "infl.ea.swap_5y5y_pct", "Japan 10Y breakeven": "infl.jp.breakeven_10y_pct"}
+    return pd.DataFrame({k: b.obs.get(v, pd.Series(dtype=float)) for k, v in m.items()}).dropna(how="all")
+
+
+def inflation_paths(b: BriefData) -> dict[str, dict[str, Any]]:
+    """Per economy: monthly CPI and core history and the latest consensus by calendar year (for the forecast chart)."""
+    out = {}
+    for lab, g in COUNTRIES.items():
+        geo = INFL_GEO[g]
+        out[lab.replace(" (Bund)", "")] = {
+            "cpi": _infl(b, geo, "cpi_yoy_pct" if geo != "ea" else "hicp_yoy_pct"),
+            "core": _infl(b, geo, "core_cpi_yoy_pct" if geo != "ea" else "core_hicp_yoy_pct"),
+            "consensus": {y: float(s.iloc[-1]) for y, s in consensus_years(b, geo).items()},
+            "consensus_hist": consensus_years(b, geo),
+            "swap_1y": _infl(b, geo, "swap_zc_1y_pct")}
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Positioning: Commitments of Traders (configs/sources/bloomberg_cot.yaml). Weekly, futures + options combined.
+# ---------------------------------------------------------------------------------------------------------------
+
+COT_MARKETS = {
+    "TTF": {"key": "ttf", "suffix": "mwh", "native": "TWh", "scale": 1e-6, "price": "TTF",
+            "cats": {"mm": "Investment funds", "pm": "Commercial undertakings", "sd": "Investment firms / credit inst.",
+                     "or": "Other financials", "eu": "EU ETS operators"}},
+    "Brent": {"key": "brent", "suffix": "contracts", "native": "contracts", "scale": 1.0, "price": "Brent",
+              "cats": {"mm": "Managed money", "pm": "Producer / merchant", "sd": "Swap dealers", "or": "Other reportables",
+                       "nr": "Non-reportables"}},
+    "Henry Hub": {"key": "hh", "suffix": "contracts", "native": "contracts", "scale": 1.0, "price": "HH",
+                  "cats": {"mm": "Managed money", "pm": "Producer / merchant", "sd": "Swap dealers", "or": "Other reportables"}},
+}
+COT_Z_WINDOW = 156  # reports (3 years)
+
+
+def cot_frame(b: BriefData, market: str) -> pd.DataFrame:
+    """Weekly positions of one market in its native unit: ``<cat>_net``, ``mm_long``, ``mm_short``, ``oi``.
+    TTF has no open-interest series: OI = the sum of the category longs (as IntradayPrice_forecaster D-021)."""
+    m = COT_MARKETS[market]
+    k, sfx = m["key"], m["suffix"]
+    get = lambda name: b.obs.get(f"cot.{k}.{name}_{sfx}", pd.Series(dtype=float))  # noqa: E731
+    cols = {f"{c}_net": get(f"{c}_net") for c in m["cats"]}
+    cols.update({"mm_long": get("mm_long"), "mm_short": get("mm_short")})
+    df = pd.DataFrame(cols)
+    if k == "ttf":
+        longs = pd.DataFrame({c: get(f"{c}_long") for c in m["cats"]})
+        longs["mm"] = cols["mm_long"]
+        df["oi"] = longs.sum(axis=1, min_count=3)
+    else:
+        df["oi"] = get("oi")
+    return df.dropna(subset=["mm_net", "oi"]).loc[lambda d: d["oi"] > 0]
+
+
+def cot_pct(df: pd.DataFrame) -> pd.DataFrame:
+    """Every position column as % of open interest."""
+    return df.drop(columns="oi").div(df["oi"], axis=0) * 100
+
+
+def cot_summary(b: BriefData) -> pd.DataFrame:
+    """Cross-market positioning, all in % of open interest (changes in percentage points)."""
+    rows = []
+    for mk, m in COT_MARKETS.items():
+        df = cot_frame(b, mk)
+        if len(df) < 10:
+            continue
+        p = cot_pct(df)
+        net = p["mm_net"]
+        hist = net.iloc[-COT_Z_WINDOW - 1:-1]
+        z = (net.iloc[-1] - hist.mean()) / hist.std() if len(hist) > 52 and hist.std() > 0 else np.nan
+        rows.append({"market": mk, "report": df.index[-1].strftime("%a %d %b"), "fund_label": m["cats"]["mm"],
+                     "mm_net_pct": float(net.iloc[-1]), "chg_1w_pp": float(net.iloc[-1] - net.iloc[-2]),
+                     "chg_4w_pp": float(net.iloc[-1] - net.iloc[-5]) if len(net) > 4 else np.nan,
+                     "z_3y": float(z), "pct_3y": percentile_rank(net, float(net.iloc[-1]), COT_Z_WINDOW),
+                     "mm_long_pct": float(p["mm_long"].iloc[-1]), "mm_short_pct": float(p["mm_short"].iloc[-1]),
+                     "pm_net_pct": float(p["pm_net"].iloc[-1])})
+    return pd.DataFrame(rows)
+
+
+def cot_native(b: BriefData, market: str) -> pd.DataFrame:
+    """Latest report of one market by category, in its native unit (contracts; TTF in TWh), with weekly changes."""
+    m = COT_MARKETS[market]
+    df = cot_frame(b, market)
+    if df.empty:
+        return pd.DataFrame()
+    s = m["scale"]
+    rows = []
+    for c, lab in m["cats"].items():
+        col = df[f"{c}_net"]
+        rows.append({"category": lab, "net": float(col.iloc[-1]) * s, "chg_1w": float(col.iloc[-1] - col.iloc[-2]) * s,
+                     "chg_4w": float(col.iloc[-1] - col.iloc[-5]) * s if len(col) > 4 else np.nan,
+                     "pct_oi": 100 * float(col.iloc[-1] / df["oi"].iloc[-1])})
+    rows.append({"category": "Open interest" + (" (sum of longs)" if m["key"] == "ttf" else ""),
+                 "net": float(df["oi"].iloc[-1]) * s, "chg_1w": float(df["oi"].iloc[-1] - df["oi"].iloc[-2]) * s,
+                 "chg_4w": float(df["oi"].iloc[-1] - df["oi"].iloc[-5]) * s if len(df) > 4 else np.nan, "pct_oi": 100.0})
+    out = pd.DataFrame(rows)
+    out.attrs.update({"report": df.index[-1], "unit": m["native"]})
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Options activity (configs/sources/bloomberg_options.yaml): aggregate call / put volume and open interest, lots.
+# ---------------------------------------------------------------------------------------------------------------
+
+OPT_MARKETS = {"TTF": "ttf", "Brent": "brent"}
+
+
+def options_frame(b: BriefData, market: str) -> pd.DataFrame:
+    k = OPT_MARKETS[market]
+    get = lambda n: b.obs.get(f"opt.{k}.{n}_lots", pd.Series(dtype=float))  # noqa: E731
+    df = pd.DataFrame({"calls": get("call_volume"), "puts": get("put_volume"), "call_oi": get("call_oi"),
+                       "put_oi": get("put_oi")}).dropna(subset=["calls", "puts"], how="all")
+    df = df.loc[(df["calls"].fillna(0) + df["puts"].fillna(0)) > 0]  # non-trading days carry no volume
+    df["total"] = df["calls"].fillna(0) + df["puts"].fillna(0)
+    return df
+
+
+def options_table(b: BriefData) -> pd.DataFrame:
+    """Last session per market: volumes in lots, ratios unitless (puts / calls)."""
+    rows = []
+    for mk in OPT_MARKETS:
+        df = options_frame(b, mk)
+        if len(df) < 25:
+            continue
+        last = df.iloc[-1]
+        avg20 = float(df["total"].iloc[-21:-1].mean())
+        roll20 = df["total"].rolling(20, min_periods=15).mean()
+        pc20 = df["puts"].rolling(20, min_periods=15).sum() / df["calls"].rolling(20, min_periods=15).sum()
+        rows.append({"market": mk, "day": df.index[-1].strftime("%a %d %b"), "calls": float(last["calls"]),
+                     "puts": float(last["puts"]), "total": float(last["total"]), "avg20": avg20,
+                     "vs_avg20_pct": 100 * (float(last["total"]) / avg20 - 1) if avg20 > 0 else np.nan,
+                     "pct_1y": percentile_rank(roll20, float(roll20.iloc[-1])),
+                     "pc_day": float(last["puts"] / last["calls"]) if last["calls"] else np.nan,
+                     "pc_20d": float(pc20.iloc[-1]),
+                     "pc_oi": float(last["put_oi"] / last["call_oi"]) if pd.notna(last["call_oi"]) and last["call_oi"] else np.nan,
+                     "oi_total": float(last["call_oi"] + last["put_oi"]) if pd.notna(last["call_oi"]) else np.nan})
+    return pd.DataFrame(rows)
+
+
+# ---- Platts JKM MOC counterparty flow (same views as Data/lng_report/platts.py: plot_net_history / plot_net_heatmap)
+def moc_net_matrix(tape: pd.DataFrame, products: dict[str, str]) -> pd.DataFrame:
+    """Counterparty x session NET lots (+bought / -sold) on the JKM outrights, every session of the tape as a column (0 when
+    a name did not trade: a flat day is a zero net, not missing). Rows ranked by gross lots, so two-way names stay visible."""
+    d = tape.loc[tape["product"].isin(products)]
+    day = d["update_time"].dt.normalize()
+    side = pd.concat([pd.DataFrame({"cp": d["buyer_mnemonic"], "day": day, "net": d["order_quantity"]}),
+                      pd.DataFrame({"cp": d["seller_mnemonic"], "day": day, "net": -d["order_quantity"]})])
+    piv = side.pivot_table(index="cp", columns="day", values="net", aggfunc="sum", fill_value=0)
+    piv = piv.reindex(columns=sorted(tape["update_time"].dt.normalize().unique()), fill_value=0)
+    gross = side["net"].abs().groupby(side["cp"]).sum()
+    piv.index.name, piv.columns.name = "counterparty", "session"
+    return piv.reindex(gross.sort_values(ascending=False).index)
+
+
+def moc_flow(b: BriefData, cfg: dict[str, Any], src: dict[str, Any]) -> dict[str, Any]:
+    """Cumulative net position of the most active names over the last ``history_sessions`` (the rest summed as OTHER, so
+    the lines balance to zero) and the per-session net grid of the last ``heatmap_sessions``, ordered by window net."""
+    c = cfg["moc"]
+    if b.moc.empty:
+        return {}
+    days = b.moc["update_time"].dt.normalize()
+    keep = sorted(days.unique())[-int(c["history_sessions"]):]
+    tape = b.moc.loc[days.isin(keep)]
+    piv = moc_net_matrix(tape, src["products"])
+    if piv.empty:
+        return {}
+    n = int(c["history_top_n"])
+    hist = piv.head(n).copy()
+    if len(piv) > n:
+        hist.loc["OTHER"] = piv.iloc[n:].sum()
+    heat = piv.iloc[:, -int(c["heatmap_sessions"]):]
+    heat = heat.loc[heat.abs().sum(axis=1).nlargest(int(c["heatmap_top_n"])).index]
+    heat = heat.loc[heat.sum(axis=1).sort_values(ascending=False).index]
+    return {"history": hist.cumsum(axis=1), "heatmap": heat, "sessions": piv.shape[1],
+            "lots_per_cargo": float(src["cargo_mmbtu"]) / float(src["lot_mmbtu"]),
+            "last": pd.Timestamp(tape["update_time"].max())}

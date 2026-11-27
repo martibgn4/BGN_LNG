@@ -1,6 +1,12 @@
 # BGN_LNG
 LNG related pricing tools for BGN LNG desk
 
+## LNG analyst team and FOB refresh
+
+`LNGDesk/` holds the desk's analyst agents (`marti` and team, in `.claude/agents/`), the FOB US
+fair-value refresh (`python -m LNGDesk.refresh_fobs`) and the port distance and port cost
+database. See [LNGDesk/README.md](LNGDesk/README.md).
+
 ## Daily desk mails
 
 The morning job sends the settlement snapshot, the refined products curves and

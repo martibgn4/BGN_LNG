@@ -1,8 +1,11 @@
-"""Daily snapshot: BSRCH power-outage snapshot (FR, DE, NORDPOOL), BQL weather forecasts, LNG fleet, EFOR forecast runs.
+"""Daily snapshot: BSRCH power-outage snapshot (FR, DE, NORDPOOL), weather forecasts + actuals, LNG fleet, EFOR runs,
+and any new gas/LNG outage spreadsheet dropped in data/raw/extracts/outages.
 
-    python scripts/run_daily_snapshot.py                       # outages + BQL weather (BQL skipped without Excel)
-    python scripts/run_daily_snapshot.py --skip-bql            # outages only
+    python scripts/run_daily_snapshot.py                       # weather through BSRCH COMDTY:WEATHER (no Excel needed)
+    python scripts/run_daily_snapshot.py --weather-source bql  # the older BQL route through Excel (D-042)
+    python scripts/run_daily_snapshot.py --skip-bql            # no weather at all
     python scripts/run_daily_snapshot.py --extra-as-of 2026-10-13   # also a past as-of snapshot (honoured from 2026-10-13)
+    python scripts/run_daily_snapshot.py --skip-outage-sheet   # do not load the outage spreadsheets
 
 Idempotent: a second run on the same day adds nothing (raw batches are named by request date). Writes only to the
 git-ignored data/live store.
@@ -31,6 +34,7 @@ from ttf_forecaster.data import bql_excel, efor  # noqa: E402
 from ttf_forecaster.data.bloomberg import BloombergConfig  # noqa: E402
 from ttf_forecaster.data.outages import LiveOutageAdapter  # noqa: E402
 from ttf_forecaster.data.storage import ParquetStore  # noqa: E402
+from ttf_forecaster.pipelines import bsrch_weather  # noqa: E402
 from ttf_forecaster.pipelines.daily_snapshot import (  # noqa: E402
     TerminalNotConnected,
     check_terminal,
@@ -39,6 +43,7 @@ from ttf_forecaster.pipelines.daily_snapshot import (  # noqa: E402
 )
 from ttf_forecaster.pipelines import efor as efor_pipe  # noqa: E402
 from ttf_forecaster.pipelines import fleet  # noqa: E402
+from ttf_forecaster.pipelines import outage_sheet  # noqa: E402
 from ttf_forecaster.pipelines.outages import pull_snapshot  # noqa: E402
 from ttf_forecaster.settings import load_config  # noqa: E402
 
@@ -57,13 +62,24 @@ def authorised_config_dir() -> Path:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--skip-bql", action="store_true", help="do not pull BQL weather")
+    ap.add_argument("--skip-bql", action="store_true", help="do not pull weather (either source)")
+    ap.add_argument("--weather-source", choices=["bsrch", "bql"], default="bsrch",
+                    help="bsrch: COMDTY:WEATHER from Python (default, no Excel; D-077); bql: BQL weather() through Excel")
     ap.add_argument("--skip-fleet", action="store_true", help="do not take the LNG fleet snapshot (BSRCH COMDTY:SHIP)")
     ap.add_argument("--skip-efor", action="store_true",
                     help="do not pull the EFOR power/gas forecast runs (BSRCH COMDTY:MODEL)")
     ap.add_argument("--extra-as-of", action="append", default=[], metavar="YYYY-MM-DD",
                     help="also take an outage snapshot for this past as-of date (repeatable)")
+    ap.add_argument("--skip-outage-sheet", action="store_true",
+                    help="do not load new outage spreadsheets from data/raw/extracts/outages")
     args = ap.parse_args(argv)
+
+    if not args.skip_outage_sheet:
+        # Local files, no Bloomberg call: runs before the terminal check so a new sheet is loaded even when the
+        # terminal is down. Files already loaded (same SHA-256) are skipped.
+        sheet_dir = ROOT / load_config("sources/outage_sheet")["input_dir"]
+        for s in outage_sheet.load_directory(sheet_dir, ParquetStore(ROOT / "data" / "live")):
+            print(f"outage sheet {s.file}: {'already loaded' if s.skipped else s}", flush=True)
 
     try:
         check_terminal()
@@ -84,12 +100,18 @@ def main(argv: list[str] | None = None) -> int:
         as_of = date.fromisoformat(extra)
         report[f"outages as-of {as_of}"] = pull_snapshot(as_of, store, adapter, request_time=ts)
     bql_runner = None
-    if not args.skip_bql:
+    if not args.skip_bql and args.weather_source == "bql":
         bql_runner = bql_excel.run_queries if excel_available() else None
     daily = run_daily(today, store, adapter, request_time=ts, bql_runner=bql_runner)
     report.update({f"today {k}": v for k, v in daily.items()})
     if args.skip_bql:
         report["today bql_weather"] = "skipped: --skip-bql"
+    elif args.weather_source == "bsrch":
+        # Same WSI data as the BQL route (verified identical, D-077); fills any run the snapshot missed (last 7 days).
+        from xbbg import blp  # noqa: PLC0415
+
+        report.pop("today bql_weather", None)
+        report["today weather (bsrch)"] = bsrch_weather.daily(today, store, lambda d, o: blp.bsrch(d, o))
     if not args.skip_fleet:
         # LNG fleet snapshot: Python API only (no Excel). Idempotent per UTC day inside run_snapshot.
         from xbbg import blp  # noqa: PLC0415 - only needed for this step

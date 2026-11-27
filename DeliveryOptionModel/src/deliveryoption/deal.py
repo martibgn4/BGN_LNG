@@ -53,6 +53,9 @@ class Trade:
     pay_lag_days: int
     vol_horizon: str                          # samuelson | implied
     overrides: dict = field(default_factory=dict)
+    sell_price_month: str = "delivery"        # delivery | M
+    buy_price_month: str = "delivery"
+    decision_hub: str | None = None           # decide at this hub's M fixing
 
     @property
     def hubs(self) -> list[str]:
@@ -77,21 +80,32 @@ def _per_month(value, what: str, trade_id: str) -> tuple[float, float]:
     return float(value[0]), float(value[1])
 
 
-def _leg_terms(raw: dict, side: str, trade_id: str) -> tuple[str, tuple, tuple]:
-    """(underlying, weight, constant) of a sell / buy leg.
+PRICE_MONTHS = ("delivery", "M")
+
+
+def _leg_terms(raw: dict, side: str, trade_id: str) -> tuple[str, tuple, tuple, str]:
+    """(underlying, weight, constant, price_month) of a sell / buy leg.
 
     New form: {underlying: Brent, weight: 0.166, constant: 1.5}. The older
     {hub: HH, slope: 1.15} is still read, with constant 0.
+
+    price_month: `delivery` (default) prices the leg off the month actually
+    delivered - M's contract for delivery in M, M+1's for M+1. `M` prices it
+    off month M's contract whichever month is delivered: e.g. a purchase fixed
+    at TTF of M while the sale follows the delivery month.
     """
-    unknown = set(raw) - {"underlying", "weight", "constant", "hub", "slope"}
+    unknown = set(raw) - {"underlying", "weight", "constant", "hub", "slope", "price_month"}
     if unknown:
         raise ValueError(f"{trade_id}: unknown {side} keys {sorted(unknown)}")
     underlying = raw.get("underlying", raw.get("hub"))
     weight = raw.get("weight", raw.get("slope"))
     if underlying is None or weight is None:
         raise ValueError(f"{trade_id}: {side} needs an underlying and a weight")
+    price_month = str(raw.get("price_month", "delivery"))
+    if price_month not in PRICE_MONTHS:
+        raise ValueError(f"{trade_id}: {side}.price_month must be one of {PRICE_MONTHS}, got {price_month!r}")
     return (str(underlying), _per_month(weight, f"{side}.weight", trade_id),
-            _per_month(raw.get("constant", 0.0), f"{side}.constant", trade_id))
+            _per_month(raw.get("constant", 0.0), f"{side}.constant", trade_id), price_month)
 
 
 def parse_trades(cfg: dict, pricing_cfg: dict) -> list[Trade]:
@@ -104,8 +118,8 @@ def parse_trades(cfg: dict, pricing_cfg: dict) -> list[Trade]:
         if m1 <= m0:
             raise ValueError(f"{t['id']}: months must be increasing, got {t['months']}")
         tid = str(t["id"])
-        sell_hub, sell_w, sell_c = _leg_terms(t["sell"], "sell", tid)
-        buy_hub, buy_w, buy_c = _leg_terms(t["buy"], "buy", tid)
+        sell_hub, sell_w, sell_c, sell_pm = _leg_terms(t["sell"], "sell", tid)
+        buy_hub, buy_w, buy_c, buy_pm = _leg_terms(t["buy"], "buy", tid)
         # Older files put the sell constant in strike_usd_mmbtu. Accept either,
         # never both, so a constant cannot be counted twice.
         if "strike_usd_mmbtu" in t:
@@ -116,8 +130,10 @@ def parse_trades(cfg: dict, pricing_cfg: dict) -> list[Trade]:
             id=tid, m0=m0, m1=m1, volume_mmbtu=float(t["volume_mmbtu"]),
             sell_hub=sell_hub, sell_weight=sell_w, sell_const=sell_c,
             buy_hub=buy_hub, buy_weight=buy_w, buy_const=buy_c,
+            sell_price_month=sell_pm, buy_price_month=buy_pm,
             can_cancel=bool(t.get("can_cancel", False)),
             decision_date=pd.Timestamp(t["decision_date"]) if t.get("decision_date") else None,
+            decision_hub=t.get("decision_hub"),
             pay_lag_days=int(t["pay_lag_days"]),
             vol_horizon=t.get("vol_horizon", pricing_cfg["vol_horizon"]),
             overrides=t.get("overrides") or {},
@@ -191,14 +207,21 @@ def build(trade: Trade, snap: Snapshot, hub_specs: dict, rate: float,
                          "usd_per_native": fx * spec["mult"], "fx_to_usd": fx})
     legs = pd.DataFrame(rows).set_index("leg").loc[names]
 
-    t_d = trade.decision_date or legs.loc[[f"{h}_M" for h in trade.hubs], "fixing"].min()
+    if trade.decision_date is not None and trade.decision_hub:
+        raise ValueError(f"{trade.id}: give decision_date or decision_hub, not both")
+    if trade.decision_hub:
+        if trade.decision_hub not in trade.hubs:
+            raise ValueError(f"{trade.id}: decision_hub {trade.decision_hub} is not one of {trade.hubs}")
+        t_d = legs.loc[f"{trade.decision_hub}_M", "fixing"]
+    else:
+        t_d = trade.decision_date or legs.loc[[f"{h}_M" for h in trade.hubs], "fixing"].min()
     h_days = np.array([max((min(t_d, fix) - as_of).days, 0) for fix in legs["fixing"]])
     legs["horizon_y"] = h_days / DAYS_PER_YEAR
 
     notes = [f"{leg} vol {r.vol_file:.4f} is not the Bloomberg read ({r.atm_vol:.4f})"
              for leg, r in legs.iterrows()
              if not np.isclose(r.vol_file, r.atm_vol, atol=1e-9)]
-    legs["vol_horizon"] = [_vol(trade, leg, legs.loc[leg], h, snap, as_of)
+    legs["vol_horizon"] = [_vol(trade, leg, legs.loc[leg], h, snap, as_of, hub_specs)
                            for leg, h in zip(names, h_days)]
     legs["vol"] = legs["vol_horizon"] * legs["hub"].map(lambda h: vol_haircuts.get(h, 1.0))
     for hub in trade.hubs:
@@ -245,8 +268,11 @@ def build(trade: Trade, snap: Snapshot, hub_specs: dict, rate: float,
     w = {tag: np.zeros(len(names)) for tag in TAGS}
     for tag in TAGS:
         i = TAGS.index(tag)
-        w[tag][names.index(f"{trade.sell_hub}_{tag}")] += trade.sell_weight[i]
-        w[tag][names.index(f"{trade.buy_hub}_{tag}")] -= trade.buy_weight[i]
+        # A leg fixed to M prices off M's contract even for delivery in M+1.
+        sell_tag = "M" if trade.sell_price_month == "M" else tag
+        buy_tag = "M" if trade.buy_price_month == "M" else tag
+        w[tag][names.index(f"{trade.sell_hub}_{sell_tag}")] += trade.sell_weight[i]
+        w[tag][names.index(f"{trade.buy_hub}_{buy_tag}")] -= trade.buy_weight[i]
         w[tag] *= legs["usd_per_native"].to_numpy()
 
     df = [np.exp(-rate * _pay_time(m, trade.pay_lag_days, as_of)) for m in (trade.m0, trade.m1)]
@@ -275,12 +301,14 @@ def _require_haircut_kept_psd(trade: Trade, before: pd.DataFrame, after: pd.Data
 
 
 def _vol(trade: Trade, leg: str, row: pd.Series, h_days: int, snap: Snapshot,
-         as_of: pd.Timestamp) -> float:
+         as_of: pd.Timestamp, hub_specs: dict | None = None) -> float:
     if trade.vol_horizon == "implied":
         return row["vol_file"]
     if trade.vol_horizon != "samuelson":
         raise ValueError(f"{trade.id}: unknown vol_horizon {trade.vol_horizon!r}")
-    profile = snap.vol_profile[snap.vol_profile["hub"] == row["hub"]]
+    # A hub priced off another hub's vol (vol_proxy) takes that hub's shape too.
+    shape_hub = ((hub_specs or {}).get(row["hub"], {}) or {}).get("vol_proxy") or row["hub"]
+    profile = snap.vol_profile[snap.vol_profile["hub"] == shape_hub]
     return horizon_vol(row["vol_file"], (row["option_expiry"] - as_of).days,
                        (row["fixing"] - as_of).days, h_days, profile)
 

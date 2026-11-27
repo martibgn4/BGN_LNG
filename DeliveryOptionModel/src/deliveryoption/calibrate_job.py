@@ -127,6 +127,7 @@ def run(market: dict, trades: dict, as_of: pd.Timestamp) -> Path:
                                       cal["return_days"], as_of)
     contracts = market_data.fill_missing_vols(contracts, cal["missing_vol_fill"], profile, as_of,
                                               cal["fill_scale_months"])
+    contracts = market_data.apply_vol_proxies(contracts, hub_specs)
 
     folder = Path(cal["output_dir"])
     folder = (folder if folder.is_absolute() else ROOT / folder) / f"{as_of:%Y-%m-%d}"

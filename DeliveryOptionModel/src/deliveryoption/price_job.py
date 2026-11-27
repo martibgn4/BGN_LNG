@@ -98,10 +98,16 @@ def summary_columns(columns) -> list[str]:
     return SUMMARY_TERMS + vols + corrs + SUMMARY_VALUES + sens + deltas + vegas
 
 
-def leg_label(hub: str, weight: tuple, const: tuple) -> str:
-    """'0.166*Brent + 1.5', or one per month when M and M+1 differ."""
+def leg_label(hub: str, weight: tuple, const: tuple, price_month: str = "delivery") -> str:
+    """'0.166*Brent + 1.5', or one per month when M and M+1 differ.
+
+    A leg fixed to month M reads '1*TTF(M)': it prices off M's contract even
+    for delivery in M+1.
+    """
+    name = f"{hub}(M)" if price_month == "M" else hub
+
     def one(i):
-        text = f"{weight[i]:g}*{hub}"
+        text = f"{weight[i]:g}*{name}"
         if const[i]:
             text += f" {'+' if const[i] > 0 else '-'} {abs(const[i]):g}"
         return text
@@ -268,8 +274,8 @@ def price_deal(d: deal_mod.Deal, cfg: dict,
                  for i in range(len(names)) for j in range(i + 1, len(names))})
     row = {
         "trade": t.id, "m0": str(t.m0), "m1": str(t.m1), "volume_mmbtu": vol,
-        "sell": leg_label(t.sell_hub, t.sell_weight, t.sell_const),
-        "buy": leg_label(t.buy_hub, t.buy_weight, t.buy_const),
+        "sell": leg_label(t.sell_hub, t.sell_weight, t.sell_const, t.sell_price_month),
+        "buy": leg_label(t.buy_hub, t.buy_weight, t.buy_const, t.buy_price_month),
         "k0": t.k0, "k1": t.k1, "can_cancel": t.can_cancel,
         "decision_date": d.decision_date.date(), "vol_horizon": t.vol_horizon,
         **{f"{h}_{kind}_haircut": cuts[kind].get(h, 1.0)

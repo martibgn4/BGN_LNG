@@ -20,6 +20,7 @@ from Data.lng_report.bloomberg import (
     BloombergExtractor,
     get_historical_prices_for_underlyings,
 )
+from Data.lng_report.daily_market_data_reporting import resolve_jkm_master_path
 from Data.lng_report.spark import extract_spark_quotes
 from Data.lng_report.styling import dark_layout
 
@@ -254,12 +255,40 @@ def plot_nwe_vs_nbp(years, today_date):
     return fig
 
 
-def plot_nicely_historical_prices(ttf_tick, jkm_tick, hh_tick, month, brent_tick=None, back_periods=180):
+def jkm_calendar_settles(year, master_path=None):
+    """Daily JKM CalYY settle (mean of the 12 months) from the ICE JKM master CSV.
+
+    Only dates with all 12 months of `year` settled are kept, so a half-scraped
+    day never shows up as a fake move.
+    """
+    master_path = master_path or resolve_jkm_master_path()
+    if master_path is None:
+        return pd.Series(dtype=float)
+    settles = pd.read_csv(master_path)
+    cal = settles[settles.month_iso.str.startswith(f"{year}-")]
+    by_date = cal.groupby("settlement_date").settlement.agg(["mean", "size"])
+    by_date = by_date[by_date["size"] == 12]["mean"]
+    by_date.index = pd.to_datetime(by_date.index)
+    return by_date
+
+
+def plot_nicely_historical_prices(ttf_tick, jkm_tick, hh_tick, month, brent_tick=None, back_periods=180,
+                                  jkm_cal_year=2027):
     dates = pd.date_range(end=datetime.today(), periods=back_periods)
 
     df = get_historical_prices_for_underlyings([ttf_tick, jkm_tick, hh_tick, brent_tick], dates[0], dates[-1])
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.droplevel(1)
+
+    # Bloomberg's JKM index prints an intraday assessment for the latest day, not
+    # the settle, so its last point spikes against the TTF settle and corrects the
+    # next day. Use the ICE settles we scrape wherever we have them; Bloomberg
+    # only fills the dates before the ICE history starts.
+    ice_jkm = jkm_calendar_settles(jkm_cal_year)
+    if not ice_jkm.empty:
+        df.index = pd.to_datetime(df.index)
+        df[jkm_tick] = df[jkm_tick].where(df.index < ice_jkm.index.min())
+        df[jkm_tick] = df[jkm_tick].fillna(ice_jkm.reindex(df.index))
     df.dropna(inplace=True)
 
     df['JKM-TTF'] = df[jkm_tick] - df[ttf_tick]

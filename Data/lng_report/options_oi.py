@@ -966,9 +966,9 @@ def generate_options_oi_plots(
     """Render the options open-interest chart set for `underlying_str`.
 
     _date : snapshot date. None (or today) pulls the latest values off bds/bdp.
-            A past date pulls open interest as of that date with bdh, and names
-            the PNGs with a _YYYYMMDD suffix so a back-dated run never overwrites
-            the live ones. Bloomberg archives no per-contract greeks, so the
+            A past date pulls open interest as of that date with bdh. PNGs are
+            always named with a _YYYYMMDD suffix: the snapshot date, or today on
+            a live run. Bloomberg archives no per-contract greeks, so the
             gamma-weighted and delta-bucketed charts are skipped on a past date.
     """
     if underlying_str in ["Brent", "TTF", "HH", "WTI"]:
@@ -989,7 +989,7 @@ def generate_options_oi_plots(
         fixed_strikes_anchors = {
             "Brent": [20, 30, 40, 50, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 120, 150, 200],
             "WTI": [20, 30, 40, 50, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 120, 150, 200],
-            "TTF": [5, 10, 15, 20, 25, 30,40, 45, 50, 55, 60, 65, 70, 80, 90, 100],
+            "TTF": [5, 10, 15, 20, 25, 30,40, 45, 50, 55, 60, 65, 70, 80, 90, 100, 110, 120, 130, 150],
             "HH": [0.1, 0.5, 1.0, 1.5, 2.0, 4.5, 5.0, 5.5, 6.0, 7.0, 8.0, 9.0, 10.0]
         }[underlying_str]
 
@@ -1003,7 +1003,7 @@ def generate_options_oi_plots(
         min_strike, max_strike = {
             "Brent": (30, 200),
             "WTI": (30, 200),
-            "TTF": (5, 100),
+            "TTF": (5, 150),
             "HH": (0.1, 20),
         }[underlying_str]
 
@@ -1013,9 +1013,9 @@ def generate_options_oi_plots(
     # Configuration
     as_of = as_of_timestamp(_date)
     historical = is_historical(as_of)
-    # Back-dated PNGs get their own filenames, so re-running history can't
-    # clobber the images the daily report picks up.
-    suffix = f"_{as_of:%Y%m%d}" if historical else ""
+    # Every PNG is stamped with its snapshot date (today on a live run), so
+    # each run keeps its own images instead of overwriting the last one.
+    suffix = f"_{(as_of if historical else pd.Timestamp(datetime.today())):%Y%m%d}"
     stamp = f" ({as_of:%Y-%m-%d})" if historical else ""
     when = f"{as_of:%Y-%m-%d}" if as_of is not None else "today"
     if historical:

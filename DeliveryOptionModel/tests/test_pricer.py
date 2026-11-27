@@ -186,3 +186,15 @@ def test_corr_sensitivity_is_scaled_by_the_move_actually_made_near_one():
     unclipped = pricer.risk_mc(m.bumped(corr=hh_ttf(corr_ttf=0.95)[0].corr), p, N_PATHS, SEED,
                                0.01, 0.01, g)["corr_sens_mc"]["TTF_M/TTF_M1"]
     assert unclipped < 0
+
+
+@pytest.mark.parametrize("w1, k1", [((0.0, 1.0), -9.0),    # D = B - 9: one positive basket, a call
+                                    ((0.0, -1.0), 12.0),   # D = 12 - B: one negative basket, a put
+                                    ((0.0, 0.0), 0.5)])    # D = 0.5: no basket at all
+def test_kirk_with_an_empty_basket_is_exact(w1, k1):
+    m = two_asset(fa=10.0, fb=10.5, va=0.3, vb=0.4, rho=0.6, t=1.0)
+    p = SwitchPayoff(w0=np.zeros(2), w1=np.array(w1), k0=0.0, k1=k1, df0=1.0, df1=1.0)
+    res_mc = pricer.value_mc(m, p, N_PATHS, SEED)
+    kirk = pricer.value_kirk_basket(m, p)["value"]
+    assert np.isfinite(kirk)
+    assert kirk == pytest.approx(res_mc["value_mc"], abs=4 * res_mc["stderr_mc"] + 1e-9)

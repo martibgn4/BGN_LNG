@@ -86,9 +86,84 @@ python -m StockPicker.scripts.ingest_history
 # research: factor ICs, backtest, sensitivity
 python -m StockPicker.scripts.run_research --rebuild
 
-# weekly run: refresh data, pick five names, write the report
-python -m StockPicker.scripts.run_weekly
+# THE WEEKLY JOB -- refresh, pick 5, rebalance the paper book, write the report
+python -m StockPicker.scripts.run_friday
+
+# plan the trades without committing them
+python -m StockPicker.scripts.run_friday --dry-run
 ```
+
+`run_friday` is scheduled to run automatically every **Friday at 23:05 local**
+(after the US close, which lands at 22:00 CET). It is idempotent — re-running
+for the same week produces "no trades" rather than duplicating the book.
+
+### Two scheduled jobs
+
+| | When | What it does | Trades? |
+|---|---|---|---|
+| `run_daily` | **17:00, Mon-Fri** | Re-prices the held names, appends a NAV mark and a per-holding snapshot, refreshes the report | No |
+| `run_friday` | **23:05, Friday** | Everything above, plus scores the universe, picks 5 names and rebalances | Yes |
+
+Both write the *same* report — `reports/weekly_picks_<rebalance date>.html`, plus
+a stable `reports/weekly_picks_latest.html` that is always current. The daily job
+deliberately writes into the week's file rather than creating one per day.
+
+The daily job prices only the ~6 securities actually held, not the 960-name
+universe — there is no reason to refresh the universe on a day the book cannot
+change. It takes seconds.
+
+**On the 17:00 mark.** The US session runs 15:30-22:00 CET, so a 5pm mark is
+about 90 minutes in: these are *intraday* prices, not official closes. Every
+mark is taken at the same point in the session, so the series is internally
+consistent, but it will not tie out to an end-of-day statement. The Friday
+rebalance runs at 23:05, after the close, so that mark is on closing prices.
+Moving the daily job to 23:00 would make every mark an official close.
+
+### The paper portfolio
+
+`run_friday` maintains a $50,000 book, equally weighted ($10k per name at
+inception), in `cache/portfolio/`:
+
+* `trades.parquet` — every share that moves, with price and cost. The single
+  source of truth; positions and cash are *derived* by replaying it, so the
+  books cannot drift out of balance with their own history.
+* `nav_history.parquet` — one row per valuation (daily, with Friday marked
+  `rebalance`): NAV, cash, `change_usd`, `change_pct`, `pnl_usd`, and the
+  benchmark bought with the same starting capital on day one.
+* `holdings_history.parquet` — position-level snapshot at every mark. Derivable
+  from the trade log, but storing it makes "what did I hold, and what was it
+  worth, on any given day" a one-line lookup six months from now.
+* `positions.parquet` / `pending_orders.parquet` — materialised views for the
+  report and the Monday order list.
+
+The report answers the three retrospective questions directly: **Daily
+valuation history** (NAV and change in USD per day, with rebalance days
+badged), **Portfolio composition by week** (which names were held each week),
+and **Rebalance history** (what was bought and sold each week, and what it
+cost).
+
+Risk statistics are suppressed until there are **60 marks and 6 months** of
+history. Annualisation is inferred from the observations themselves rather than
+assumed weekly — the series starts weekly and becomes daily, and a hard-coded
+`sqrt(52)` would understate volatility by more than a factor of two after the
+switch. During testing, 44 daily marks annualised to a Sharpe of 11.1; a number
+that absurd is worse than no number.
+
+Held names are **not** re-equalised every week. Only names entering or leaving
+the book are traded, plus a trim or top-up once a position drifts 30% from its
+target. Turnover cost was larger than the entire selection edge in research, so
+churn is suppressed deliberately.
+
+**Timing.** The job scores on data through Friday's close — the same
+information set the backtest assumed before a Monday rebalance — and marks the
+book at that close, while printing a Monday order list to actually work. The
+gap between Friday's close and Monday's open is unmodelled, and is the one
+place the tracker flatters the strategy relative to its own backtest (which
+filled at Monday VWAP).
+
+**Dependencies.** The Bloomberg Terminal must be running and logged in. If it
+is not, the job exits with code 2 and trades nothing rather than acting on
+stale prices.
 
 Both ingest scripts are incremental and interruptible — re-running only fetches
 what is missing, so a weekly run costs seconds rather than minutes.
@@ -208,6 +283,41 @@ and everything else shrunk to roughly zero.
 The lag test is the one that matters most: a signal that survives delay
 unchanged is usually a look-ahead artefact, and one that decays smoothly is
 behaving like real, perishable information.
+
+### How stable is that Sharpe? Not very.
+
+Worth stating plainly, because it qualifies every number above.
+
+The feature-to-rebalance join was later rewritten: instead of shifting features
+one period and joining on the execution bar, features are joined on the
+*rebalance date* taking the most recent observation strictly before it. This
+was needed so a Friday-evening run can score the upcoming Monday. For the
+technicals the two are equivalent, but the old version also shifted *weekly*
+fundamentals by a full extra week, so the new one is a week fresher in the
+revisions and crowding blocks.
+
+Every stable statistic improved:
+
+| | shift-and-join | strictly-prior join |
+|---|---|---|
+| `fam_revisions` IC t | 3.43 | **4.48** |
+| `fam_crowding` IC t | 6.43 | **6.61** |
+| Top-decile annualised | 16.1% | **17.1%** |
+| Bottom-decile annualised | 11.2% | **10.1%** |
+| Decile spread | 5.0% | **7.1%** |
+
+And yet the **5-name** backtest Sharpe fell from 0.54 to 0.37, with calendar
+years swinging wildly (2014: +34.8% → +8.4%; 2024: +10.0% → +27.2%). At n ≥ 10
+the two versions agree closely (0.55 vs 0.56 at n=10, 0.63 vs 0.60 at n=30).
+
+The divergence is confined to the most concentrated portfolios, which is
+exactly where idiosyncratic noise dominates. The conclusion is not that one
+alignment is better for 5 names — it is that **the 5-name Sharpe is not a
+stable statistic.** A defensible implementation detail moves it by ~0.17, and
+the shuffle test produced Sharpes of 0.20 / 0.00 / −0.09 across three random
+seeds. Treat the headline Sharpe as carrying an uncertainty band of roughly
+±0.2, which swamps the point estimate. The decile spread and the IC t-stats
+are the numbers to trust.
 
 ### Concentration
 

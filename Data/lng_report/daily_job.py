@@ -45,7 +45,7 @@ def _run_settlements(dry_run):
     from Data.lng_report import daily_market_data_reporting
 
     daily_market_data_reporting.main(
-        sending_to=daily_market_data_reporting.DEFAULT_RECIPIENTS,
+        sending_to=  daily_market_data_reporting.DEFAULT_RECIPIENTS,
         dry_run=dry_run,
     )
 
@@ -64,7 +64,8 @@ def _run_products(dry_run):
 def _run_report(dry_run):
     from Data.lng_report import report
 
-    report.main(sending_to=report.DEFAULT_RECIPIENTS, send=not dry_run)
+    report.main(sending_to=  report.DEFAULT_RECIPIENTS
+                , send=not dry_run)
 
 
 # Order matters: the two tables are cheap and are what the desk reads first
@@ -107,7 +108,7 @@ def run_daily_job(only=None, dry_run=False):
     return failures
 
 
-def main():
+def     main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", choices=[name for name, _ in TASKS], default=None,

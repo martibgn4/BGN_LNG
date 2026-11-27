@@ -137,7 +137,8 @@ COLUMNS = [
 # The Baltic LNG freight routes settle on Bloomberg like the energy curves, but
 # only run to Dec-29, so everything past that is blank -- nothing is quoted there.
 BBG_COMMODITIES = {
-    "TTF": "TTF", "Brent": "Brent", "Henry Hub": "HH",
+    "TTF": "TTF", "TTF_USD": "TFU",
+    "Brent": "Brent", "Henry Hub": "HH",
     "BLNG1": "BLNG1", "BLNG2": "BLNG2", "BLNG3": "BLNG3",
 }
 
@@ -439,20 +440,6 @@ def build_market_table(today=None):
     as_of["Baltic"] = as_of.get("BLNG1")
 
     _collect("JKM", lambda: jkm_settlements(months), columns, as_of)
-
-    # TTF_USD is derived rather than pulled: the EUR/MWh settlement converted at
-    # the EUR/USD forward for that same delivery month, so the USD curve carries
-    # the FX term structure rather than a single spot rate. The FX is taken on
-    # TTF's own settlement date, so the two legs come from the same close and
-    # re-running later in the day cannot move the column.
-    try:
-        fx, as_of["EUR/USD"] = eurusd_forward_curve(
-            months, pricing_date=today, settlement_date=as_of.get("TTF"))
-        columns["TTF_USD"] = columns["TTF"] / MMBTU_PER_MWH * fx
-    except Exception as exc:
-        print(f"TTF_USD skipped, EUR/USD curve unavailable: {exc!r}")
-        columns["TTF_USD"] = pd.Series(dtype=float)
-        as_of["EUR/USD"] = None
 
     try:
         token = spark_access_token()

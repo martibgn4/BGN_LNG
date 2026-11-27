@@ -1514,6 +1514,8 @@ and the Nordpool quality rule scoped to one series (widening is open). Merged; t
   oil-equivalent at 5.8 MMBtu/bbl) with $/MMBtu and the exchange quote alongside; spreads grouped by unit; power in EUR/MWh
   (GB from GBP); fuel switching split into thermal and electric EUR/MWh tables; counts in their own tables. Every chart axis
   carries a name and unit.
+- **Presentation (2026-10-23):** charts are interactive Plotly (hover values, zoom, legend toggles); plotly.js is embedded
+  once so the file works offline (~6 MB). Tables size to their content.
 - **ASSUMED (to confirm):** freight model (174k m3, 3.5 m MMBtu delivered, round trips 26 / 50 days, flat voyage and regas costs),
   JKM expiry on the 15th of M-1 and Brent on the last business day of M-2, efficiencies gas 45 % / coal 38 %, storage target 90 %.
 - **Refresh (user-authorised 2026-10-23):** `scripts/refresh_market_data.py` tops up curves, every stored `known` registry
@@ -1523,3 +1525,172 @@ and the Nordpool quality rule scoped to one series (widening is open). Merged; t
   table but not in that day's total). First run: curves to the 22 Oct settle, 412 series (382 advanced, 0 failed), 13,037
   cargoes. A first pass wrote quarter/season/year contracts and a 23 Oct intraday TTF row; both were stripped from the parts
   written in that pass before anything read them. Spark freight/basis are not in this store; the Gassco sheet is manual.
+
+### D-073 · 2026-10-26 · Morning brief: Asian LNG importers and an "Inflation & fixed income" section (operational)
+- **User request:** add Chinese LNG imports to "Global LNG & freight"; add a section with US / euro-area / Japan 2Y, 10Y and
+  30Y yields and inflation history and forecasts.
+- **Discovery (read-only reference checks, 2026-10-26):** `AHOYIMCN` (China, AHOY daily net imports; `AHOYIMCH/CI` do not
+  exist), plus `AHOYIMJP/KR/TW/IN`; yields `USGG2YR/10YR/30YR`, `GDBR2/10/30` (Bunds as the euro benchmark), `GJGB2/10/30`;
+  policy `FDTR`, `EUORDEPO`, `BOJDTR`; CPI `CPI YOY`, `CPI XYOY`, `ECCPEMUY`, `CPEXEMUY`, `JNCPIYOY`, `JNCPIXFF`; consensus
+  `ECPIUS/ECPIEU/ECPIJP 26..28`; market-implied `USGGBE02/05/10`, `JYGGBE10`, `FWISUS55`, `FWISEU55`, `USSWIT1/2`,
+  `EUSWI1/2`. Empty or absent (not registered): JPY inflation swaps, `FWISJY55`, `ECPIJN..`.
+- **Registry:** five importers in `bloomberg_lng.yaml`; 37 rates/inflation series in the new `bloomberg_macro.yaml`
+  (publication lags ASSUMED and labelled). Not used by any research feature.
+- **Pull (user-authorised):** `refresh_market_data.py --new-prefix ...` (new option: backfills only known series under the
+  given prefixes from `history_from`): 42 new series, 90,828 rows, 0 failures. Later runs top them up with the rest.
+- **Brief:** China/Japan/Korea/Taiwan/India rows in the LNG flow table (GWh/d) and an Asian-importers chart; new section with
+  a yields table (%, changes in bp), curve slopes (bp), policy rates, an inflation table (realised, consensus with 1-month
+  revision, swaps, 5y5y, breakevens, all %), and charts for yields + policy, curves vs 1m/1y ago, CPI with consensus and the
+  1Y swap, market-implied inflation, and consensus revisions over time.
+
+### D-074 · 2026-10-26 · Morning brief: "Positioning: Commitments of Traders" section (operational)
+- **User request:** a COT section for TTF, Brent and Henry Hub, pulling the data.
+- **Identifiers:** reused from IntradayPrice_forecaster (`//blp/instruments` + reference check 2026-10-23): CFTC disaggregated
+  NYMEX NG (`CFCDO*`, OI `NYMONOIN`), ICE Futures Europe Brent COT (`ICCBB*`), ICE Endex MiFID II TTF report (`IU60*`, MWh, no
+  OI ticker). 26 series in `configs/sources/bloomberg_cot.yaml`; release lags ASSUMED from the published calendars (HH/Brent
+  as-of Tue, out Fri; TTF as-of Fri, out Wed). Backfilled with `refresh_market_data.py --new-prefix cot.`: 18,958 rows, 0 failures.
+- **Section:** cross-market fund positioning in % of open interest (1w/4w change, 3-year z and percentile, gross long/short,
+  commercials); native tables (contracts; TTF in TWh); charts of fund net vs prompt price, net by trader role, and fund gross
+  long/short. TTF OI = sum of category longs. Insight fires only at |z| >= 1.5 or a 3-year percentile <= 5 / >= 95, worded as
+  crowding context: IntradayPrice_forecaster D-021..D-024 found no 1-day / 1-week predictability from positioning.
+- **Freshness:** per-family age limits (COT 8/10 business days, CPI 35) replace the daily 2-day rule for weekly/monthly data.
+
+### D-075 · 2026-10-26 · Morning brief: "Liquefaction capacity" section from S&P Global LNG Analytics (operational)
+- **User request:** current and upcoming liquefaction capacity (mtpa) by country and project, from the Platts data behind the
+  user's Excel add-in workbook (`PlattsGetData("Global LNG Analytics Plus","Liquefaction-Trains",...)`).
+- **Data:** `data/liquefaction.py` + `scripts/pull_liquefaction.py`. `--api` uses `spgci`
+  `LNGGlobalAnalytics.get_assets_contracts_liquefaction_trains` (+ projects for market/basin) with credentials from the
+  environment ONLY (`SPGCI_USERNAME`, `SPGCI_PASSWORD`, optional `SPGCI_APPKEY`); they were not set on 2026-10-26, so the first
+  snapshot came from the workbook's cached values (`--from-workbook`, values only, no macro): 824 trains, 812 with capacity,
+  records modified up to 2026-10-22. Snapshots append to the git-ignored `data/live/side/liquefaction_trains.parquet`.
+  `run_morning_brief.py` snapshots via the API when the credentials exist.
+- **Definitions (in the section text):** operating = started on the chosen basis and not offline; firm = Under Construction,
+  Commissioning, FID Reached; pre-FID = Proposed; Stalled/Speculative/Canceled/Construction Suspended excluded. Basis = S&P
+  estimated start (default) or operator-announced; offline with no date uses the status-change date. Nameplate only (the 2026
+  Qatar outage is not in capacity). Source gap: Brunei LNG has no supplyMarket; filled from the project name.
+- **First read (2026-10-26):** 502 mtpa operating; firm +62 mtpa in 12 months, +117 in 24, +229 to end-2030 (731 mtpa); US 106 ->
+  222 mtpa; S&P dates later than announced (2027: 30 vs 78 mtpa), North Field East T1-T4 slipped 13-27 months.
+- **Security note (reported to the user):** `Data/lng_report/platts.py` carries a plaintext S&P password as an environment-variable
+  fallback; not used here.
+
+### D-076 · 2026-10-26 · Liquefaction: available capacity under the Strait of Hormuz disruption
+- **User correction:** the 77.4 mtpa of Qatar that D-075 showed as operating is not reaching the market.
+- **Evidence (AHOY, stored):** Qatari exports ~80 mtpa annualised to 2026-03-03, zero from 2026-03-04, 5-16 mtpa since (11.9 over
+  the last 30 days). UAE (Das Island, inside Hormuz) fell from ~5 to 0.7 in March, partial since (3.7 last 30 days). Oman
+  (Qalhat, outside Hormuz) unchanged at ~12. New series `lng.uae.exports_t_per_d` (AHOYEXAE), `lng.oman.exports_t_per_d`
+  (AHOYEXOM), reference-checked and backfilled 2026-10-26.
+- **Rule (`configs/brief.yaml liquefaction.disruptions`, `brief/liquefaction.disruption_overlay`):** for an affected country,
+  available = completed months' mean exports annualised, capped at nameplate; the current month and beyond use the trailing
+  30-day rate, held flat while `end` is null (stated scenario: the disruption persists; Qatar's North Field East additions add
+  nothing available until it ends); nameplate again from `end`. The start month blends pre-disruption days at nameplate.
+- **Brief:** "Available now" 434 mtpa vs 502 nameplate (KPIs, country table, insight); the timeline stacks available capacity
+  with nameplate drawn as lines; upcoming Qatari trains flagged "Strait of Hormuz: shut"; a box states the disruption with the
+  numbers. Test `test_disruption_overlay_caps_capacity_at_observed_exports`.
+
+### D-077 · 2026-10-26 · Weather through BSRCH COMDTY:WEATHER (no Excel); daily snapshot switched
+- **User request:** refresh the weather (HDD) every day through BSRCH, using the attached Bloomberg_WeatherData_EFOR workbook.
+- **Finding:** BSRCH `COMDTY:WEATHER` (provider WSI) serves the same data as BQL `weather()` (D-042) from the Python API. Checked
+  on the ECMWF ensemble-mean run of 2026-10-22: HDD for DE, NWE, CEE, SEE and EEE identical to the stored BQL values on every
+  common day (max abs diff 0.0; EEE after using location-local days), DE observed HDD identical 2026-10-05..18. Codes: country
+  ISO codes; regions NWE, CEE (= BQL CENTRAL EUROPE), EEE (EASTERN), SEE (SOUTHEAST). Archive back to at least 2025-06.
+- **Code:** `data/weather_bsrch.py` (parsers; rows in the BQL convention, same series ids/models, `source=bloomberg_bsrch_weather`),
+  `pipelines/bsrch_weather.py` (`pull_forecasts`, `pull_actuals`, `daily`: every run of the last 7 days not stored yet, plus
+  actuals). Always request an explicit `publication_date` (00Z run): without it BSRCH returned an incomplete newest run (5 days).
+  `location_time=true` so the day is the location's local date. ~39 s per run (84 requests: 12 locations x 7 model types).
+- **Ops:** `run_daily_snapshot.py` now pulls weather through BSRCH by default (`--weather-source bql` keeps the old route);
+  `run_morning_brief.py` runs the same step after the market refresh. Gaps filled: runs 2025-07-20..27 and 2026-10-24..25;
+  every daily run from 2025-01-01 to 2026-10-26 is now stored. Tests `tests/unit/weather/test_weather_bsrch.py`.
+
+### D-078 · 2026-10-26 · Morning brief: "Options activity" section (operational)
+- **User request:** total options traded volume (calls, puts, calls + puts) over time, as `=BDH("FJSA Comdty",
+  "AGGREGATE_CALL_VOL, AGGREGATE_PUT_VOL",...)`, pulled through the Python API.
+- **Data (`configs/sources/bloomberg_options.yaml`):** aggregate call/put volume and open interest across all strikes and
+  expiries, FJSA Comdty (TTF, ICE Endex; from 2020-12) and COA Comdty (Brent, ICE; from 2015). Fields must be lower-case for the
+  adapter. NGA (Henry Hub) answers but with ~2-7k lots/day, far below the NYMEX gas options complex: not registered. A day's
+  value is intraday until the exchange's end-of-day report, so it counts as published the next business morning (ASSUMED).
+  Backfilled 2026-10-26 (TTF 1,433-1,525 rows per series, Brent ~3,045); `refresh_market_data.py` tops them up daily.
+- **Section:** last-session table (lots; vs 20-day average; 1-year percentile of 20-day activity; put/call by volume for the
+  day and 20 days, and by open interest), daily stacked call/put volume with the 20-day average (1y), and put/call ratios (3y).
+  An insight fires on unusual activity (|vs 20d| >= 40 % or percentile >= 90) or skew (20-day put/call <= 0.6 or >= 1.6).
+
+### D-079 · 2026-10-28 · Morning brief: "JKM MOC flow (Platts)" section (operational)
+- **User request:** the two Platts JKM MOC charts of the desk report (`Data/lng_report/report.py`, last two plots:
+  `platts.plot_net_history` cumulative and `plot_net_heatmap`) in the morning brief.
+- **Data (`configs/sources/platts_moc.yaml`, `data/jkm_moc.py`):** spgci `EWindowMarketData.get_botes("Asia LNG Derivative",
+  consummated, paginate=True)`: 13,488 trades, 2020-07-16 .. 2026-10-28, ~16 s. The desk report reads page 1 only (~1,000
+  trades, ~47 sessions); the brief stores the full tape in `data/live/side/jkm_moc_trades.parquet` (replaced each pull) and
+  filters `update_time <= as_of`. `scripts/pull_jkm_moc.py`; `run_morning_brief.py` runs it after the refresh, with the desk
+  report's S&P login (`--desk-credentials`) when SPGCI_USERNAME/SPGCI_PASSWORD are not set.
+- **Section (after Options activity):** cumulative net lots per counterparty over the last 45 sessions, top 10 names by gross
+  lots plus OTHER (right axis in cargo equivalents, 340 lots/cargo), and a counterparty x session net-lots grid for the last 10
+  sessions (top 15 by |net|, ordered by window net, window total on the right). Plotly, the brief's light style. Differences to
+  the desk charts: only the two JKM outright products count (the desk's `contract=None` would also include 84 rows of
+  "Platts LNG Derivatives"); the window is fixed in sessions (`configs/brief.yaml moc`) rather than set by page 1 of the API.
+  Freshness row "Platts JKM MOC tape". Test `test_moc_flow_nets_outrights_and_balances_to_zero`.
+
+### D-080 · 2026-11-20 · Morning brief: "Power Mix Generation" section (operational)
+- **User request:** bring the PowerFundamentalsModels/power_stack work and data into the morning brief: reaction of the main
+  power prices and its probable cause; wind and solar output and capacity, realised and forecast; the same for French
+  nuclear; thermal-fleet availability in Germany and France; anything else relevant.
+- **New data:**
+  - EEX DE/FR base/peak futures, week/month/quarter/year, specific contracts only (`configs/sources/eex_power.yaml`,
+    `data/power_forwards.py`, `scripts/pull_power_forwards.py` → `data/live/side/power_forwards.parquet`). Roots from the
+    power_stack discovery (2026-11-17), every ticker reference-checked (EEX, contract size, last trade in delivery).
+  - EUA December contracts (MOZyy, ICE Endex) in the same table, so the gas-plant cost uses the EUA of the delivery year
+    and the same trade date. The store's `price.eua.front_eur_t` trails power by a session (registry rule).
+  - SMARD hourly DE-LU/FR day-ahead and German generation by fuel (`configs/sources/smard.yaml`, `data/smard.py`,
+    `scripts/pull_smard.py` → `side/smard_hourly.parquet`; public; overwrites with SMARD's latest values).
+  - `power.fr.load_act_mw` (LD1CFR ACT 24AV Index, reference-checked 2026-11-20), backfilled from 2020.
+  - `run_morning_brief.py` runs both pulls after the market refresh.
+- **Data finding:** Bloomberg dates the EPEX day-ahead indices (LPXBHRBS, PWNXFRAV, …) by AUCTION day, so the store's day D
+  holds delivery D+1. Checked day by day against SMARD hourly means, 9-20 Nov 2026, DE and FR. Generation actuals are dated
+  by delivery day. Both power tables now show delivery days (`analytics.to_delivery_day`).
+  - The same holds for every market in the "Power & fuel switching" table:
+    - NL and BE also match SMARD exactly once shifted (correlation 1.000, vs 0.63-0.77 unshifted).
+    - PL correlates 0.98: its store series is in PLN, SMARD's in EUR.
+    - In all nine markets, including IT, ES, Nordpool and GB, the cheapest store day is Saturday, i.e. Sunday delivery.
+  - That table now has a "Delivery day" column; GB is converted at the auction day's EURGBP.
+  - The freshness row reads "Day-ahead power (auction date)".
+  - A first attribution fit on the misaligned dates gave R² 0.58 for Germany; after the shift it gives 0.89.
+- **Section contents:**
+  - Day-ahead table by delivery day.
+  - Probable cause of the latest day-ahead move: OLS of the daily base price on residual load, the gas-plant cost of the gas
+    traded the day before, weekend flags and (FR) nuclear available, last 120 delivery days. Contributions = coefficient ×
+    change. For days without published actuals, the EFOR run issued before the auction is used, for both days of the
+    comparison. A sentence says when the fit does not explain the move.
+  - EEX forward board with fixed-contract changes, and gas-plant cost for the same period. Fuel pass-through β = no-intercept
+    slope of daily power changes on cost changes over the last 250 trade dates; the day's move is split into gas, CO2 and
+    power-specific parts.
+  - Hourly price shape and German hourly mix (SMARD).
+  - Wind/solar: BNEF year-end capacity, interpolated and then extrapolated at the last year's pace; 5-year load-factor normal
+    × today's capacity; EFOR next 7 days and week 2, with the revision vs the previous run.
+  - French nuclear: availability = 63.0 GW (ASSUMED, as power.yaml) − REMIT unavailable. Output + outages peaked at 63.8 GW
+    over the last year, which supports the constant. Shows the latest plan vs the plan a week earlier, and a monthly table
+    vs last year.
+  - Thermal availability: DE installed GW from the BNetzA Kraftwerksliste via power_stack `fleet_on`; REMIT covers units
+    ≥ 100 MW only, so availability is an upper bound. FR non-nuclear shows outages only.
+  - Daily generation mix, and German gas burn for power at the brief's 45 % efficiency.
+  - power_stack fair value: Cal re-evaluated at today's TTF Cal and EUA Dec through the model's own sensitivity grid.
+  - Up to 4 headline insights; 5 freshness rows.
+  - The section fails soft: an error box replaces it, and the rest of the brief still builds.
+- **Not a forecast:** the attribution and pass-through are linear descriptions of the recent past. The stack-model gap is
+  risk premium plus model error (the model under-prices evenings).
+- Tests: `tests/unit/brief/test_power_mix.py` (16, synthetic only).
+
+### D-081 · 2026-11-20 · Morning brief: headline prices in $/MMBtu; FX carried to the latest settle day (operational)
+- **User request:** every price in the Headlines in USD/MMBtu, not EUR/MWh.
+- **Change:**
+  - The headline tiles (TTF, JKM, Henry Hub, NBP, Brent oil-equivalent) show the prompt in $/MMBtu, with fixed-contract
+    d/d and w/w changes in $/MMBtu (`price_board` adds `chg_*_usd`, `z_1w_usd`, `pct_1y_usd`).
+  - The gas and oil headline lines (TTF, JKM, summer-winter spread, fuel-switching gas prices) are in $/MMBtu too.
+  - Power prices and power margins (day-ahead, EEX forwards, clean spark/dark) stay in EUR/MWh: a $/MMBtu figure for
+    electricity would mislead.
+  - The sections below the headlines keep their units.
+- **Bug fixed on the way:**
+  - The store publishes EURUSD/EURGBP the next business day (registry rule), so the latest settle day had no FX print.
+    `fx_series` reindexed without filling NaN, so every converted price of that day was NaN, and the board fell back to the
+    day before.
+  - Effects: the "Last $/MMBtu" column was a day stale, non-EUR hubs (NBP, JKM, HH, Brent) were a day stale in EUR/MWh,
+    and USD changes compared a different pair of days. For example, TTF read +3.61 EUR/MWh d/d but −1.52 $/MMBtu.
+  - `fx_series` now carries the last print forward for at most 3 dates (as the fuel-switching section already did).
+  - Test `test_fx_is_carried_to_the_latest_settle_day_so_conversions_do_not_go_stale`.

@@ -103,6 +103,19 @@ def _table(headers: list[str], rows: list[list[str]], aligns: list[str] | None =
     )
 
 
+def _span_label(perf: dict) -> str:
+    """Elapsed calendar span, so a count of daily marks is not read as weeks."""
+    start, end = perf.get("inception"), perf.get("asof")
+    if start is None or end is None:
+        return ""
+    days = (pd.Timestamp(end) - pd.Timestamp(start)).days
+    if days < 14:
+        return f"over {days}d"
+    if days < 120:
+        return f"over {days/7:.0f}w"
+    return f"over {days/30.44:.1f}m"
+
+
 def _panel(title: str, body: str, subtitle: str = "") -> str:
     sub = (
         f'<div style="font-size:12px;color:#8B949E;margin-bottom:10px;">{subtitle}</div>'
@@ -116,6 +129,80 @@ def _panel(title: str, body: str, subtitle: str = "") -> str:
     )
 
 
+def equity_curve_svg(hist: pd.DataFrame, width: int = 1100, height: int = 240) -> str:
+    """Inline SVG of portfolio NAV against the benchmark.
+
+    Drawn by hand rather than with a plotting library so the report stays a
+    single self-contained file that opens anywhere, with no CDN dependency.
+    """
+    if hist is None or hist.empty or len(hist) < 2:
+        return (f'<div style="color:#8B949E;font-size:13px;">'
+                f'Equity curve appears once there are at least two weekly marks.</div>')
+
+    d = hist.dropna(subset=["nav"]).sort_values("date")
+    xs = pd.to_datetime(d["date"]).map(pd.Timestamp.toordinal).to_numpy(dtype=float)
+    series = [("Portfolio", d["nav"].to_numpy(dtype=float), GREEN)]
+    if "bench_nav" in d.columns and d["bench_nav"].notna().sum() >= 2:
+        series.append(("Benchmark", d["bench_nav"].to_numpy(dtype=float), "#8B949E"))
+
+    pad_l, pad_r, pad_t, pad_b = 62, 12, 12, 26
+    all_y = np.concatenate([s[1][np.isfinite(s[1])] for s in series])
+    y_lo, y_hi = float(np.nanmin(all_y)), float(np.nanmax(all_y))
+    if y_hi <= y_lo:
+        y_hi = y_lo * 1.01 + 1
+    span = y_hi - y_lo
+    y_lo -= span * 0.08
+    y_hi += span * 0.08
+    x_lo, x_hi = xs.min(), xs.max()
+
+    def px(x):
+        return pad_l + (x - x_lo) / max(x_hi - x_lo, 1e-9) * (width - pad_l - pad_r)
+
+    def py(y):
+        return pad_t + (y_hi - y) / max(y_hi - y_lo, 1e-9) * (height - pad_t - pad_b)
+
+    parts = [f'<svg viewBox="0 0 {width} {height}" width="100%" '
+             f'style="display:block;overflow:visible;" role="img" '
+             f'aria-label="Portfolio net asset value against benchmark since inception">']
+
+    # horizontal gridlines + y labels
+    for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
+        yv = y_lo + frac * (y_hi - y_lo)
+        y = py(yv)
+        parts.append(f'<line x1="{pad_l}" y1="{y:.1f}" x2="{width-pad_r}" y2="{y:.1f}" '
+                     f'stroke="{BORDER}" stroke-width="1" opacity="0.5"/>')
+        parts.append(f'<text x="{pad_l-8}" y="{y+4:.1f}" text-anchor="end" '
+                     f'fill="#6E7681" font-size="11">{yv/1000:,.0f}k</text>')
+
+    # starting-capital reference line
+    if "starting_capital" in d.columns and d["starting_capital"].notna().any():
+        cap = float(d["starting_capital"].dropna().iloc[0])
+        if y_lo < cap < y_hi:
+            y = py(cap)
+            parts.append(f'<line x1="{pad_l}" y1="{y:.1f}" x2="{width-pad_r}" y2="{y:.1f}" '
+                         f'stroke="{AMBER}" stroke-width="1" stroke-dasharray="4 3" opacity="0.8"/>')
+
+    for label, ys, colour in series:
+        pts = " ".join(f"{px(x):.1f},{py(y):.1f}" for x, y in zip(xs, ys) if np.isfinite(y))
+        if not pts:
+            continue
+        parts.append(f'<polyline points="{pts}" fill="none" stroke="{colour}" '
+                     f'stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>')
+
+    # date labels at each end
+    parts.append(f'<text x="{pad_l}" y="{height-6}" fill="#6E7681" font-size="11">'
+                 f'{pd.Timestamp(d["date"].iloc[0]):%d-%b-%y}</text>')
+    parts.append(f'<text x="{width-pad_r}" y="{height-6}" text-anchor="end" '
+                 f'fill="#6E7681" font-size="11">{pd.Timestamp(d["date"].iloc[-1]):%d-%b-%y}</text>')
+    parts.append("</svg>")
+
+    legend = " &nbsp; ".join(
+        f'<span style="color:{c};">&#9644;</span> <span style="color:#8B949E;">{lab}</span>'
+        for lab, _, c in series
+    )
+    return "".join(parts) + f'<div style="font-size:11px;margin-top:6px;">{legend}</div>'
+
+
 def build_report(
     book: pd.DataFrame,
     asof: dt.date,
@@ -124,9 +211,37 @@ def build_report(
     track_record: pd.DataFrame | None = None,
     universe_size: int | None = None,
     notes: list[str] | None = None,
+    portfolio: pd.DataFrame | None = None,
+    nav_history: pd.DataFrame | None = None,
+    live_perf: dict | None = None,
+    orders: pd.DataFrame | None = None,
+    rebalance_history: pd.DataFrame | None = None,
+    weekly_holdings: pd.DataFrame | None = None,
+    valued_at: dt.date | None = None,
 ) -> str:
     """Render the weekly report to an HTML string."""
     asof_s = pd.Timestamp(asof).strftime("%d-%b-%Y")
+    valued_s = (
+        f" &nbsp;&middot;&nbsp; valued {pd.Timestamp(valued_at):%d-%b-%Y}"
+        if valued_at is not None and pd.Timestamp(valued_at) != pd.Timestamp(asof) else ""
+    )
+
+    # Describe the sizing rule actually in force rather than hard-coding one.
+    tw_col = "target_weight" if "target_weight" in book.columns else "weight"
+    weighting_label = "inverse-vol weighted"
+    if tw_col in book.columns and len(book) > 1:
+        spread = pd.to_numeric(book[tw_col], errors="coerce")
+        if spread.notna().all() and (spread.max() - spread.min()) < 1e-6:
+            weighting_label = "equally weighted"
+
+    # The picks and factor-attribution panels require a *scored* book. The
+    # daily revaluation job has only holdings -- rendering those panels from
+    # positions would show a "picks" table with empty scores, which reads as
+    # broken rather than as absent.
+    has_scores = (
+        book is not None and not book.empty
+        and "score" in book.columns and book["score"].notna().any()
+    )
 
     # ---------------- picks table ----------------------------------------
     prev_secs = set(previous_book["security"]) if previous_book is not None and not previous_book.empty else set()
@@ -148,8 +263,10 @@ def build_report(
         rows.append([
             f'<b style="font-size:14px;">{ticker}</b>{badge}<br>'
             f'<span style="color:#8B949E;font-size:11px;">{name}</span>',
-            html.escape(str(r.get(SECTOR_COL, "&mdash;"))),
-            f'<b>{_pct(r.get("weight"), 1)}</b>',
+            html.escape(str(r.get(SECTOR_COL, "") or "—")),
+            # target_weight when the caller sized the book itself (the live
+            # ledger does), falling back to weight for backtest-shaped callers.
+            f'<b>{_pct(r.get("target_weight", r.get("weight")), 1)}</b>',
             _num(r.get("score"), 3),
             _pct(r.get("vol_60"), 1),
             _num(r.get("beta"), 2),
@@ -161,25 +278,21 @@ def build_report(
         ["left", "left", "right", "right", "right", "right", "left"],
     )
 
-    cash = float(book["cash_weight"].iloc[0]) if "cash_weight" in book.columns and len(book) else 0.0
-    vol_scalar = float(book["vol_scalar"].iloc[0]) if "vol_scalar" in book.columns and len(book) else 1.0
-    invested = float(book["weight"].sum()) if len(book) else 0.0
-
-    exposure = _table(
-        ["Metric", "Value"],
-        [
-            ["Invested", f'<b>{_pct(invested,1)}</b>'],
-            ["Cash", f'<span style="color:{AMBER};">{_pct(cash,1)}</span>'],
-            ["Vol-target scalar", _num(vol_scalar)],
-            ["Positions", str(len(book))],
-            ["Universe screened", str(universe_size) if universe_size else "&mdash;"],
-            ["Weighted beta",
-             _num(float((book["weight"] * pd.to_numeric(book.get("beta"), errors="coerce")).sum() / max(invested, 1e-9)))],
-            ["Weighted vol 60d",
-             _pct(float((book["weight"] * pd.to_numeric(book.get("vol_60"), errors="coerce")).sum() / max(invested, 1e-9)), 1)],
-        ],
-        ["left", "right"],
-    )
+    # Characteristics of the selection itself, weighted by target allocation.
+    # Only meaningful for a scored book; the daily job passes holdings only.
+    if has_scores:
+        tw = pd.to_numeric(
+            book["target_weight"] if "target_weight" in book.columns else book.get("weight"),
+            errors="coerce",
+        ).fillna(0.0)
+        denom = max(float(tw.sum()), 1e-9)
+        picks += (
+            f'<div style="font-size:12px;color:#8B949E;margin-top:10px;">'
+            f'{len(book)} names from {universe_size or "&mdash;"} screened &nbsp;&middot;&nbsp; '
+            f'weighted beta {_num(float((tw * pd.to_numeric(book.get("beta"), errors="coerce")).sum() / denom))}'
+            f' &nbsp;&middot;&nbsp; weighted 60d vol '
+            f'{_pct(float((tw * pd.to_numeric(book.get("vol_60"), errors="coerce")).sum() / denom), 1)}</div>'
+        )
 
     # ---------------- changes vs last week --------------------------------
     changes_html = ""
@@ -284,6 +397,213 @@ def build_report(
             "Realised out-of-sample results, most recent first.",
         )
 
+    # ---------------- live portfolio --------------------------------------
+    live_html = ""
+    if live_perf:
+        p = live_perf
+        tot, bench = p.get("total_return"), p.get("bench_return")
+        headline = (
+            f'<div style="display:flex;gap:28px;flex-wrap:wrap;align-items:baseline;margin-bottom:14px;">'
+            f'<div><div style="font-size:11px;color:#8B949E;text-transform:uppercase;'
+            f'letter-spacing:0.5px;">Net asset value</div>'
+            f'<div style="font-size:30px;font-weight:600;">${p.get("nav", 0):,.0f}</div></div>'
+            f'<div><div style="font-size:11px;color:#8B949E;text-transform:uppercase;'
+            f'letter-spacing:0.5px;">P&amp;L</div>'
+            f'<div style="font-size:24px;color:{_colour(p.get("pnl"))};">'
+            f'{p.get("pnl", 0):+,.0f} <span style="font-size:15px;">({_pct(tot)})</span></div></div>'
+            f'<div><div style="font-size:11px;color:#8B949E;text-transform:uppercase;'
+            f'letter-spacing:0.5px;">vs benchmark</div>'
+            f'<div style="font-size:24px;color:{_colour(p.get("excess_return"))};">'
+            f'{_pct(p.get("excess_return"))}</div></div>'
+            f'<div><div style="font-size:11px;color:#8B949E;text-transform:uppercase;'
+            f'letter-spacing:0.5px;">Marks recorded</div>'
+            f'<div style="font-size:24px;">{p.get("weeks", 0)}'
+            f'<span style="font-size:13px;color:#8B949E;"> &nbsp;{_span_label(p)}</span>'
+            f'</div></div>'
+            f"</div>"
+        )
+        rows = [
+            ["Starting capital", f'${p.get("starting_capital", 0):,.0f}'],
+            ["Benchmark return", _pct(bench)],
+            ["Trades to date", str(p.get("n_trades", 0))],
+            ["Costs paid", f'${p.get("total_costs", 0):,.2f}'],
+        ]
+        if "sharpe" in p:
+            rows += [
+                ["CAGR (realised)", _pct(p.get("cagr"))],
+                ["Volatility", _pct(p.get("ann_vol"))],
+                ["Sharpe", _num(p.get("sharpe"))],
+                ["Max drawdown", _pct(p.get("max_drawdown"))],
+                ["Weekly hit rate", _pct(p.get("hit_rate"))],
+            ]
+        elif p.get("note"):
+            rows.append(["Risk statistics", f'<span style="color:{AMBER};">{html.escape(p["note"])}</span>'])
+
+        curve = equity_curve_svg(nav_history) if nav_history is not None else ""
+        live_html = _panel(
+            "Live paper portfolio",
+            headline + curve + "<div style='margin-top:14px;'></div>"
+            + _table(["Metric", "Value"], rows, ["left", "right"]),
+            "Realised, out-of-sample. This is the only evidence that is not a backtest.",
+        )
+
+    # ---------------- holdings --------------------------------------------
+    holdings_html = ""
+    if portfolio is not None and not portfolio.empty:
+        hrows = []
+        for r in portfolio.sort_values("market_value", ascending=False).itertuples():
+            upl = getattr(r, "unrealised_pct", None)
+            hrows.append([
+                f'<b>{r.security.replace(" US Equity", "")}</b><br>'
+                f'<span style="color:#8B949E;font-size:11px;">{html.escape(str(r.name)[:34])}</span>',
+                f"{r.shares:,.0f}",
+                f"{getattr(r, 'avg_cost', float('nan')):,.2f}",
+                f"{getattr(r, 'price', float('nan')):,.2f}",
+                f"${r.market_value:,.0f}",
+                _pct(getattr(r, "weight", None), 1),
+                f'<span style="color:{_colour(upl)};">{_pct(upl)}</span>',
+            ])
+        holdings_html = _panel(
+            "Current holdings",
+            _table(["Name", "Shares", "Avg cost", "Last", "Value", "Weight", "Unrealised"],
+                   hrows, ["left", "right", "right", "right", "right", "right", "right"]),
+            f"Marked at {pd.Timestamp(valued_at or asof):%d-%b-%Y}.",
+        )
+
+    # ---------------- Monday order list -----------------------------------
+    orders_html = ""
+    if orders is not None:
+        if orders.empty:
+            orders_html = _panel(
+                "Monday order list",
+                f'<div style="color:{GREEN};font-size:14px;">No trades. '
+                f'The book already matches this week&rsquo;s picks.</div>',
+                "A quiet week is a good week -- turnover is the largest controllable cost.",
+            )
+        else:
+            orows = []
+            for o in orders.sort_values(["side", "security"]).itertuples():
+                colour = GREEN if o.side == "BUY" else RED
+                orows.append([
+                    f'<span style="color:{colour};font-weight:600;">{o.side}</span>',
+                    f'<b>{o.security.replace(" US Equity", "")}</b>',
+                    html.escape(str(o.name)[:30]),
+                    f"{o.shares:,.0f}",
+                    f"{o.price:,.2f}",
+                    f"${o.gross_value:,.0f}",
+                    f'<span style="color:#8B949E;font-size:11px;">{o.reason}</span>',
+                ])
+            total = orders["gross_value"].sum()
+            cost = orders["cost"].sum()
+            orders_html = _panel(
+                "Monday order list",
+                _table(["Action", "Ticker", "Name", "Shares", "Ref price", "Value", "Why"],
+                       orows, ["left", "left", "left", "right", "right", "right", "left"])
+                + f'<div style="margin-top:10px;font-size:12px;color:#8B949E;">'
+                  f'Traded value ${total:,.0f} &nbsp;&middot;&nbsp; estimated cost ${cost:,.2f}. '
+                  f'Reference prices are Friday&rsquo;s close; work these at Monday&rsquo;s open.</div>',
+                "EXIT / ENTRY are rank changes; TRIM / TOPUP are drift-band corrections.",
+            )
+
+    # ---------------- daily P&L ------------------------------------------
+    daily_html = ""
+    if nav_history is not None and not nav_history.empty and "change_usd" in nav_history.columns:
+        d = nav_history.sort_values("date")
+        recent = d.dropna(subset=["change_usd"]).tail(15).iloc[::-1]
+        if not recent.empty:
+            drows = []
+            for r in recent.itertuples():
+                mark = getattr(r, "kind", "daily")
+                badge = (f'<span style="background:{BLUE};color:{BG};padding:1px 5px;'
+                         f'border-radius:3px;font-size:9px;font-weight:600;margin-left:6px;">'
+                         f'REBAL</span>') if mark == "rebalance" else ""
+                drows.append([
+                    f"{pd.Timestamp(r.date):%a %d-%b-%y}{badge}",
+                    f"${r.nav:,.2f}",
+                    f'<span style="color:{_colour(r.change_usd)};">{r.change_usd:+,.2f}</span>',
+                    f'<span style="color:{_colour(r.change_usd)};">'
+                    f'{_pct(getattr(r, "change_pct", None))}</span>',
+                    _pct(getattr(r, "bench_change_pct", None)),
+                    f'<span style="color:{_colour(getattr(r, "pnl_usd", None))};">'
+                    f'{getattr(r, "pnl_usd", float("nan")):+,.2f}</span>',
+                ])
+            extremes = ""
+            if live_perf and live_perf.get("best_day_usd") is not None:
+                extremes = (
+                    f'<div style="margin-top:10px;font-size:12px;color:#8B949E;">'
+                    f'Best mark <span style="color:{GREEN};">'
+                    f'{live_perf["best_day_usd"]:+,.2f}</span> &nbsp;&middot;&nbsp; '
+                    f'worst <span style="color:{RED};">{live_perf["worst_day_usd"]:+,.2f}</span>'
+                    f' &nbsp;&middot;&nbsp; {len(d)} marks recorded</div>'
+                )
+            daily_html = _panel(
+                "Daily valuation history",
+                _table(["Mark", "NAV", "Change ($)", "Change (%)", "Benchmark", "P&L to date"],
+                       drows, ["left", "right", "right", "right", "right", "right"]) + extremes,
+                "Most recent first. Holdings only change on the Friday marked REBAL; "
+                "every other row is the same book re-priced.",
+            )
+
+    # ---------------- rebalance history -----------------------------------
+    rebal_html = ""
+    if rebalance_history is not None and not rebalance_history.empty:
+        t = rebalance_history.sort_values("date", ascending=False)
+        weeks = []
+        for d8, g in t.groupby("date", sort=False):
+            buys = g[g["side"] == "BUY"]
+            sells = g[g["side"] == "SELL"]
+            def _fmt(sub, colour):
+                if sub.empty:
+                    return '<span style="color:#6E7681;">&mdash;</span>'
+                return ", ".join(
+                    f'<span style="color:{colour};">{r.security.replace(" US Equity","")}'
+                    f'<span style="color:#6E7681;font-size:10px;"> {r.reason.lower()}</span></span>'
+                    for r in sub.itertuples()
+                )
+            weeks.append([
+                f"{pd.Timestamp(d8):%d-%b-%y}",
+                _fmt(buys, GREEN),
+                _fmt(sells, RED),
+                f'${g["gross_value"].sum():,.0f}',
+                f'${g["cost"].sum():,.2f}',
+            ])
+        weeks = weeks[:20]
+        rebal_html = _panel(
+            "Rebalance history",
+            _table(["Week", "Bought", "Sold", "Traded", "Cost"], weeks,
+                   ["left", "left", "left", "right", "right"]),
+            f"{len(t)} trades across {t['date'].nunique()} rebalances, "
+            f"${t['cost'].sum():,.2f} in costs to date.",
+        )
+
+    # ---------------- holdings by week ------------------------------------
+    weekly_html = ""
+    if weekly_holdings is not None and not weekly_holdings.empty:
+        wrows = []
+        for r in weekly_holdings.sort_values("date", ascending=False).head(26).itertuples():
+            wrows.append([
+                f"{pd.Timestamp(r.date):%d-%b-%y}",
+                f'<span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;'
+                f'font-size:12px;">{html.escape(str(r.names))}</span>',
+                str(r.n),
+                f"${r.nav:,.0f}" if pd.notna(r.nav) else "&mdash;",
+            ])
+        weekly_html = _panel(
+            "Portfolio composition by week",
+            _table(["Week of", "Holdings", "N", "NAV"], wrows,
+                   ["left", "left", "right", "right"]),
+            "What the book contained at each weekly rebalance.",
+        )
+
+    picks_panel = (
+        _panel("Next week's picks", picks,
+               "Ranked by walk-forward composite score, selected from the "
+               "point-in-time index members.")
+        if has_scores else ""
+    )
+    if not has_scores:
+        attribution = ""
+
     notes_html = ""
     if notes:
         items = "".join(f"<li style='margin-bottom:5px;'>{html.escape(n)}</li>" for n in notes)
@@ -301,12 +621,17 @@ def build_report(
 <body>
   <h1>US Equity &mdash; Weekly Picks</h1>
   <div style="color:#8B949E;font-size:13px;margin-bottom:20px;">
-    Rebalance {asof_s} &nbsp;&middot;&nbsp; S&amp;P 500 universe &nbsp;&middot;&nbsp;
-    long-only, inverse-vol weighted &nbsp;&middot;&nbsp; generated {dt.datetime.now():%d-%b-%Y %H:%M}
+    Rebalance {asof_s}{valued_s} &nbsp;&middot;&nbsp; S&amp;P 500 universe &nbsp;&middot;&nbsp;
+    long-only, {weighting_label} &nbsp;&middot;&nbsp; generated {dt.datetime.now():%d-%b-%Y %H:%M}
   </div>
-  {_panel("This week's book", picks, "Ranked by walk-forward composite score. Weights are inverse-volatility, capped, and scaled to the volatility target.")}
-  {_panel("Exposure", exposure)}
+  {live_html}
+  {holdings_html}
+  {daily_html}
+  {orders_html}
+  {picks_panel}
   {changes_html}
+  {weekly_html}
+  {rebal_html}
   {attribution}
   {perf_html}
   {tr_html}

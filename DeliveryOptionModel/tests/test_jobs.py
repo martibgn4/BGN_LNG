@@ -611,3 +611,64 @@ def test_trades_carry_per_leg_deltas_and_vegas(tmp_path):
     summary = price_job.trades_summary(res["trades"])
     assert "option_delta_lots_mc TTF_M" in summary and "vega_usd_mc HH_M1" in summary
     assert "delta_lots_mc TTF_M" not in summary              # whole-delivery delta stays in trades.csv
+
+
+# ---------------------------------------------------------------------------
+# A leg fixed to month M (TTF/TTF: buy at TTF(M), sell at TTF of the delivered month)
+# ---------------------------------------------------------------------------
+
+TTF_TTF = {"id": "T_NovDec", "months": ["2026-11", "2026-12"],
+           "sell": {"underlying": "TTF", "weight": 1.0},
+           "buy": {"underlying": "TTF", "weight": 1.0, "price_month": "M"}}
+
+
+def test_fixed_buy_leg_makes_a_ttf_calendar_spread_option(tmp_path):
+    snap = synthetic_calibration_3(tmp_path / "c")
+    t = deal.parse_trades({**BRENT_TRADES, "trades": [TTF_TTF]}, PRICING)[0]
+    assert (t.buy_price_month, t.sell_price_month, t.hubs) == ("M", "delivery", ["TTF"])
+    d = deal.build(t, snap, HUB_SPECS_3, 0.04, AS_OF)
+    names = list(d.model.names)
+    assert names == ["TTF_M", "TTF_M1"]
+    usd = d.legs["usd_per_native"].to_numpy()
+    # X_M = TTF(M) - TTF(M) = 0; X_M1 = TTF(M+1) - TTF(M).
+    assert d.payoff.w0 == pytest.approx([0.0, 0.0])
+    assert d.payoff.w1 == pytest.approx([-usd[0], usd[1]])
+    assert (d.payoff.k0, d.payoff.k1) == (0.0, 0.0)
+
+    row, legs = price_job.price_deal(d, PRICING)
+    assert row["pv_margin_m0"] == 0.0 and row["value_mc"] == pytest.approx(row["option_value_mc"])
+    assert row["option_value_mc"] > 0
+    # Two single-contract legs: Kirk is Margrabe here, exact, so MC must agree.
+    assert row["option_value_kirk"] == pytest.approx(row["option_value_mc"], abs=4 * row["option_stderr_mc"])
+    assert row["buy"] == "1*TTF(M)" and row["sell"] == "1*TTF"
+    # Hedge: long TTF(M+1), short TTF(M) - the calendar spread.
+    lots = legs.set_index("leg")["option_lots_mc"]
+    assert lots["TTF_M1"] > 0 > lots["TTF_M"]
+
+    # At zero vol: exactly the discounted intrinsic spread, floored at zero.
+    flat = deal.build(deal.parse_trades({**BRENT_TRADES, "trades": [
+        {**TTF_TTF, "overrides": {"vol_scale": 0.0}}]}, PRICING)[0], snap, HUB_SPECS_3, 0.04, AS_OF)
+    f = flat.model.fwd
+    spread = flat.payoff.df1 * (usd[1] * f[1] - usd[0] * f[0])
+    assert price_job.price_deal(flat, PRICING)[0]["option_value_mc"] == pytest.approx(max(spread, 0.0))
+
+
+def test_both_legs_following_delivery_is_worth_nothing(tmp_path):
+    snap = synthetic_calibration_3(tmp_path / "c")
+    same = {**TTF_TTF, "buy": {"underlying": "TTF", "weight": 1.0}}
+    t = deal.parse_trades({**BRENT_TRADES, "trades": [same]}, PRICING)[0]
+    row, _ = price_job.price_deal(deal.build(t, snap, HUB_SPECS_3, 0.04, AS_OF), PRICING)
+    assert row["option_value_mc"] == pytest.approx(0.0, abs=1e-12)
+
+
+def test_price_month_is_validated_and_mixed_books_summarise(tmp_path):
+    bad = {**TTF_TTF, "buy": {"underlying": "TTF", "weight": 1.0, "price_month": "M+1"}}
+    with pytest.raises(ValueError, match="price_month"):
+        deal.parse_trades({**BRENT_TRADES, "trades": [bad]}, PRICING)
+    snap = synthetic_calibration_3(tmp_path / "c")
+    trades = deal.parse_trades({**BRENT_TRADES, "trades": [TTF_TTF, BRENT_TRADES["trades"][0]]}, PRICING)
+    res = price_job.run(MARKET_3, trades, snap, AS_OF)
+    assert not res["errors"]
+    summary = price_job.trades_summary(res["trades"]).set_index("trade")
+    assert np.isnan(summary.loc["T_NovDec", "vol Brent_M"])
+    assert summary.loc["T_NovDec", "option_value_mc"] > 0

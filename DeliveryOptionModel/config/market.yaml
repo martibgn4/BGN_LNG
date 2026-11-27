@@ -87,9 +87,9 @@ pricing:
   TTF_corr_haircut: 1.0
   HH_corr_haircut: 1.0
   TTF_HH_corr_haircut: 1.5
-  Brent_vol_haircut: 1.0
+  Brent_vol_haircut: 0.5
   Brent_corr_haircut: 1.0
-  TTF_Brent_corr_haircut: 1.0
+  TTF_Brent_corr_haircut: 1.5
   HH_Brent_corr_haircut: 1.0
   n_paths: 200000
   seed: 20260923

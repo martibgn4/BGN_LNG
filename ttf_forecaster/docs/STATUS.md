@@ -2,7 +2,7 @@
 
 Read this first in any new session, then `CLAUDE.md`, `docs/research_specification.md` (§8 criteria +
 amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `docs/modelling_log.md`
-(D-001 … D-072; D-052 is the renumbered derived-power entry, dated 2026-10-19).
+(D-001 … D-078; D-052 is the renumbered derived-power entry, dated 2026-10-19).
 
 ## State in one paragraph
 - **Pipeline:** point-in-time research platform. It is synthetic-tested, about 770+ tests pass
@@ -27,7 +27,8 @@ amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `
 - **Behaviour states chill/normal/hot (D-070/D-071):** 3-state duration-bounded HMM, stable; no price/spread/vol forecast
   conditioned on or fed with the states confirms; 'hot ahead' beats the base rate but not the HMM's own persistence. `outputs/behaviour_states_report.md`.
 - **Holdout:** origins from 2025-10-01 are locked and never evaluated.
-- **LNG morning brief (D-072, operational):** `..\..\env_local\Scripts\python.exe -m ttf_forecaster.cli brief` writes
+- **LNG morning brief (D-072, operational):** one step: `scripts\run_morning_brief.bat` (refresh + build, log in
+  `data/live/logs/morning_brief.log`; `--skip-refresh`, `--strict`, `--open`). Separately: `..\..\env_local\Scripts\python.exe -m ttf_forecaster.cli brief` writes
   `outputs/brief/lng_brief_<date>.html` (~40 s, read-only, no vendor calls): headline insights, prices/curves/spreads, US netback
   arb, storage projection, supply, global LNG, freight, weather/EFOR, fuel switching, vol cone and behaviour state. Assumptions in
   `configs/brief.yaml`. Refresh prices, storage, flows and LNG imports first with `scripts/refresh_market_data.py` (live
@@ -43,7 +44,7 @@ amendments A1–A6), `docs/point_in_time_policy.md`, and the latest entries of `
 | Power (BNEF, 278 series) | generation by fuel, load, capacity, day-ahead auctions (DE = LPXBHRBS), gas day-ahead hubs | 2014+ (prices 2000+) | `configs/sources/bloomberg_bnef.yaml` |
 | Power outages | BSRCH `ASSET_OUTAGE:POWER_PLANT` FR/DE/NORDPOOL | rolling 1y; plan snapshots from 2026-10-13 | FR nuclear availability = 63 GW (ASSUMED) − unavailable (D-044) |
 | LNG | LNGG*/AHOY* aggregates (2017+); Spark (freight, netbacks, slots); per-country imports (15 BIKEYs, 13,019 cargoes, `configs/sources/lng_bsrch.yaml`); fleet snapshots `COMDTY:SHIP` | snapshots from 2026-10-20 | ES/FR capped at 2,000 rows; AHOY one day earlier than port arrival (D-051) |
-| Weather | BQL `weather()` through the user's Excel (xlwings, `data/bql_excel.py`): ECMWF/GFS forecasts, issue dates 2025-01-01+, leads 1–14d; 8 countries + 4 regions; actuals 2011+; normals | forecasts only 2025+ | BQL API login NOT entitled (user requesting it). Actuals date bug fixed (D-045) |
+| Weather | Bloomberg WSI: daily through BSRCH `COMDTY:WEATHER` from Python (D-077, identical to the earlier BQL-through-Excel route, D-042): ECMWF/GFS forecasts, every run 2025-01-01+, leads 0–14d; 8 countries + 4 regions; actuals 2011+; normals | forecasts only 2025+ | no Excel needed any more |
 | Gas/LNG outages | user's Bloomberg sheet in `data/raw/extracts/outages/`, snapshot loader (D-046) | from 2026-10-20 | user updates it manually |
 | Energy forecasts (EFOR) | BSRCH `COMDTY:MODEL`: wind 19 countries, solar 11, load DE/FR/GB, gas ResCom demand 9, hydro balance 9; ECMWF/GFS, deterministic + ensemble mean | vintages from 2026-10-12 (served ~9.5 days back) | D-057; publication lags ASSUMED; NO wind/hydro LATEST-only, not used |
 
