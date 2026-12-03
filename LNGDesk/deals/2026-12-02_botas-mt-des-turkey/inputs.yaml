@@ -1,0 +1,60 @@
+# BOTAS mid-term DES Turkey sale (termsheet 20261125_MT DES TS.docx, BOTAS/DISCUSSIONS).
+# Question (trader, 02-Dec-26): what x to offer in CP = TTF(Month M) - x so the DES Turkey sale
+# is worth the same as the equivalent NWE sale, i.e. DES Turkey = DES NWE + extra shipping.
+#
+# Run:  python LNGDesk/deals/2026-12-02_botas-mt-des-turkey/build.py [--no-excel]
+#
+# Trader's answers of 02-Dec-26:
+#   * "DES Turkey at equivalent NWE plus shipping costs" (the brief said "Egypt" by mistake).
+#   * Supply = fair FOB at Sabine (NWE netback): we buy the cargo at what it nets back from Gate.
+#   * Price Marmara Ereglisi as the base and add a worst-case Turkish port (BOTAS can switch the
+#     discharge port up to 15 days before the window).
+# Lines marked DEFAULT are Marti's assumptions, not yet confirmed by the desk.
+
+termsheet:
+  buyer: BOTAS
+  first_window: 2027-11-16          # Nov-27 H2
+  last_window: 2031-03-01           # Mar-31 H1
+  # One cargo per half-month, Nov H2 through Mar H1 = 8 cargoes per contract year, 4 years.
+  windows_per_year: [[11, 2], [12, 1], [12, 2], [1, 1], [1, 2], [2, 1], [2, 2], [3, 1]]
+  unload_range_tbtu: [3.5, 3.8]     # base range, +/- 5% operational tolerance
+  port_charge_cap_musd: 0.35        # seller's port charges capped at 350k USD, CPI-escalated
+  base_port: Marmara Ereglisi
+
+cargo:
+  # Same ship figures as the FOB US workbook (config/fob_us.yaml cargo:, desk 23-Nov-26 / 01-Dec-26)
+  load_qty_tbtu: 3.75
+  conversion_mmbtu_per_m3: 22.5
+  vessel_capacity_m3: 174000
+  fill_ratio: 0.985
+  laden_boiloff_per_day: 0.00085
+  ballast_boiloff_per_day: 0.00075
+  speed_knots: 16.5
+  fo_consumption_t_per_day: 4
+  port_days: 3                      # trader, 01-Dec-26: every "Days at Port" = 3
+  arrival_day_in_window: 7          # DEFAULT: arrival = window start + 7 days (8th / 23rd)
+
+costs:
+  sabine_port_charges_musd: 0.25    # desk, 23-Nov-26 (old Q6)
+  gate_eua_musd: 0.35               # desk, 23-Nov-26 (old Q5); 2027 level, escalated with inflation_pa (trader, 02-Dec-26)
+  turkey_eua_musd: 0.0              # trader, 01-Dec-26 (T11): no EU port at either end
+  inflation_pa: 0.025               # LT template "ANNUAL INFLATION: SHIPPING & PORT"; also EUA (trader, 02-Dec-26)
+  inflation_base_year: 2027         # DEFAULT: port charges and the 350k cap escalate from 2027
+  payment_days: 15                  # trader, 02-Dec-26: finance cost = sale price x days/365 x rate
+  finance_rate: 0.04                # trader, 02-Dec-26
+  target_margin_musd: 0.0           # DEFAULT: breakeven; type a margin per cargo in the workbook
+  offer_x: null                     # null = open on the rounded quantity-weighted breakeven x
+
+# Turkish discharge ports. Distances from Sabine Pass; charges are the port's own (before the cap).
+nwe_port: Gate
+ports:
+  Gate:              {distance_nm: 4975, port_charges_musd: 0.35, straits_musd: 0.0, source: "Port DB (desk template 23-Nov-26)"}
+  Marmara Ereglisi:  {distance_nm: 6502, port_charges_musd: 0.626, straits_musd: 0.0, source: "Port DB, trader 01-Dec-26; Dardanelles 0 (open T1)"}
+  Aliaga (Egegaz / Etki): {distance_nm: 6355, port_charges_musd: 0.27, straits_musd: 0.0, source: "Port DB Aliaga, trader 01-Dec-26"}
+  Saros:             {distance_nm: 6422, port_charges_musd: 0.35, straits_musd: 0.0, source: "Port DB, trader 01-Dec-26"}
+  Dortyol:           {distance_nm: 6730, port_charges_musd: 0.35, straits_musd: 0.0, source: "DEFAULT: Marti estimate 02-Dec-26 (Gibraltar-Iskenderun); charges unknown, at the cap"}
+worst_port: Dortyol                 # DEFAULT: longest voyage of the list
+
+market:
+  months: {first: 2027-10, last: 2031-04}
+  # Same sources and chains as the FOB US refresh (config/fob_us.yaml sources:)

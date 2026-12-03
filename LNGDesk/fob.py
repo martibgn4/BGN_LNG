@@ -45,6 +45,9 @@ MMBTU_PER_TBTU = 1e6
 USD_PER_MUSD = 1e6
 SALE_INDEX_TTF_NWE = "TTF+NWE"
 SALE_INDEX_JKM = "JKM"
+# DES sale at TTF of the delivery month plus a fixed premium x the trader types in (DES Turkey,
+# trader 01-Dec-26). Same M/M+1 delivery blend as NWE when load_days_before_sail is set.
+SALE_INDEX_TTF_X = "TTF+X"
 
 
 @dataclass(frozen=True)
@@ -87,6 +90,8 @@ class Route:
     speed_knots: float | None = None
     laden_boiloff_per_day: float | None = None
     ballast_boiloff_per_day: float | None = None
+    # x of a "TTF+X" sale (USD/MMBtu over TTF of the delivery month); unused by other indices.
+    sale_premium_usd_mmbtu: float = 0.0
 
     def speed(self, cargo: Cargo) -> float:
         return cargo.speed_knots if self.speed_knots is None else float(self.speed_knots)
@@ -154,6 +159,8 @@ def route_netback(route: Route, cargo: Cargo, market: pd.DataFrame, load_month: 
             return _get(market, delivery, "ttf") + _get(market, delivery, "nwe")
         if route.sale_index == SALE_INDEX_JKM:
             return _get(market, delivery, "jkm")
+        if route.sale_index == SALE_INDEX_TTF_X:
+            return _get(market, delivery, "ttf") + route.sale_premium_usd_mmbtu
         raise ValueError(f"Unknown sale index {route.sale_index!r} on route {route.key}")
 
     share = route.next_month_share(cargo, load_month)
@@ -178,7 +185,47 @@ def route_netback(route: Route, cargo: Cargo, market: pd.DataFrame, load_month: 
         "bu_boiloff": -(sale - route.hedging_cost_usd_mmbtu) * route.boiloff_tbtu(cargo) / q,
         "bu_voyage": -voyage_musd / q,
         "bu_fixed_and_hedge": -route.fixed_costs_musd / q - route.hedging_cost_usd_mmbtu,
+        "delivered_tbtu": route.delivered_tbtu(cargo),
+        "round_trip_days": days,
     }
+
+
+def des_vs_fob(route: Route, cargo: Cargo, market: pd.DataFrame, load_month: pd.Timestamp,
+               fair_fob_vs_ttf: float) -> dict:
+    """A DES sale at TTF + x (``route.sale_premium_usd_mmbtu``) against the FOB cargo, per load month.
+
+    netback      route netback vs TTF of the load month (``route_netback``)
+    vs_fair      netback - fair FOB (best of the fair-value routes), $/MMBtu bought; x Q in M$
+    pnl_offer    BGN's P&L buying FOB at its offer (TTF + offer_vs_ttf) and selling DES: (netback - offer) x Q
+    be_x_fair    the x at which the DES sale nets back exactly the fair FOB
+    be_x_offer   the x at which BGN breaks even at its FOB offer
+    x moves the netback by delivered / purchased qty per $/MMBtu, so both breakevens are linear.
+    Same arithmetic as the workbook's DES Turkey block (trader, 01-Dec-26).
+    """
+    leg = route_netback(route, cargo, market, load_month)
+    q, delivered, x = cargo.purchase_qty_tbtu, leg["delivered_tbtu"], route.sale_premium_usd_mmbtu
+    vs_fair = leg["netback"] - fair_fob_vs_ttf
+    vs_offer = leg["netback"] - cargo.offer_vs_ttf
+    days = leg["round_trip_days"]
+    # Route cost build-up, $/MMBtu bought (trader, 01-Dec-26). Costs negative; these add up:
+    #   netback = sale_vs_ttf (= ttf_spread + x) + boiloff + freight (= charter + fuel) + ports + eua + straits
+    charter = -leg["freight_usd_day"] * days / USD_PER_MUSD / q
+    fuel = -route.fuel_cost_musd(cargo) / q
+    pieces = {
+        "bu_ttf_spread": leg["sale_price"] - x - _get(market, _month(load_month, 0), "ttf"),
+        "bu_x": x,
+        "bu_charter": charter,
+        "bu_fuel": fuel,
+        "bu_freight": charter + fuel,
+        "bu_ports": -(route.load_port_charges_musd + route.discharge_port_charges_musd) / q,
+        "bu_eua": -route.eua_cost_musd / q,
+        "bu_straits": -route.canal_cost_musd / q,
+    }
+    pieces["bu_route_cost"] = (leg["bu_boiloff"] + pieces["bu_freight"] + pieces["bu_ports"]
+                               + pieces["bu_eua"] + pieces["bu_straits"] - route.hedging_cost_usd_mmbtu)
+    pieces["bu_port_other"] = pieces["bu_ports"] + pieces["bu_eua"] + pieces["bu_straits"]
+    return {**leg, **pieces, "vs_fair": vs_fair, "vs_fair_musd": vs_fair * q, "pnl_offer_musd": vs_offer * q,
+            "be_x_fair": x - vs_fair * q / delivered, "be_x_offer": x - vs_offer * q / delivered}
 
 
 def value_months(load_months: list[pd.Timestamp], market: pd.DataFrame, cargo: Cargo,
@@ -250,7 +297,7 @@ def cargo_from_config(cfg: dict, fo_price_usd_t: float) -> Cargo:
 
 def route_from_config(key: str, rc: dict, distance_nm: float, load_port_charges_musd: float,
                       discharge_port_charges_musd: float) -> Route:
-    """``rc`` is a ``routes`` entry of config/fob_us.yaml, with an ``nwe_ports`` entry merged in
+    """``rc`` is a ``routes`` entry of config/fob_us.yaml, with a ``discharge_ports`` entry merged in
     for the NWE route (see ``nwe_port_config``)."""
     return Route(
         key=key,
@@ -271,15 +318,40 @@ def route_from_config(key: str, rc: dict, distance_nm: float, load_port_charges_
         speed_knots=rc.get("speed_knots"),
         laden_boiloff_per_day=rc.get("laden_boiloff_per_day"),
         ballast_boiloff_per_day=rc.get("ballast_boiloff_per_day"),
+        sale_premium_usd_mmbtu=float(rc.get("sale_premium_usd_mmbtu") or 0.0),
     )
 
 
-def nwe_port_config(cfg: dict, port: str) -> dict:
-    """The NWE route's config for one of the ``nwe_ports``: the route's common terms plus that
-    port's own voyage figures (via, port days, speed, boil-off, EUA)."""
-    ports = cfg.get("nwe_ports") or {}
+def discharge_ports(cfg: dict) -> dict:
+    """The config's one list of discharge ports (``discharge_ports``, trader 03-Dec-26: NWE and
+    Turkey ports together). Older configs: ``nwe_ports``."""
+    return cfg.get("discharge_ports") or cfg.get("nwe_ports") or {}
+
+
+def _match_port(ports: dict, port: str, what: str) -> str:
     match = next((name for name in ports if name.casefold() == port.casefold()), None)
     if match is None:
-        raise ValueError(f"NWE port {port!r} is not in nwe_ports ({sorted(ports)}) of the FOB config")
-    return {**cfg["routes"]["NWE"], **{k: v for k, v in ports[match].items() if k != "source"},
+        raise ValueError(f"{what} port {port!r} is not in discharge_ports ({sorted(ports)}) of the FOB config")
+    return match
+
+
+def nwe_port_config(cfg: dict, port: str) -> dict:
+    """The NWE route's config for one of the ``discharge_ports``: the route's common terms plus
+    that port's own voyage figures (via, port days, speed, boil-off, EUA, straits/canal)."""
+    ports = discharge_ports(cfg)
+    match = _match_port(ports, port, "NWE")
+    return {**cfg["routes"]["NWE"], **{k: v for k, v in ports[match].items() if k not in {"source", "notes"}},
             "discharge_port": match, "label": f"NWE ({match})"}
+
+
+def des_port_config(cfg: dict, section: str, port: str) -> dict:
+    """A DES-destination route's config (e.g. ``turkey``, the DES TTF+x block): the section's
+    common terms plus that port's own voyage figures (via, port days, speed, boil-off, EUA,
+    straits/canal). Ports come from the section's own ``ports`` if it has them, else from the
+    shared ``discharge_ports``."""
+    sec = cfg[section]
+    ports = sec.get("ports") or discharge_ports(cfg)
+    match = _match_port(ports, port, section)
+    common = {k: v for k, v in sec.items() if k not in {"ports", "default_port", "label", "in_fair_fob"}}
+    return {**common, **{k: v for k, v in ports[match].items() if k not in {"source", "notes"}},
+            "discharge_port": match, "label": f"{sec.get('label', section)} ({match})"}

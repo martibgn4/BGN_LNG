@@ -1,0 +1,8 @@
+from_port,to_port,via,distance_nm,valid_from,source,notes
+Sabine Pass,Gate,direct,4975,2026-11-23,"Desk template FOBs_2027_2029.xlsx C65, 23-Nov-26",rebuilt 01-Dec-26: original DB not in this checkout
+Sabine Pass,Isle of Grain,direct,4943,2026-11-23,"Trader v3 workbook, 23-Nov-26 (as quoted in config/fob_us.yaml)",rebuilt 01-Dec-26: original DB not in this checkout
+Sabine Pass,Tianjin,Cape of Good Hope,15813,2026-11-23,"Desk template FOBs_2027_2029.xlsx C71, 23-Nov-26 (Q7: via Cape)",rebuilt 01-Dec-26: original DB not in this checkout
+Sabine Pass,Marmara Ereglisi,direct,6502,2026-12-01,"Trader, 01-Dec-26",via Gibraltar and Dardanelles
+Sabine Pass,Aliaga,direct,6355,2026-12-01,"Trader, 01-Dec-26",via Gibraltar
+Sabine Pass,Saros,direct,6422,2026-12-01,"Trader, 01-Dec-26",via Gibraltar; Saros FSRU
+Sabine Pass,Piombino,direct,5621,2026-12-03,"Trader, 03-Dec-26",

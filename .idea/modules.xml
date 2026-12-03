@@ -3,6 +3,10 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/.idea/BGN_LNG.iml" filepath="$PROJECT_DIR$/.idea/BGN_LNG.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/gasbalance.iml" filepath="$PROJECT_DIR$/.idea/gasbalance.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/nwebasis.iml" filepath="$PROJECT_DIR$/.idea/nwebasis.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/ttf_forecaster.iml" filepath="$PROJECT_DIR$/.idea/ttf_forecaster.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/wxreturns.iml" filepath="$PROJECT_DIR$/.idea/wxreturns.iml" />
     </modules>
   </component>
 </project>

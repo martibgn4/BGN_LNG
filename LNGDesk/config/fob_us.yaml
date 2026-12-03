@@ -14,8 +14,10 @@
 
 load_months: {first: 2027-01, last: 2029-12}
 load_port: Sabine Pass                    # default of the load port picker (K1); --load-port overrides
-load_ports: [Sabine Pass, Soyo]           # picker choices (trader, 25-Nov-26: Angola LNG, Soyo). Each needs
-                                          # 'port charges per cargo' and a distance to every NWE port and
+load_ports: [Sabine Pass]                 # picker choices. Soyo (Angola LNG, trader 25-Nov-26) taken out 01-Dec-26:
+                                          # the port DB was rebuilt in this checkout without its distances or
+                                          # port charges (questions.md T5). Put it back once they are in the DB. Each needs
+                                          # 'port charges per cargo' and a distance to every discharge port and
                                           # to Tianjin (via the NEA route_via) in the port database.
 
 output_dir: LNGDesk/output/fobs           # relative to the BGN_LNG folder; gitignored
@@ -54,14 +56,14 @@ routes:
   NWE:
     discharge_port: Gate                  # DEFAULT NWE port (trader, 23-Nov-26). The workbook opens
                                           # on it; the picker at its top (C1) switches to any port
-                                          # in nwe_ports. Via, port days, speed, boil-off and EUA
-                                          # come from that port's nwe_ports entry.
+                                          # in discharge_ports. Via, port days, speed, boil-off, EUA
+                                          # and straits come from that port's discharge_ports entry.
     sale_index: TTF+NWE                   # DES NWE = TTF + Spark NWE discount, for every NWE port
     delivery_month_offset: 0              # base delivery month = load month M ...
     delivery_blend_load_days: 1           # ... blended with M+1 (desk, 23-Nov-26, Q3): M+1 share =
                                           # (sea days + 1 loading day) / days in M. Must stay set:
                                           # the workbook's M+1 toggle (G1) uses it when on YES.
-    delivery_blend_default_on: true       # G1 opens on YES (trader, 24-Nov-26, Q18); false = NO.
+    delivery_blend_default_on: false      # G1 opens on NO (trader, 01-Dec-26; was YES, 24-Nov-26, Q18). true = YES.
                                           # The refresh values and checks both states either way.
     sea_days_override: null               # must stay null: the workbook takes sea days from distance
     freight_months_averaged: 1
@@ -81,19 +83,40 @@ routes:
     canal_cost_musd: 0.0
     hedging_cost_usd_mmbtu: 0.10          # template "Hedging Costs (-)" -0.10 on the FE leg
 
-# NWE discharge ports offered by the picker at the top of the workbook (trader, 23-Nov-26:
-# Gate by default, Isle of Grain as the alternative). Each is a row of the workbook's NWE Ports
-# table, which the NWE block reads through the picker. Distance and discharge port charges
-# come from the port database. speed_knots / boil-off null = the cargo's own value.
+# DES TTF+x block (trader, 01-Dec-26; was "DES Turkey"): a third destination block in the
+# workbook, under the DES Interpolator, with its own port picker. It is NOT one of the fair-value
+# routes: the fair FOB stays max(NWE, NEA) and this block is shown against it (trader, 01-Dec-26).
+# Sale = TTF of the delivery month + x, with the NWE M/M+1 blend (follows the G1 toggle). x is
+# typed in the workbook; sale_premium_usd_mmbtu is only what the cell opens on.
+# Its picker offers every port in discharge_ports (trader, 03-Dec-26: one port list, not split).
+# The YAML key stays `turkey` so older deal scripts keep working.
+turkey:
+  label: DES TTF+x
+  in_fair_fob: false
+  default_port: Marmara Ereglisi
+  sale_index: TTF+X
+  sale_premium_usd_mmbtu: 0.0               # x the workbook opens on; the trader overwrites it
+  delivery_month_offset: 0
+  delivery_blend_load_days: 1               # as NWE (Q3); the G1 toggle switches it off
+  sea_days_override: null
+  freight_months_averaged: 1                # charter of the load month, as NWE
+  hedging_cost_usd_mmbtu: 0.0
+
+# Discharge ports: ONE list (trader, 03-Dec-26: "put all ports together, do not split between NWE
+# ports and Turkey ports"). It is the workbook's Ports table; both the NWE port picker (C1, sale
+# TTF + NWE discount, in the fair FOB) and the DES TTF+x block's picker read it. Distances and
+# discharge port charges come from the port database. speed_knots / boil-off null = the cargo's
+# own value. canal_cost_musd = straits / canal M$ per cargo, editable in the Ports table.
 # The refresh values every port in Python and checks each one against Excel.
-nwe_ports:
+discharge_ports:
   Gate:
     route_via: direct
-    port_days: 5                          # round trip, load + discharge (template)
+    port_days: 3                          # round trip, load + discharge. Trader, 01-Dec-26: all days at port default 3 (template: 5)
     speed_knots: null                     # cargo: 16.5 kn
     laden_boiloff_per_day: null           # cargo: 0.085%/day
     ballast_boiloff_per_day: null         # cargo: 0.075%/day
     eua_cost_musd: 0.35                   # desk, 23-Nov-26 (Q5): keep 0.35 M$ per cargo fixed
+    canal_cost_musd: 0.0
     source: Desk template FOBs_2027_2029.xlsx
   Isle of Grain:
     # Trader's v3 workbook (FOBs_2027_2029_2026-11-23_v3.xlsx, saved 23-Nov-26), NWE block.
@@ -104,7 +127,48 @@ nwe_ports:
     ballast_boiloff_per_day: 0.0006
     eua_cost_musd: 0.0                    # trader, 23-Nov-26 (Q16): no EUA, neither end of the
                                           # voyage is an EU port
+    canal_cost_musd: 0.0
     source: Trader's v3 workbook, 23-Nov-26
+  # Turkish ports (trader, 01-Dec-26): ship "same as Gate" (16.5 kn, 0.085%/0.075% per day
+  # boil-off), 3 port days, ballast back to the load port. EUA 0: neither end is an EU port.
+  Marmara Ereglisi:
+    route_via: direct                     # 6,502 nm via Gibraltar and the Dardanelles (port DB)
+    port_days: 3
+    speed_knots: null
+    laden_boiloff_per_day: null
+    ballast_boiloff_per_day: null
+    eua_cost_musd: 0.0
+    canal_cost_musd: 0.0                  # Dardanelles transit (in and out): 0 until the desk gives
+                                          # a figure (trader, 01-Dec-26; questions.md T1)
+    source: Trader, 01-Dec-26
+  Aliaga:
+    route_via: direct                     # 6,355 nm via Gibraltar (port DB)
+    port_days: 3
+    speed_knots: null
+    laden_boiloff_per_day: null
+    ballast_boiloff_per_day: null
+    eua_cost_musd: 0.0
+    canal_cost_musd: 0.0
+    source: Trader, 01-Dec-26
+  Saros:
+    route_via: direct                     # 6,422 nm via Gibraltar (port DB)
+    port_days: 3
+    speed_knots: null
+    laden_boiloff_per_day: null
+    ballast_boiloff_per_day: null
+    eua_cost_musd: 0.0
+    canal_cost_musd: 0.0
+    source: Trader, 01-Dec-26
+  Piombino:
+    # Italy (trader, 03-Dec-26). Ship figures as Gate.
+    route_via: direct                     # 5,621 nm via Gibraltar (port DB)
+    port_days: 3
+    speed_knots: null
+    laden_boiloff_per_day: null
+    ballast_boiloff_per_day: null
+    eua_cost_musd: 0.35                   # EU port: EU ETS applies (trader, 03-Dec-26)
+    canal_cost_musd: 0.0
+    source: Trader, 03-Dec-26
 
 sources:
   ttf:
@@ -133,17 +197,23 @@ sources:
     # checked for agreement on the latest settlement date.
     xlsx_crosscheck: "C:/Users/marti.fernandezreal/BAYEGAN DIS TIC. A.S/LNG Team - 01. Miscellaneous/14. BGN Tools/JKM_settlements.xlsx"
   nwe_discount:
-    # First contract that quotes a month wins. DECIDED 2026-11-23 (trader, questions.md Q1):
-    # SparkNWE-B Fo is the desk reference. It is what the template used (it matched the
-    # 19-Nov-26 release to the cent). Fin Monthly, which the daily settlement mail shows,
-    # only fills months B-Fo and B-F do not quote.
+    # DECIDED 2026-12-01 (trader): "I do not trust Spark for NWE discounts" -> Platts, its own
+    # differential to Dutch TTF (16:30 UK), not Platts outright minus our TTF (trader, 01-Dec-26).
+    # Read from the "DES Northwest Europe LNG Forward Curve" table of the latest Platts LNG Daily
+    # (LNGDesk/platts_access.py): monthly LNDTA01-11 + NWEBP00 (Mo12), then strips LDNFC00/D00
+    # (quarters), LDNFA00/B00 (seasons), LDNFE00/F00/G00 (years). The data API only serves NWEBP00
+    # to this account (the rest are in the DLF package), so the PDF is the source; NWEBP00 is checked
+    # against the API each refresh. Was Spark NWE-B Fo (Q1, 23-Nov-26) until 01-Dec-26.
     chain:
-      - {contract: sparknwe-b-fo, label: "Spark NWE-B Fo"}
-      - {contract: sparknwe-b-f, label: "Spark NWE-B F"}
-      - {contract: sparknwe-fin-monthly, label: "Spark NWE-Fin Monthly"}
-    price_key: usdPerMMBtu
-    beyond_curve: {value: -0.50, label: "Desk -0.50 (template)"}
-    crosscheck_contract: sparknwe-fin-monthly
+      - {system: platts, kind: month, label: "Platts NWE month"}
+      - {system: platts, kind: strip, label: "Platts NWE strip"}
+    use_strips: true                      # months with no monthly assessment take the shortest Platts
+                                          # strip covering them, flat (Dec-27..Mar-28 Winter-27, 2028, 2029).
+                                          # false = straight to beyond_curve (trader's first answer, 01-Dec-26,
+                                          # given before we knew Platts publishes the strips).
+    price_key: usdPerMMBtu                # Spark cross-check only
+    beyond_curve: {value: -0.50, label: "Desk -0.50 (template)"}   # months Platts does not cover (trader, 01-Dec-26)
+    crosscheck_contract: sparknwe-b-fo    # Spark, shown next to Platts (market column I), NOT used
   freight:
     # Desk, 23-Nov-26 (Q2a/Q2b): Spark30FFA monthly first; then Bloomberg BLNG2 (IKD,
     # US Gulf-Continent) only where it has its own monthly shape, i.e. up to Dec-27 (its

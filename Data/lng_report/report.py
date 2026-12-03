@@ -39,11 +39,25 @@ DEFAULT_RECIPIENTS = ("lng@bgn-int.com; vasileios.giannoutsos@bgn-int.com; "
                       "ahmed.shhati@bgn-int.com")
 
 
-def _fig_to_base64_img(fig, width=600, height=400):
-    """Convert a Plotly figure to a base64-embedded <img> tag for email."""
+def _fig_to_base64_img(fig, width=600, height=400, max_height=620):
+    """Convert a Plotly figure to a base64-embedded <img> tag for email.
+
+    A figure needing more than the standard 400px of email height says so in
+    `layout.meta["email_height"]`. The two Sankeys ask for this: forcing their
+    25 stacked origin labels into 400px of column overprints them into an
+    unreadable block. `max_height` stops a figure from running away.
+
+    The height is asked for in `meta` rather than read off `layout.height` so
+    that the size a figure is emailed at stays independent of the size it is
+    drawn at on the interactive page, where it is sized by its grid cell.
+    """
+    requested = (fig.layout.meta or {}).get("email_height")
+    if requested:
+        height = min(max_height, requested)
     img_bytes = fig.to_image(format="png", width=width, height=height)
     b64 = base64.b64encode(img_bytes).decode("utf-8")
-    return f'<img src="data:image/png;base64,{b64}" style="width:100%; max-width:{width}px; display:block;">'
+    return (f'<img src="data:image/png;base64,{b64}" '
+            f'style="width:100%; max-width:{width}px; display:block;">')
 
 
 def _mpl_fig_to_base64_img(fig, dpi=110, max_width=1400):

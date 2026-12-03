@@ -1,0 +1,10 @@
+port,cost_item,amount,unit,valid_from,source,notes
+Sabine Pass,port charges per cargo,0.25,MUSD,2026-11-23,"Desk, 23-Nov-26 (Q6)",rebuilt 01-Dec-26: original DB not in this checkout
+Gate,port charges per cargo,0.35,MUSD,2026-11-23,"Desk, 23-Nov-26 (Q6)",rebuilt 01-Dec-26: original DB not in this checkout
+Tianjin,port charges per cargo,0.3,MUSD,2026-11-23,"Desk, 23-Nov-26 (Q6)",rebuilt 01-Dec-26: original DB not in this checkout
+Isle of Grain,port charges per cargo,0.35,MUSD,2026-11-24,"Trader, 24-Nov-26 (Q16b open)",rebuilt 01-Dec-26: original DB not in this checkout
+Dakar,port charges per cargo,0.34,MUSD,2026-11-24,"Trader, 24-Nov-26 (Q23)",rebuilt 01-Dec-26: original DB not in this checkout
+Marmara Ereglisi,port charges per cargo,0.626,MUSD,2026-12-01,"Trader, 01-Dec-26 (626k USD)",Dardanelles transit NOT included (open)
+Saros,port charges per cargo,0.35,MUSD,2026-12-01,"Trader, 01-Dec-26 (350k USD)",
+Aliaga,port charges per cargo,0.27,MUSD,2026-12-01,"Trader, 01-Dec-26 (270k USD)",
+Piombino,port charges per cargo,0.35,MUSD,2026-12-03,"Trader, 03-Dec-26",

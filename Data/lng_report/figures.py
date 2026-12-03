@@ -22,7 +22,8 @@ from Data.lng_report.bloomberg import (
 )
 from Data.lng_report.daily_market_data_reporting import resolve_jkm_master_path
 from Data.lng_report.spark import extract_spark_quotes
-from Data.lng_report.styling import dark_layout
+from Data.lng_report.styling import (dark_layout, compact_title,
+                                     SECONDARY_Y_MARGIN, WIDE_LEGEND_MARGIN)
 
 
 def plot_hh_tfu_jkm():
@@ -41,7 +42,7 @@ def plot_hh_tfu_jkm():
     #     start_year=26
     # ).retrieve_latest_bbg_values()
 
-    jkm_settles = pd.read_csv("C:\\Marti\\ClaudeProjects\\data\\raw\\jkm_settlements\\master.csv")
+    jkm_settles = pd.read_csv("C:\\Marti\\BGN_Claude\\BGN_Claude\\data\\raw\\jkm_settlements\\master.csv")
     last_date = jkm_settles.settlement_date.max()
     last_date_as_date = datetime.strptime(last_date, "%Y-%m-%d").date()
 
@@ -86,9 +87,8 @@ def plot_hh_tfu_jkm():
                              mode='lines', name='JKM - TTF',
                              line=dict(color='#ff7f0e', width=2)))
     fig.update_layout(**dark_layout(), height=500,
-                      title=dict(text="Spread Forward Curves", x=0.01),
-                      xaxis_title="Tenor", yaxis_title="USD/MMBtu",
-                      legend=dict(x=0.75, y=0.98))
+                      title=compact_title("Spread Forward Curves"),
+                      xaxis_title="Tenor", yaxis_title="USD/MMBtu")
     return fig
 
 
@@ -179,9 +179,8 @@ def plot_ttf_and_eu_spreads(years, today_date, plot_spreads=True):
         title = f"European curves as of COB {(datetime.today() - timedelta(1)).strftime('%Y-%b-%d')} "
 
     fig.update_layout(**dark_layout(), height=500,
-                      title=dict(text=title, x=0.01),
-                      xaxis_title="Tenor", yaxis_title="EUR/MWh",
-                      legend=dict(x=1.02, y=0.5, xanchor='left'))
+                      title=compact_title(title),
+                      xaxis_title="Tenor", yaxis_title="EUR/MWh")
     return fig
 
 
@@ -249,9 +248,8 @@ def plot_nwe_vs_nbp(years, today_date):
     title = f"NWE vs NBP. COB: {(datetime.today() - timedelta(1)).strftime('%Y-%b-%d')} "
 
     fig.update_layout(**dark_layout(), height=400,
-                      title=dict(text=title, x=0.01),
-                      xaxis_title="Tenor", yaxis_title="EUR/MWh",
-                      legend=dict(x=1.02, y=0.5, xanchor='left'))
+                      title=compact_title(title),
+                      xaxis_title="Tenor", yaxis_title="EUR/MWh")
     return fig
 
 
@@ -322,13 +320,25 @@ def plot_nicely_historical_prices(ttf_tick, jkm_tick, hh_tick, month, brent_tick
     #                          fill='tozeroy', fillcolor='rgba(255,184,0,0.1)'), row=2, col=1)
 
     fig.add_hline(y=0, line_color='white', line_width=0.5, row=2, col=1)
-    fig.update_layout(**dark_layout(), height=500)
+    # This figure labels its rows with subplot titles, which sit at the top of
+    # each row's domain -- exactly where a plot-area-anchored legend lands. The
+    # legend is pinned to the top edge of the image instead (`yref="container"`)
+    # so the two share the top band without overlapping.
+    fig.update_layout(
+        **dark_layout(
+            margin=dict(SECONDARY_Y_MARGIN, t=82),
+            legend=dict(orientation="h", yref="container", y=0.995,
+                        yanchor="top", xanchor="right", x=1.0,
+                        font=dict(size=10), bgcolor="rgba(0,0,0,0)",
+                        borderwidth=0, tracegroupgap=0),
+        ),
+        height=500)
     fig.update_yaxes(title_text="USD/MMBtu", row=1, col=1)
     fig.update_yaxes(title_text="USD/bbl", row=1, col=1, secondary_y=True)
     fig.update_yaxes(title_text="Spread (USD/MMBtu)", row=2, col=1)
     fig.update_xaxes(tickformat='%d %b %Y', row=2, col=1)
     for ann in fig.layout.annotations:
-        ann.font = dict(color='#C9D1D9', size=14)
+        ann.font = dict(color='#C9D1D9', size=11)
     return fig
 
 
@@ -354,9 +364,8 @@ def plot_nicely_baltic_freight(blng1_ticker, blng2_ticker, blng3_ticker, spark30
     fig.add_trace(go.Scatter(x=df.index, y=df[spark30_ticker], name='Spark30- 174k USGC to EU',
                              line=dict(color='#15B01A', width=2.5, dash='dash')))
     fig.update_layout(**dark_layout(), height=500,
-                      title=dict(text="LNG Freight History", x=0.01),
-                      xaxis_title="Day", yaxis_title="USD/day",
-                      legend=dict(x=0.0, y=0.98))
+                      title=compact_title("LNG Freight History"),
+                      xaxis_title="Day", yaxis_title="USD/day")
     return fig
 
 
@@ -394,9 +403,8 @@ def plot_forwards_baltic_freight(capped_tenors=24):
                              mode='lines', name='BLNG3',
                              line=dict(color='#FFB800', width=2)))
     fig.update_layout(**dark_layout(), height=500,
-                      title=dict(text="Baltic LNG Forward Curves", x=0.01),
-                      xaxis_title="Tenor", yaxis_title="USD/day",
-                      legend=dict(x=0.75, y=0.98))
+                      title=compact_title("Baltic LNG Forward Curves"),
+                      xaxis_title="Tenor", yaxis_title="USD/day")
     return fig
 
 
@@ -414,20 +422,20 @@ def plot_nicely_lng_on_water_curves(lng_on_water_20d_count, lng_on_water_30d_cou
 
     fig = make_subplots(specs=[[{"secondary_y": True}]])
 
-    fig.add_trace(go.Scatter(x=df.index, y=df[lng_on_water_20d_count], name='LNG on Water 20D <br> (Vessel Count)',
+    fig.add_trace(go.Scatter(x=df.index, y=df[lng_on_water_20d_count], name='20D (Vessel Count)',
                              line=dict(color='#00D4FF', width=2.5)))
-    fig.add_trace(go.Scatter(x=df.index, y=df[lng_on_water_30d_count], name='LNG on Water 30D <br> (Vessel Count)',
+    fig.add_trace(go.Scatter(x=df.index, y=df[lng_on_water_30d_count], name='30D (Vessel Count)',
                              line=dict(color='#FF0055', width=2.5)))
-    fig.add_trace(go.Scatter(x=df.index, y=df[lng_on_water_20d_vol], name='LNG on Water 20D <br> (Volume)',
+    fig.add_trace(go.Scatter(x=df.index, y=df[lng_on_water_20d_vol], name='20D (Volume)',
                              line=dict(color='#FFB800', width=2.5, dash='dash')),
                   secondary_y=True)
-    fig.add_trace(go.Scatter(x=df.index, y=df[lng_on_water_30d_vol], name='LNG on Water 30D <br> (Volume)',
+    fig.add_trace(go.Scatter(x=df.index, y=df[lng_on_water_30d_vol], name='30D (Volume)',
                              line=dict(color='#15B01A', width=2.5, dash='dash')),
                   secondary_y=True)
-    fig.update_layout(**dark_layout(), height=500,
-                      title=dict(text=f"LNG on Water as of {datetime.today().date().strftime('%d-%b-%Y')}: >20 vs >30 days", x=0.01),
-                      xaxis_title="Day", yaxis_title="USD/day",
-                      legend=dict(x=1.1, y=0.98))
+    fig.update_layout(**dark_layout(margin=dict(SECONDARY_Y_MARGIN)), height=500,
+                      title=compact_title(
+                          f"LNG on Water as of {datetime.today().date().strftime('%d-%b-%Y')}: >20 vs >30 days"),
+                      xaxis_title="Day", yaxis_title="USD/day")
     fig.update_yaxes(title_text="Vessel Count")
     fig.update_yaxes(title_text="Volume [Metric Tonnes]", secondary_y=True)
 
@@ -473,11 +481,11 @@ def plot_nicely_lng_us_flows(back_periods=180):
             fig.add_trace(go.Scatter(x=df.index, y=df[ticker], name=name_terminal,
                                      line=dict(width=2.5)))
 
-    fig.update_layout(**dark_layout(), height=500,
-                      title=dict(text=f"US LNG flows latest on {datetime.today().date().strftime('%d-%b-%Y')}, standard cargo = 3.7 TBTu ",
-                                 x=0.01),
-                      xaxis_title="Day",
-                      legend=dict(x=1.1, y=0.98))
+    fig.update_layout(**dark_layout(margin=dict(WIDE_LEGEND_MARGIN)), height=500,
+                      title=compact_title(
+                          f"US LNG flows latest on {datetime.today().date().strftime('%d-%b-%Y')}, "
+                          f"standard cargo = 3.7 TBTu"),
+                      xaxis_title="Day")
     fig.update_yaxes(title_text="Number of Cargoes Equivalent per day")
     fig.update_yaxes(title_text="TOTAL Number of Cargoes Equivalent per day", secondary_y=True)
 
@@ -604,9 +612,18 @@ def plot_spark_quotes():
     fig.add_trace(go.Bar(y=[None], x=[None], orientation='h',
                          name='Prev Day Value', marker_color='gray', opacity=alpha))
 
-    fig.update_layout(template="plotly_dark", paper_bgcolor="#0D1117", plot_bgcolor="#0D1117",
-                      font=dict(family="sans-serif", color="#C9D1D9", size=14),
-                      barmode='overlay', height=500, legend=dict(x=0.95, y=1.02))
+    # This is the one figure with an x-axis on top (`xaxis2`), so the title band
+    # that the rest of the report uses for the legend is already taken: the
+    # legend goes inside the plot, bottom-right, over its own backdrop.
+    fig.update_layout(
+        **dark_layout(
+            margin=dict(l=58, r=16, t=56, b=38),
+            legend=dict(orientation="h", yanchor="bottom", y=0.01,
+                        xanchor="right", x=0.99, font=dict(size=10),
+                        bgcolor="rgba(13,17,23,0.75)", borderwidth=0,
+                        tracegroupgap=0),
+        ),
+        barmode='overlay', height=500)
     fig.update_layout(
         xaxis=dict(range=[-38, 114],
                    tickvals=[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110],

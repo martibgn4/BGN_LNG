@@ -26,6 +26,33 @@ import numpy as np
 # ---------------------------------------------------------------------------
 # Loading & cleaning
 # ---------------------------------------------------------------------------
+QUANTITY_COLUMNS = ["Estimated_Qty", "Qtymtonnes", "Qtymcm"]
+
+
+def coerce_quantity_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Force the cargo-quantity columns to a numeric dtype, on a copy.
+
+    ``blp.bsrch`` returns a blank string rather than a null when Bloomberg has
+    no quantity for a journey. A single such row is enough to make the whole
+    column ``object`` dtype, and every downstream aggregation -- the
+    ``groupby().sum()`` in ``imports_by_region`` and ``transit_by_origin``, the
+    ``pivot_table`` in ``imports_origin_destination`` -- then dies on
+    ``float + str``. Whether the job runs therefore depends on today's feed,
+    which is why this is coerced rather than trusted.
+
+    Blanks become NaN and are skipped by the sums, so a cargo with no reported
+    quantity still counts as a cargo (the counts aggregate ``Imo``) while
+    adding nothing to the tonnage. Signs are deliberately left alone: the
+    bsrch path carries negative import magnitudes and flips them later via
+    ``matrix_to_flows(neg_magnitudes=...)``.
+    """
+    df = df.copy()
+    for col in QUANTITY_COLUMNS:
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+    return df
+
+
 def load_data(path: str) -> pd.DataFrame:
     df = pd.read_csv(path)
 
@@ -35,7 +62,7 @@ def load_data(path: str) -> pd.DataFrame:
             df[col] = pd.to_datetime(df[col], errors="coerce")
 
     # Quantities are negative for imports in the source; use absolute values
-    for col in ["Estimated_Qty", "Qtymtonnes", "Qtymcm"]:
+    for col in QUANTITY_COLUMNS:
         if col in df.columns:
             df[col] = pd.to_numeric(df[col], errors="coerce").abs()
 
@@ -126,6 +153,11 @@ def transit_by_origin(df: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------
 def build_recap(import_df, export_df, import_rolling_values=[1, 7, 30], od_index="Origin_Berthcountry", aggfunc="sum"):
     from datetime import timedelta
+    # Callers hand us raw ``blp.bsrch`` frames, which never pass through
+    # ``load_data``, so the quantity columns are coerced here -- once, for both
+    # frames -- rather than in each of the three aggregations below.
+    import_df = coerce_quantity_columns(import_df)
+    export_df = coerce_quantity_columns(export_df)
     today = datetime.today().date()
     imports_summary_last_n_days = {}
     od_matrix_last_n_days = {}
@@ -284,8 +316,8 @@ def sankey_from_matrix(
     fig = go.Figure(go.Sankey(
         arrangement="fixed",
         node=dict(
-            pad=40,
-            thickness=18,
+            pad=20,
+            thickness=16,
             line=dict(color="rgba(0,0,0,0)", width=0),
             label=node_labels,
             color=node_colors,
@@ -307,19 +339,28 @@ def sankey_from_matrix(
         today = pd.Timestamp.today().normalize().date()
         start = today - pd.Timedelta(days=days)
         title = (f"<b>LNG flows by {region_or_country} - rolling {days} days</b>"
-                 f"<br><span style='font-size:13px;color:#666'>"
+                 f"<br><span style='font-size:10px;color:#8B949E'>"
                  f"Delivered within {start} and {today}</span>")
 
     fig.update_layout(
         **_dark_layout(),
         height=900,  # default is ~450; bump this up
-        width=1100,
-        title=dict(text=title, x=0.01, xanchor="left"),
+        # No fixed width: a width here pins the rendered <div> to that many
+        # pixels, and these two figures then overflow their half-width cell in
+        # the report grid and lose their right-hand destination nodes. Leaving
+        # it unset makes the div width:100%, so it fills whatever cell it is
+        # given, like every other figure in the report.
+        #
+        # ``meta`` is read by ``report._fig_to_base64_img``: 25 stacked origin
+        # labels need more than the 400px the other charts are emailed at.
+        meta=dict(email_height=520),
+        title=dict(text=title, x=0.01, xanchor="left", y=0.97,
+                   yanchor="top", font=dict(size=13)),
         # font=dict(family="Inter, Arial, sans-serif", size=13, color="#222"),
         # paper_bgcolor="white",
         # plot_bgcolor="white",
         # height=None,
-        margin=dict(l=20, r=20, t=90, b=30),
+        margin=dict(l=10, r=10, t=56, b=16),
     )
 
     return fig
@@ -330,7 +371,7 @@ def _dark_layout(**overrides):
         template="plotly_dark",
         paper_bgcolor="#0D1117",
         plot_bgcolor="#0D1117",
-        font=dict(family="sans-serif", color="#C9D1D9", size=14),
+        font=dict(family="sans-serif", color="#C9D1D9", size=11),
         xaxis=dict(gridcolor="#30363D", linecolor="#30363D"),
         yaxis=dict(gridcolor="#30363D", linecolor="#30363D"),
     )

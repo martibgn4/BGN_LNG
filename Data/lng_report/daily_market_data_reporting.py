@@ -7,6 +7,8 @@ the desk watches:
     TTF, Brent, Henry Hub            -- Bloomberg (``px_settle``)
     JKM                              -- the manually-processed JKM settlement master
     NWE discounts, Spark30, Spark25  -- Spark Commodities API
+    Platts NWE                       -- Platts NWE DES vs Dutch TTF, monthly (LNDTA01-11, NWEBP00),
+                                        read from the latest Platts LNG Daily (LNGDesk.platts_access)
 
 Each source settles on its own clock, so the "as of" date is shown per column
 rather than assumed to be today. The Spark curves only run about 16 months out,
@@ -89,7 +91,7 @@ FX_HISTORY_LOOKBACK_DAYS = 10
 #
 # Nothing breaks when none of these exist: the JKM column comes back blank and
 # the mail header says "JKM: unavailable" rather than quietly showing nothing.
-DESK_JKM_MASTER_PATH = "C:\\Marti\\ClaudeProjects\\data\\raw\\jkm_settlements\\master.csv"
+DESK_JKM_MASTER_PATH = "C:\\Marti\\BGN_Claude\\BGN_Claude\\data\\raw\\jkm_settlements\\master.csv"
 
 
 def resolve_jkm_master_path():
@@ -126,7 +128,8 @@ COLUMNS = [
     ("JKM", "$/MMBtu", 3),
     ("Brent", "$/bbl", 2),
     ("Henry Hub", "$/MMBtu", 3),
-    ("NWE Discount", "$/MMBtu", 3),
+    ("Spark NWE", "$/MMBtu", 3),
+    ("Platts NWE", "$/MMBtu", 3),
     ("Spark30", "$/day", 0),
     ("Spark25", "$/day", 0),
     ("BLNG1", "$/day", 0),
@@ -146,7 +149,7 @@ BBG_COMMODITIES = {
 # curve assessments release on different schedules, so they are dated apart.
 PUBLICATION_ROWS = [
     ("", ["TTF", "JKM", "Brent", "Henry Hub", "Baltic"]),
-    ("", ["NWE Discount", "Spark30 spot", "Spark30 curve (FFA)",
+    ("", ["Spark NWE", "Platts NWE", "Spark30 spot", "Spark30 curve (FFA)",
                "Spark25 spot", "Spark25 curve (FFA)"]),
 ]
 
@@ -392,6 +395,35 @@ def spark_settlements(access_token, contract_id, price_key, months):
     return pd.Series(prices, dtype=float), as_of
 
 
+# --- Platts NWE discount ------------------------------------------------------
+
+
+def platts_nwe_settlements(months):
+    """Platts NWE DES vs Dutch TTF (16:30 UK) per delivery month.
+
+    From the "DES Northwest Europe LNG Forward Curve" table of the latest Platts LNG Daily
+    (the data API does not serve these symbols to the desk's account; the publication does),
+    with the same reader as the FOB refresh (``LNGDesk.platts_access``):
+
+    * up to the last single month Platts publishes: the monthly assessments (LNDTA01-11,
+      NWEBP00 for Mo12);
+    * after it (trader, 02-Dec-26): the shortest Platts strip that covers the month, flat on
+      every month of it -- quarter (LDNFC00/LDNFD00), then season (LDNFA00 Summer Apr-Sep,
+      LDNFB00 Winter Oct-Mar), then calendar year (LDNFE00/LDNFF00/LDNFG00);
+    * months no strip covers stay blank.
+
+    Returns ``(series by delivery month, issue date)``.
+    """
+    from LNGDesk import platts_access
+
+    wanted = [pd.Timestamp(m) for m in months]
+    monthly, strips, _table = platts_access.nwe_vs_ttf(wanted, use_strips=True)
+    last_single = monthly.values.index.max() if len(monthly.values) else pd.Timestamp.min
+    prices = {m.date(): float(v) for m, v in monthly.values.items()}
+    prices.update({m.date(): float(v) for m, v in strips.values.items() if m > last_single})
+    return pd.Series(prices, dtype=float).sort_index(), monthly.as_of
+
+
 # --- Table assembly ----------------------------------------------------------
 
 
@@ -448,7 +480,7 @@ def build_market_table(today=None):
         token = None
 
     spark_curves = [
-        ("NWE Discount", "NWE Discount", SPARK_NWE_DISCOUNT),
+        ("Spark NWE", "Spark NWE", SPARK_NWE_DISCOUNT),
         ("Spark30", "Spark30 curve (FFA)", SPARK30_FREIGHT),
         ("Spark25", "Spark25 curve (FFA)", SPARK25_FREIGHT),
     ]
@@ -462,6 +494,9 @@ def build_market_table(today=None):
             lambda c=contract_id, k=price_key: spark_settlements(token, c, k, months),
             columns, as_of, as_of_label=as_of_label,
         )
+
+    # Platts NWE has its own login and source, so a Platts outage blanks only this column.
+    _collect("Platts NWE", lambda: platts_nwe_settlements(months), columns, as_of)
 
     spark_spots = [("Spark30 spot", SPARK30_SPOT), ("Spark25 spot", SPARK25_SPOT)]
     for label, contract_id in spark_spots:
@@ -571,7 +606,10 @@ def render_market_table_html(table, as_of, report_date):
         Monthly contracts only, front {len(table)} months. Blank cells are tenors the
         source does not quote &mdash; the Spark curves run about 16 months out and
         the Baltic routes to Dec-29, while TTF, JKM, Brent and Henry Hub run the
-        full strip.
+        full strip. Platts NWE (NWE DES vs Dutch TTF, Platts LNG Daily) is the monthly
+        assessment up to the last single month Platts publishes; after that each month
+        carries the shortest Platts strip covering it (quarter, season, then calendar
+        year), flat.
     </p>
 </body>
 </html>"""

@@ -1,0 +1,52 @@
+# BOTAS long-term DES Turkey sale (termsheet 20261125_LT_DES TS.docx, BOTAS/DISCUSSIONS).
+# Jan-32 to Dec-41, 10 cargoes per contract year (Jan-Dec), >= 60% in Nov-Mar.
+# CP is HH-based (XX% HH(month prior) + YY+ZZ, constant escalated with US CPI vs 2026 average)
+# or Brent-based (X% Brent 3-0-1); no hybrids.
+#
+# Run:  python LNGDesk/deals/2026-12-02_botas-lt-des-turkey/build.py [--no-excel] [--market-csv PATH]
+#
+# Trader, 02-Dec-26: "same as the MT, but HH or Brent indexed; add hedging and IM costs as we will hedge".
+#   * Everything else as the MT deal (../2026-12-02_botas-mt-des-turkey/inputs.yaml): fair FOB Sabine at the
+#     NWE (Gate) netback, Marmara Ereglisi base + worst port, finance 15 days at 4%.
+#   * Curves: Bloomberg forwards as far as they settle, then S&P Global Nov-26 annual nominal outlook
+#     with the last full forward year's monthly shape.
+#   * Solve: HH constant (2026 $, CPI-escalated) at a typed slope; Brent slope.
+#   * Schedule: 6 winter (Jan, Jan, Feb, Mar, Nov, Dec) + 4 summer (Apr, Jun, Aug, Oct); the seller's
+#     right to drop one summer cargo is not used.
+#   * Hedge: rolling, each cargo hedged 24 months before delivery; hedging fee per leg, IM on both legs.
+#     Direction (trader, 02-Dec-26): we buy DES at TTF and sell at HH/Brent, so BUY TTF and SELL HH/Brent futures.
+# Lines marked DEFAULT are Marti's assumptions, not yet confirmed by the desk.
+
+termsheet:
+  first_year: 2032
+  last_year: 2041
+  # (month, arrival day): two Jan cargoes arrive on the 8th and 23rd, the others on the 15th (DEFAULT)
+  slots: [[1, 8], [1, 23], [2, 15], [3, 15], [4, 15], [6, 15], [8, 15], [10, 15], [11, 15], [12, 15]]
+  unload_range_tbtu: [3.5, 3.8]
+  port_charge_cap_musd: 0.35
+  base_port: Marmara Ereglisi
+  cpi0_year: 2026                   # CPI0 = average 2026; CPIy = average of the year before the contract year
+
+pricing:
+  hh_slope: 1.15                    # DEFAULT: typed slope; the sheet solves the constant
+  hh_constant_offer: null           # 2026 $; null = open on the flat breakeven rounded up to 0.05
+  brent_slope_offer: null           # null = open on the flat breakeven slope rounded up to 0.1%
+  us_cpi_pa: 0.025                  # DEFAULT: US CPI projection for the constant escalation
+
+hedging:
+  fee_per_leg_usd_mmbtu: 0.05       # DEFAULT: bid-offer + fees, per leg; two legs (buy TTF, sell HH/Brent)
+  legs: 2
+  im_pct_of_notional: 0.15          # DEFAULT: initial margin, % of each leg's notional
+  funding_rate: 0.04                # DEFAULT: same as the finance rate
+  hedge_months_before_delivery: 24  # trader, 02-Dec-26: rolling hedge 24 months ahead
+
+market:
+  months: {first: 2031-10, last: 2041-12}
+  sp_global_file: "C:/Users/marti.fernandezreal/BAYEGAN DIS TIC. A.S/LNG Team - 01. Miscellaneous/14. BGN Tools/LT_curves/SP_Global_LNG_and_Gas_Prices_2026_11_06.xlsx"
+  sp_sheet: "Forecast prices (annual, nom.)"
+  sp_rows: {ttf: [Netherlands, TTF], hh: [United States, Henry Hub], brent: [Brent, Oil price]}
+  nwe_discount: -0.50               # desk -0.50 beyond the Platts curve (fob_us.yaml beyond_curve)
+  freight_usd_day: 84000            # owned vessel 84,000 $/d beyond the freight curves (fob_us.yaml)
+
+# Cargo, ship, ports, costs, finance: read from the MT deal's inputs.yaml so the two stay identical.
+mt_inputs: ../2026-12-02_botas-mt-des-turkey/inputs.yaml

@@ -30,18 +30,38 @@ The workbook is a copy of the desk template (`templates/FOB_US_template.xlsx`, t
 `FOBs_2027_2029.xlsx` on 23-Nov-26) filled with the new data, so it looks and works like the
 template. One tab, "Fair Value - FOB US":
 
-- **C1, NWE Port**: pick the NWE discharge port, Gate (default) or Isle of Grain. The NWE block,
-  its voyage table and the whole 3rd Party P&L table follow it. Each port's distance, speed, days
-  at port, boil-off, port charges and EUA are in the **NWE Ports** table under the voyage tables
-  (row 76); edit a value there to try another figure. Ports are listed in `nwe_ports` of
-  `config/fob_us.yaml`; the refresh checks every one of them in Excel against Python.
-- **G1, M+1 Blend**: YES (default) blends DES NWE over delivery months M and M+1; NO prices month
-  M only (the M+1 share in C41 goes to 0). The refresh checks both states for every NWE port.
-- **K1, Load Port**: Sabine Pass (default) or Soyo (Angola LNG). Every distance (NWE ports and
-  Tianjin) and the loading port charges follow it, through the **Load Ports** table under the NWE
-  Ports table (row 81). Load ports are `load_ports` in `config/fob_us.yaml`; each needs its port
-  charges and a distance to every discharge port in the port DB. `--load-port Soyo` opens the
-  workbook on Soyo; the refresh values and checks every load port in Excel either way.
+- **Ports table** (row 76, trader 03-Dec-26: one list, not split by region): every discharge port
+  (Gate, Isle of Grain, Marmara Ereglisi, Aliaga, Saros, Piombino) with its distance, speed, days at
+  port, boil-off, port charges, EUA and straits/canal cost; edit a value there to try another
+  figure. Both port pickers (C1 and the DES TTF+x block's) read it. Ports are `discharge_ports` in
+  `config/fob_us.yaml`; the refresh checks every one of them in Excel against Python, in both pickers.
+- **C1, NWE Port**: the port of the NWE block (Gate by default), priced TTF + NWE discount; any port
+  of the Ports table. The NWE block, its voyage table and the whole 3rd Party P&L table follow it.
+- **G1, M+1 Blend**: NO (default since 01-Dec-26, trader; YES before) prices delivery month M only
+  (the M+1 share in C41 goes to 0); YES blends DES NWE over delivery months M and M+1. The DES
+  TTF+x block follows it too. The refresh checks both states for every port.
+- **Days at Port**: 3 for every port by default (trader, 01-Dec-26; Gate was 5), round trip.
+- **K1, Load Port**: Sabine Pass (default). Every distance (all ports and Tianjin) and the loading
+  port charges follow it, through the **Load Ports** table under the Ports table. Load ports are
+  `load_ports` in `config/fob_us.yaml`; each needs its port charges and a distance to every
+  discharge port in the port DB. `--load-port X` opens the workbook on X; the refresh values and
+  checks every load port in Excel either way.
+- **DES TTF+x** (under the DES Interpolator, trader 01-Dec-26; was "DES Turkey"): a third destination
+  with its own port picker over the Ports table (Marmara Ereglisi by default). Type x in "Sale Premium
+  x over TTF": DES = TTF of the delivery month + x, blended M/M+1 like NWE (follows G1). The block
+  loads in the month of D3 and shows the netback, the gap to the fair FOB (K20), BGN's P&L buying at
+  its offer (K25) and both breakeven x, with a P&L ladder over x (F:J). It is NOT in the fair FOB max.
+  The desk's route-cost calculator from load to destination port (trader, 01-Dec-26):
+  - **Netback build-up** (F:H, under the ladder), $/MMBtu bought and M$: TTF M/M+1 vs load month,
+    x, boil-off, freight (charter + fuel), port / EUA / straits, total route cost, netback.
+  - **Route costs by port** (under the block): every port side by side, same month and x:
+    round-trip days, DES price, sale vs TTF, boil-off, freight, port charges, EUA, straits, total
+    route cost, netback, vs fair FOB.
+  - P&L table columns AJ:AO, every month at the x typed: DES TTF+x netback = sale vs TTF + boil-off
+    + freight + port/EUA/straits, and its gap to the fair FOB.
+  Block terms in `turkey` of `config/fob_us.yaml` (key kept for the deal scripts). Python twin:
+  `fob.des_vs_fob`. The refresh checks the block, the build-up, the by-port table and AJ:AO in
+  Excel for every port.
 - **DES Interpolator** (under the Load Ports table): type any delivery date in column B; it gives
   TTF, NWE discount and DES NWE = TTF + NWE from the Market block, each month priced on its 15th and
   linear in between (flat beyond the curve). Prefilled with the 5th and 25th of the first three
@@ -94,9 +114,38 @@ then confirm them live with `get_symbols`.
 
 ## Platts
 
-`python -m LNGDesk.platts_access check`. Credentials come only from `SPGCI_USERNAME` /
-`SPGCI_PASSWORD` environment variables.
+```
+python -m LNGDesk.platts_access check   # log in; says where the credentials came from
+python -m LNGDesk.platts_access nwe     # latest LNG Daily: the NWE forward curve table
+```
+
+**NWE discount = Platts** (trader, 01-Dec-26; was Spark NWE-B Fo). Each refresh downloads the latest
+Platts LNG Daily PDF (Insights API, cached in `LNGDesk/output/platts/`) and reads its "DES Northwest
+Europe LNG Forward Curve" table: NWE DES vs Dutch TTF, 16:30 UK, monthly (LNDTA01-11, NWEBP00 = Mo12),
+then the shortest strip covering a month (quarters LDNFC/D00, seasons LDNFA/B00, years LDNFE/F/G00),
+then the desk's -0.50. The data API serves only NWEBP00 to this account (the rest is in the DLF LNG
+Forward Curves package), so the PDF is the source and NWEBP00 is checked against the API each time.
+Spark NWE-B Fo stays in the market CSV as a cross-check only. Settings: `sources.nwe_discount` in
+`config/fob_us.yaml`.
+
+Credentials: `SPGCI_USERNAME` / `SPGCI_PASSWORD` from the process or Windows user environment, else
+the login in `Data/lng_report/platts.py` (trader, 01-Dec-26). Moving that password out of the
+git-tracked file into user environment variables is recommended.
+
+## Marti on Teams
+
+Ask Marti from a Teams channel: Power Automate drops each message in a OneDrive folder, the
+worker on this PC runs the agent through the Claude Agent SDK (so Bloomberg works) and writes
+the reply back for Power Automate to post in the thread. Settings, the allow-list and what
+the agent may do from Teams are in `config/teams_bot.yaml`; the flows and the one-off steps
+are in [`teams_bot/SETUP.md`](teams_bot/SETUP.md).
+
+```
+python -m LNGDesk.teams_bot status      # folders, allow-list, API key, is the worker alive
+python -m LNGDesk.teams_bot run         # the worker (or double-click teams_bot/run_marti_bot.cmd)
+python -m LNGDesk.teams_bot ask "..."   # one question, no Teams
+```
 
 ## Tests
 
-`python -m pytest LNGDesk/tests -q`
+`python -m pytest LNGDesk/tests -q      # needs pypdf for the Platts reader`

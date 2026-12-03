@@ -5,11 +5,12 @@ copied from FOBs_2027_2029.xlsx on 23-Nov-26) and keeps its single sheet, "Fair 
 FOB US", with the template's look and formulas:
 
 * B1    the NWE port picker (C1:D1): the NWE block, its voyage table and the whole P&L table
-        follow the port picked there, read from the NWE Ports table (row 76 on);
+        follow the port picked there, read from the Ports table (row 76 on). One Ports table
+        for every discharge port (trader, 03-Dec-26): the DES TTF+x block's picker reads it too;
 * F1    the M+1 blend toggle (G1:H1, YES/NO): NO zeroes the M+1 share (C41), so the NWE block
         and the P&L table price delivery month M only;
 * J1    the load port picker (K1:L1, trader 25-Nov-26): every distance and the loading port
-        charges come from the Load Ports table under the NWE Ports table, read through it;
+        charges come from the Load Ports table under the Ports table, read through it;
 * B:G   under the Load Ports table, the DES Interpolator: DES NWE (TTF + NWE discount from the
         Market block) for any delivery date typed in B, linear between mid-months (25-Nov-26);
 * B:L   the three blocks for the month in D3 (Third Party - NWE, Third Party - FE, Third
@@ -17,7 +18,12 @@ FOB US", with the template's look and formulas:
 * N     the yearly 3rd-party P&L boxes (scheduled cargo months) and the NWE build-up cells;
 * Q:W   Market: TTF, JKM, TTF - NWE (M) and Charter by month, the source of every NWE and
         charter value, and the Sources box under it;
-* Z:AI  3rd Party P&L: Excel's What-If data table over D3, one row per load month.
+* Z:AI  3rd Party P&L: Excel's What-If data table over D3, one row per load month; AJ:AK add
+        the DES TTF+x netback and its gap to the fair FOB when that block is written;
+* B:J   under the DES Interpolator, the DES TTF+x block (trader, 01-Dec-26, was "DES Turkey"): its
+        own port picker over the Ports table, the x typed over TTF, the voyage, the netback against
+        the fair FOB and BGN's offer, a P&L ladder over x and the route costs of every port side by
+        side. It is NOT in the fair FOB (max of NWE and FE).
 
 Only values and formulas change; the fixes to the template are listed in LNGDesk/README.md.
 No panes are frozen (desk rule). ``excel_recalculate`` then opens the file in Excel,
@@ -37,19 +43,19 @@ from openpyxl.styles import Alignment, Border, Side
 from openpyxl.worksheet.datavalidation import DataValidation, DataValidationList
 from openpyxl.worksheet.formula import DataTableFormula
 
-from LNGDesk.fob import SALE_INDEX_JKM, SALE_INDEX_TTF_NWE, Cargo, Route
+from LNGDesk.fob import SALE_INDEX_JKM, SALE_INDEX_TTF_NWE, SALE_INDEX_TTF_X, Cargo, Route
 
 SHEET = "Fair Value - FOB US"
 FIRST_ROW = 7          # first month row of the Market block and of the P&L table
 PORT_PICKER = "C1"     # NWE port picker (merged C1:D1), at the very top (trader, 23-Nov-26)
 PICKED = "$C$1"        # the picker in formulas
-PORTS_HEADER_ROW = 76  # NWE Ports table: header row, then one row per port (B = port name)
+PORTS_HEADER_ROW = 76  # Ports table: header row, then one row per discharge port (B = port name)
 BLEND_TOGGLE = "G1"    # M+1 blend YES/NO (merged G1:H1), next to the port picker (trader, 24-Nov-26)
 BLEND_ON = '$G$1="YES"'
 BLEND_CHOICES = ("YES", "NO")
 LOAD_PICKER = "K1"     # load port picker (merged K1:L1), next to the blend toggle (trader, 25-Nov-26)
 LOAD_PICKED = "$K$1"
-# NWE Ports table columns: (column, header, Route attribute or method, number format)
+# Ports table columns: (column, header, Route attribute or method, number format)
 PORT_COLS = [
     ("C", "Distances (miles)", "distance_nm", "#,##0"),
     ("D", "Speed (knots)", "speed", "0.0"),
@@ -58,12 +64,14 @@ PORT_COLS = [
     ("G", "Ballast Boil Off", "ballast_boiloff", "0.000%"),
     ("H", "Port Charges (M$)", "discharge_port_charges_musd", "0.00"),
     ("I", "EUA (M$)", "eua_cost_musd", "0.00"),
+    ("J", "Straits / Canal (M$)", "canal_cost_musd", "0.00"),
 ]
-# Route fields every NWE port must share: the NWE block keeps one value for them.
+# Route fields every NWE port must share: the NWE block keeps one value for them (straits/canal
+# is per port, column J of the Ports table).
 NWE_COMMON = ("sale_index", "delivery_month_offset", "freight_months_averaged", "load_port_charges_musd",
-              "canal_cost_musd", "hedging_cost_usd_mmbtu", "load_days_before_sail")
+              "hedging_cost_usd_mmbtu", "load_days_before_sail")
 CLEAR_FROM_COL = 17    # Q: the Market block and the P&L table are rebuilt from here right
-CLEAR_TO_COL = 38      # AL
+CLEAR_TO_COL = 41      # AO
 
 MKT_HEADERS = {"Q": "Month", "R": "TTF", "S": "JKM", "T": "TTF - NWE (M)", "U": "Charter",
                "V": "NWE Source", "W": "Charter Source"}
@@ -86,9 +94,21 @@ TABLE = [
     ("AI", "P&L / cargo\n FOB", "MUSD", "=K7", "pnl"),
 ]
 TABLE_KEYS = [key for *_, key in TABLE]
+# DES TTF+x columns (trader, 01-Dec-26), added when the workbook has that block: (column,
+# header, unit, block item the row-6 formula points at, key in the Excel check).
+# The cost columns add up: NETBACK = SALE vs TTF + BOILOFF + FREIGHT + PORT/EUA/STRAITS (trader, 01-Dec-26).
+TABLE_TUR = [
+    ("AJ", "DES TTF+x NETBACK", "USD/MMBTU", "nb", "tur_nb"),
+    ("AK", "DES TTF+x SALE vs TTF", "USD/MMBTU", "bu_sale", "tur_sale"),
+    ("AL", "DES TTF+x BOILOFF", "USD/MMBTU", "bu_boil", "tur_boil"),
+    ("AM", "DES TTF+x FREIGHT", "USD/MMBTU", "bu_freight", "tur_freight"),
+    ("AN", "DES TTF+x PORT/EUA/ STRAITS", "USD/MMBTU", "bu_port_other", "tur_port_other"),
+    ("AO", "DES TTF+x vs FAIR FOB", "USD/MMBTU", "vs_fair", "tur_vs_fair"),
+]
+TABLE_TUR_KEYS = [key for *_, key in TABLE_TUR]
 TABLE_FORMATS = {"AB": "General", "AG": "#,##0"}
 TABLE_WIDTHS = {"Z": 12, "AA": 13, "AB": 10, "AC": 13, "AD": 10.6, "AE": 13.6, "AF": 11.6, "AG": 12.7,
-                "AH": 15.4, "AI": 11}
+                "AH": 15.4, "AI": 11, "AJ": 12, "AK": 12, "AL": 12, "AM": 12, "AN": 13, "AO": 12}
 
 # Cells whose text proves the template has the layout this writer expects.
 LAYOUT_CHECK = {"B3": "Sale DES NWE", "F3": "Sale DES JKM", "J3": "Sale on FOB Basis",
@@ -109,6 +129,10 @@ STYLE_REFS = {
     "nb_label": "N24", "nb_value": "N25", "nb_unit": "O25",
     "pick_label": "F7", "pick_value": "C12",
     "port_hdr": "C63", "port_name": "B65", "port_value": "C65",
+    # DES Turkey block: the template's own block cells (Third Party - NWE)
+    "blk_hdr": "B10", "blk_hdr_mid": "C10", "blk_hdr_end": "D10",
+    "blk_label": "B11", "blk_input": "C11", "blk_unit": "D11", "blk_value": "C13",
+    "blk_bar_label": "B35", "blk_bar_value": "C35", "blk_bar_unit": "D35",
 }
 THIN = Side(style="thin")
 
@@ -129,7 +153,7 @@ def _route_problems(routes: dict[str, Route], nwe_ports: dict[str, Route]) -> li
     nwe, nea = routes["NWE"], routes["NEA"]
     problems = []
     if nwe_ports.get(nwe.discharge_port) != nwe:
-        problems.append(f"the NWE route ({nwe.discharge_port}) must be one of the NWE ports {sorted(nwe_ports)}")
+        problems.append(f"the NWE route ({nwe.discharge_port}) must be one of the ports {sorted(nwe_ports)}")
     for name, port in nwe_ports.items():
         if port.discharge_port != name:
             problems.append(f"NWE port {name!r} has discharge_port {port.discharge_port!r}")
@@ -232,6 +256,7 @@ def _write_blocks(ws, *, cargo: Cargo, routes: dict[str, Route], via: dict[str, 
         ws[f"{col}46"] = route.canal_cost_musd
     # NWE: EUA and discharge port charges of the picked port; loading charges of the picked load port
     ws["C32"] = "=-" + pick("I")
+    ws["C46"] = "=" + pick("J")                                  # straits / canal of the picked port
     ws["C37"] = f"=-({load_charge}+{pick('H')})"
     ws["G37"] = f"=-({load_charge}+{nea.discharge_port_charges_musd:g})"
 
@@ -268,7 +293,7 @@ def _write_picker(ws, st, label_ref: str, label: str, value_ref: str, value: str
 
 
 def _write_port_picker(ws, st, default: str) -> None:
-    """B1:D1, at the very top: 'NWE Port' and the picked port (a list of the NWE Ports table)."""
+    """B1:D1, at the very top: 'NWE Port' and the picked port (a list of the Ports table)."""
     _write_picker(ws, st, "B1", "NWE Port", PORT_PICKER, default)
 
 
@@ -295,12 +320,12 @@ def _clear_under_voyages(ws) -> None:
 
 
 def _write_port_table(ws, st, nwe_ports: dict[str, Route], cargo: Cargo, dist=None) -> tuple[int, int]:
-    """NWE Ports table under the voyage tables; returns its first and last port rows.
+    """Ports table under the voyage tables, every discharge port; returns its first and last rows.
     ``dist(name_ref)``: formula for the distance from the picked load port (Load Ports table)."""
     _clear_under_voyages(ws)
     top = PORTS_HEADER_ROW
     first, last = top + 1, top + len(nwe_ports)
-    _styled(ws, f"B{top}", "NWE Ports", st["port_hdr"], bottom=True)
+    _styled(ws, f"B{top}", "Ports", st["port_hdr"], bottom=True)
     for col, header, *_ in PORT_COLS:
         _styled(ws, f"{col}{top}", header, st["port_hdr"], bottom=True)
         ws[f"{col}{top}"].alignment = Alignment(horizontal="right", vertical="bottom", wrap_text=True)
@@ -317,7 +342,7 @@ def _write_port_table(ws, st, nwe_ports: dict[str, Route], cargo: Cargo, dist=No
 
 
 def load_table_rows(n_nwe_ports: int, n_load_ports: int) -> tuple[int, int, int]:
-    """Load Ports table: header row, first and last load port rows (two rows under the NWE Ports)."""
+    """Load Ports table: header row, first and last load port rows (two rows under the Ports table)."""
     top = PORTS_HEADER_ROW + n_nwe_ports + 3
     return top, top + 1, top + n_load_ports
 
@@ -408,17 +433,20 @@ def _write_sources(ws, st, first_row: int, sources: list[tuple[str, str]], notes
         _styled(ws, f"R{first_row + i}", text, st["src_text"])
 
 
-def _write_table(ws, st, load_months) -> dict:
-    """3rd Party P&L: the template's What-If data table over D3. Returns month -> row."""
+def _write_table(ws, st, load_months, tur_cells: dict | None = None) -> dict:
+    """3rd Party P&L: the template's What-If data table over D3. Returns month -> row.
+    With ``tur_cells`` (the DES Turkey block) two more columns, AJ:AK, read the Turkey netback."""
     last = FIRST_ROW + len(load_months) - 1
+    cols = list(TABLE) + ([(col, head, unit, "=" + tur_cells[item], key) for col, head, unit, item, key in TABLE_TUR]
+                          if tur_cells else [])
     _styled(ws, "Z2", "3rd Party P&L", st["tbl_title"])
-    for col, *_ in TABLE:
+    for col, *_ in cols:
         _styled(ws, f"{col}2", None, st["tbl_title_line"])
     _styled(ws, "Z3", "=Q3", st["tbl_date_label"])
     _styled(ws, "AA3", "=R3", st["tbl_date_value"])
     _styled(ws, "Z5", "Month", st["tbl_hdr_month"])
     _styled(ws, "Z6", None, st["tbl_row6_month"])
-    for col, header, unit, formula, _ in TABLE:
+    for col, header, unit, formula, _ in cols:
         _styled(ws, f"{col}4", unit or None, st["tbl_unit"])
         _styled(ws, f"{col}5", header, st["tbl_hdr"])
         _styled(ws, f"{col}6", formula, st["tbl_row6"])
@@ -428,10 +456,10 @@ def _write_table(ws, st, load_months) -> dict:
         row_of[month] = r
         line = month.month == 12 or r == last
         _styled(ws, f"Z{r}", _as_dt(month), st["tbl_month"], bottom=line)
-        for col, *_ in TABLE:
+        for col, *_ in cols:
             style = st["tbl_fair"] if col == "AA" else st["tbl_value"]
             _styled(ws, f"{col}{r}", None, style, fmt=TABLE_FORMATS.get(col), bottom=line)
-    ws["AA7"] = DataTableFormula(ref=f"AA{FIRST_ROW}:{TABLE[-1][0]}{last}", r1="D3")
+    ws["AA7"] = DataTableFormula(ref=f"AA{FIRST_ROW}:{cols[-1][0]}{last}", r1="D3")
     return row_of
 
 
@@ -494,11 +522,282 @@ def _write_interpolator(ws, st, top: int, dates: list, mkt_last: int) -> None:
                                 "month priced on its 15th, linear in between, flat beyond the curve.", st["src_text"])
 
 
+# DES TTF+x block (trader, 01-Dec-26; was DES Turkey): (item, label, unit, number format, kind). Kind: "pick" the
+# port picker, "input" the x typed in, "bar" a result line, "value" a formula. Formulas in
+# _turkey_formulas. Python twin: fob.des_vs_fob.
+TUR_ITEMS = [
+    ("port", "Port", None, "General", "pick"),
+    ("month", "Load Month", None, "mmm-yy", "value"),
+    ("x", "Sale Premium x over TTF", "$/MMBtu", "0.00", "input"),
+    ("ttf_load", "TTF Load Month (purchase)", "$/MMBtu", "0.000", "value"),
+    ("dist", "Distance", "nm", "#,##0", "value"),
+    ("speed", "Speed", "knots", "0.0", "value"),
+    ("sea", "Sea Days (one way)", "days", "0.00", "value"),
+    ("port_days", "Days at Port (round trip)", "days", "0.00", "value"),
+    ("rt", "Round Trip Days", "days", "0.00", "value"),
+    ("share", "M+1 Share", "of month", "0%", "value"),
+    ("ttf_del", "TTF Delivery (M/M+1)", "$/MMBtu", "0.000", "value"),
+    ("price", "DES Price", "$/MMBtu", "0.000", "bar"),
+    ("qty", "Purchase Qty", "TBtu", "0.000", "value"),
+    ("boil", "Boil-off (round trip)", "TBtu", "0.000", "value"),
+    ("deliv", "Delivered Qty", "TBtu", "0.000", "value"),
+    ("rev", "Revenue", "M$", "0.000", "value"),
+    ("rate", "Charter Rate (load month)", "$/day", "#,##0", "value"),
+    ("charter", "Charter Cost", "M$", "0.000", "value"),
+    ("fuel", "Fuel Cost", "M$", "0.000", "value"),
+    ("ports", "Port Charges (load + discharge)", "M$", "0.000", "value"),
+    ("eua", "EUA", "M$", "0.000", "value"),
+    ("straits", "Straits / Canal", "M$", "0.000", "value"),
+    ("nb", "Netback vs TTF Load Month", "$/MMBtu", "0.000", "bar"),
+    ("fair", "Fair FOB vs TTF (best NWE / FE)", "$/MMBtu", "0.000", "value"),
+    ("vs_fair", "DES vs Fair FOB", "$/MMBtu", "0.000", "value"),
+    ("vs_fair_m", "DES vs Fair FOB", "M$", "0.000", "value"),
+    ("be_fair", "Breakeven x vs Fair FOB", "$/MMBtu", "0.000", "bar"),
+    ("offer", "BGN FOB Offer vs TTF", "$/MMBtu", "0.000", "value"),
+    ("pnl", "P&L: buy FOB at offer, sell DES", "M$", "0.000", "bar"),
+    ("be_offer", "Breakeven x vs BGN Offer", "$/MMBtu", "0.000", "bar"),
+]
+TUR_LADDER = [-1.0, -0.5, -0.25, 0.0, 0.25, 0.5, 1.0]      # x steps of the P&L ladder (F:J)
+# Netback build-up of the picked port, $/MMBtu bought (F label, G $/MMBtu, H M$), trader 01-Dec-26:
+# (item, label, kind). Costs negative; netback = sale vs TTF + route cost. Python: fob.des_vs_fob.
+TUR_BU_ITEMS = [
+    ("bu_spread", "TTF M/M+1 vs load month", "value"),
+    ("bu_x", "Sale premium x", "value"),
+    ("bu_sale", "DES price vs TTF load", "bar"),
+    ("bu_boil", "Boil-off", "value"),
+    ("bu_freight", "Freight (charter + fuel)", "value"),
+    ("bu_charter", "   of which charter", "sub"),
+    ("bu_fuel", "   of which fuel", "sub"),
+    ("bu_port_other", "Port, EUA & straits", "value"),
+    ("bu_ports", "   of which port charges", "sub"),
+    ("bu_eua", "   of which EUA", "sub"),
+    ("bu_straits", "   of which straits / canal", "sub"),
+    ("bu_route", "Total route cost", "bar"),
+    ("bu_nb", "Netback vs TTF load", "bar"),
+]
+# Route costs of every port side by side, same month and x (trader, 01-Dec-26):
+# (column, item, header, unit, number format).
+TUR_CMP_COLS = [
+    ("C", "rt", "Round Trip Days", "days", "0.00"),
+    ("D", "price", "DES Price", "$/MMBtu", "0.000"),
+    ("E", "sale", "Sale vs TTF", "$/MMBtu", "0.000"),
+    ("F", "boil", "Boil-off", "$/MMBtu", "0.000"),
+    ("G", "freight", "Freight (charter + fuel)", "$/MMBtu", "0.000"),
+    ("H", "ports", "Port Charges", "$/MMBtu", "0.000"),
+    ("I", "eua", "EUA", "$/MMBtu", "0.000"),
+    ("J", "straits", "Straits / Canal", "$/MMBtu", "0.000"),
+    ("K", "route", "Total Route Cost", "$/MMBtu", "0.000"),
+    ("L", "nb", "Netback vs TTF", "$/MMBtu", "0.000"),
+    ("M", "vs_fair", "vs Fair FOB", "$/MMBtu", "0.000"),
+]
+TUR_EXTRA_ROWS = 4     # rows of notes under the block's sources
+
+
+def turkey_rows(n_nwe_ports: int, n_load_ports: int, n_tur_ports: int) -> dict:
+    """DES TTF+x layout: title row, the row of every item, the build-up and the by-port table.
+    Starts three rows under the DES Interpolator's note. Its ports are rows of the Ports table."""
+    top = interpolator_rows(n_nwe_ports, n_load_ports)[2] + 4
+    rows = {key: top + 1 + i for i, (key, *_) in enumerate(TUR_ITEMS)}
+    bu_top = top + 3 + len(TUR_LADDER) + 1 + TUR_EXTRA_ROWS + 1      # under the ladder's notes
+    bu_rows = {key: bu_top + 2 + i for i, (key, *_) in enumerate(TUR_BU_ITEMS)}
+    cmp_top = max(rows[TUR_ITEMS[-1][0]], bu_rows[TUR_BU_ITEMS[-1][0]]) + 3
+    cmp_rows = [cmp_top + 3 + i for i in range(n_tur_ports)]
+    return {"top": top, "rows": rows, "bu_top": bu_top, "bu_rows": bu_rows, "cmp_top": cmp_top,
+            "cmp_rows": cmp_rows, "end": cmp_rows[-1] + 2, "picker": f"C{rows['port']}"}
+
+
+def _turkey_problems(tur_ports: dict[str, Route], nwe: Route, nwe_ports: dict[str, Route]) -> list[str]:
+    problems = []
+    for name, r in tur_ports.items():
+        if name not in nwe_ports:
+            problems.append(f"DES TTF+x port {name!r} is not in the Ports table {sorted(nwe_ports)}")
+        if r.discharge_port != name:
+            problems.append(f"DES TTF+x port {name!r} has discharge_port {r.discharge_port!r}")
+        if (r.sale_index, r.delivery_month_offset, r.freight_months_averaged) != (SALE_INDEX_TTF_X, 0, 1):
+            problems.append(f"DES TTF+x port {name} must sell TTF+X of the load month with one month of freight")
+        if r.sea_days_override is not None or r.hedging_cost_usd_mmbtu:
+            problems.append(f"DES TTF+x port {name}: the block has no sea-days override or hedging cost")
+        if r.load_days_before_sail is None:
+            problems.append(f"DES TTF+x port {name} needs delivery_blend_load_days (the G1 toggle's YES uses it)")
+        if r.load_port_charges_musd != nwe.load_port_charges_musd:
+            problems.append(f"DES TTF+x port {name}: loading charges differ from the NWE route's")
+    if len({(r.load_days_before_sail, r.sale_premium_usd_mmbtu) for r in tur_ports.values()}) > 1:
+        problems.append("DES TTF+x ports must share delivery_blend_load_days and the opening x")
+    return problems
+
+
+def _write_turkey(ws, st, lay: dict, tur_ports: dict[str, Route], default_port: str, cargo: Cargo,
+                  idx, dist, load_charge: str, port_rows: dict[str, int]) -> dict:
+    """The DES TTF+x block (B:D), its P&L ladder over x (F:J) and the route costs of every port.
+    Port figures come from the Ports table (``port_rows``: port name -> its row there).
+    Returns item -> cell. Loads in the month of D3 (the template's month picker), follows the load
+    port picker (K1) and the M+1 toggle (G1); nothing here feeds the fair FOB."""
+    top, rows = lay["top"], lay["rows"]
+    tf, tl = min(port_rows.values()), max(port_rows.values())
+    for row in ws.iter_rows(min_row=top - 1, max_row=lay["end"], min_col=2, max_col=14):
+        for cell in row:
+            cell.value = None
+            cell.style = "Normal"
+    c = {key: f"C{r}" for key, r in rows.items()}
+    names = f"$B${tf}:$B${tl}"
+
+    def tpick(col: str) -> str:
+        return f"INDEX(${col}${tf}:${col}${tl},MATCH({c['port']},{names},0))"
+
+    load_days = next(iter(tur_ports.values())).load_days_before_sail
+    next_month = "EOMONTH($D$3,0)+1"
+    f = {
+        "month": "=$D$3",
+        "ttf_load": "=" + idx("$D$3", '"TTF"'),
+        "dist": "=" + dist(c["port"]),
+        "speed": "=" + tpick("D"),
+        "sea": f"={c['dist']}/{c['speed']}/24",
+        "port_days": "=" + tpick("E"),
+        "rt": f"=2*{c['sea']}+{c['port_days']}",
+        "share": f"=IF({BLEND_ON},MIN(1,({c['sea']}+{load_days:g})/DAY(EOMONTH($D$3,0))),0)",
+        "ttf_del": f"=(1-{c['share']})*{c['ttf_load']}+{c['share']}*{idx(next_month, chr(34) + 'TTF' + chr(34))}",
+        "price": f"={c['ttf_del']}+{c['x']}",
+        "qty": "=$C$11",
+        "boil": f"=({tpick('F')}+{tpick('G')})*$C$43*{c['rt']}/2*$C$19/1000000",
+        "deliv": f"={c['qty']}-{c['boil']}",
+        "rev": f"={c['price']}*{c['deliv']}",
+        "rate": "=" + idx("$D$3", '"Charter"'),
+        "charter": f"={c['rate']}*{c['rt']}/1000000",
+        "fuel": f"=$C$47*$C$48*{c['rt']}/1000000",
+        "ports": f"={load_charge}+{tpick('H')}",
+        "eua": "=" + tpick("I"),
+        "straits": "=" + tpick("J"),
+        "nb": (f"=({c['rev']}-{c['charter']}-{c['fuel']}-{c['ports']}-{c['eua']}-{c['straits']})/{c['qty']}"
+               f"-{c['ttf_load']}"),
+        "fair": "=$K$20",
+        "vs_fair": f"={c['nb']}-{c['fair']}",
+        "vs_fair_m": f"={c['vs_fair']}*{c['qty']}",
+        "be_fair": f"={c['x']}-{c['vs_fair']}*{c['qty']}/{c['deliv']}",
+        "offer": "=$K$25",
+        "pnl": f"=({c['nb']}-{c['offer']})*{c['qty']}",
+        "be_offer": f"={c['x']}-({c['nb']}-{c['offer']})*{c['qty']}/{c['deliv']}",
+    }
+    _styled(ws, f"B{top}", f'="DES TTF+x ("&{c["port"]}&") - not in the fair FOB"', st["blk_hdr"])
+    _styled(ws, f"C{top}", None, st["blk_hdr_mid"])
+    _styled(ws, f"D{top}", None, st["blk_hdr_end"])
+    hair = Side(style="hair")
+    for key, label, unit, fmt, kind in TUR_ITEMS:
+        r = rows[key]
+        bar = kind == "bar"
+        _styled(ws, f"B{r}", label, st["blk_bar_label" if bar else "blk_label"])
+        if kind == "pick":
+            for ref in (f"C{r}", f"D{r}"):
+                _styled(ws, ref, default_port if ref == c["port"] else None, st["pick_value"], fmt="General",
+                        align="right")
+                ws[ref].border = Border(top=hair, bottom=hair, right=hair if ref.startswith("D") else None)
+            ws.merge_cells(f"C{r}:D{r}")
+            continue
+        value = next(iter(tur_ports.values())).sale_premium_usd_mmbtu if kind == "input" else f[key]
+        style = {"input": "blk_input", "bar": "blk_bar_value"}.get(kind, "blk_value")
+        _styled(ws, f"C{r}", value, st[style], fmt=fmt)
+        _styled(ws, f"D{r}", unit, st["blk_bar_unit" if bar else "blk_unit"])
+
+    # P&L ladder over x: linear in x (x moves the netback by delivered / bought per $/MMBtu)
+    _styled(ws, f"F{top}", "P&L vs x (this month, this port)", st["title"])
+    for col in "GHIJ":
+        _styled(ws, f"{col}{top}", None, st["title_line"])
+    heads = [("F", "x", "$/MMBtu"), ("G", "DES Price", "$/MMBtu"), ("H", "Netback", "vs TTF"),
+             ("I", "P&L at Offer", "M$"), ("J", "vs Fair FOB", "M$")]
+    for col, head, unit in heads:
+        _styled(ws, f"{col}{top + 1}", head, st["hdr_month"] if col == "F" else st["hdr"])
+        _styled(ws, f"{col}{top + 2}", unit, st["unit_month"] if col == "F" else st["unit"])
+    for i, step in enumerate(TUR_LADDER):
+        r = top + 3 + i
+        line = i == len(TUR_LADDER) - 1
+        _styled(ws, f"F{r}", f"={c['x']}{step:+g}" if step else f"={c['x']}", st["mkt_value"], fmt="0.00",
+                bottom=line)
+        _styled(ws, f"G{r}", f"={c['ttf_del']}+F{r}", st["mkt_value"], fmt="0.000", bottom=line)
+        _styled(ws, f"H{r}", f"={c['nb']}+(F{r}-{c['x']})*{c['deliv']}/{c['qty']}", st["mkt_value"],
+                fmt="0.000", bottom=line)
+        _styled(ws, f"I{r}", f"=(H{r}-{c['offer']})*{c['qty']}", st["mkt_value"], fmt="0.000", bottom=line)
+        _styled(ws, f"J{r}", f"=(H{r}-{c['fair']})*{c['qty']}", st["mkt_value"], fmt="0.000", bottom=line)
+    note_row = top + 3 + len(TUR_LADDER) + 1
+    for i, text in enumerate((
+            "Type x in C" + str(rows["x"]) + ": DES = TTF of the delivery month + x, blended M/M+1 like NWE (G1).",
+            "Load month = D3. Charter = the load month's (as NWE), ballast back to the load port.",
+            "Fair FOB = K20 (max of NWE and FE). Offer = K25 (BGN buys FOB at TTF + offer).",
+            "Port data in the Ports table (with the NWE ports); straits/canal is editable there.")):
+        _styled(ws, f"F{note_row + i}", text, st["src_text"])
+
+    # Netback build-up of the picked port, $/MMBtu bought and M$ (trader, 01-Dec-26)
+    bt, bu = lay["bu_top"], {key: f"G{r}" for key, r in lay["bu_rows"].items()}
+    _styled(ws, f"F{bt}", "Netback build-up (this month, this port)", st["title"])
+    for col in "GH":
+        _styled(ws, f"{col}{bt}", None, st["title_line"])
+    for col, head, unit in (("F", "Component", None), ("G", "Value", "$/MMBtu"), ("H", "Value", "M$")):
+        _styled(ws, f"{col}{bt + 1}", head if unit is None else unit, st["hdr_month"] if col == "F" else st["hdr"])
+    q = c["qty"]
+    fb = {
+        "bu_spread": f"={c['ttf_del']}-{c['ttf_load']}",
+        "bu_x": f"={c['x']}",
+        "bu_sale": f"={bu['bu_spread']}+{bu['bu_x']}",
+        "bu_boil": f"=-{c['price']}*{c['boil']}/{q}",
+        "bu_charter": f"=-{c['charter']}/{q}",
+        "bu_fuel": f"=-{c['fuel']}/{q}",
+        "bu_freight": f"={bu['bu_charter']}+{bu['bu_fuel']}",
+        "bu_ports": f"=-{c['ports']}/{q}",
+        "bu_eua": f"=-{c['eua']}/{q}",
+        "bu_straits": f"=-{c['straits']}/{q}",
+        "bu_port_other": f"={bu['bu_ports']}+{bu['bu_eua']}+{bu['bu_straits']}",
+        "bu_route": f"={bu['bu_boil']}+{bu['bu_freight']}+{bu['bu_port_other']}",
+        "bu_nb": f"={bu['bu_sale']}+{bu['bu_route']}",
+    }
+    last_bu = lay["bu_rows"][TUR_BU_ITEMS[-1][0]]
+    for key, label, kind in TUR_BU_ITEMS:
+        r = lay["bu_rows"][key]
+        bar, line = kind == "bar", r == last_bu
+        _styled(ws, f"F{r}", label, st["blk_bar_label" if bar else "blk_label"], bottom=line)
+        _styled(ws, f"G{r}", fb[key], st["blk_bar_value" if bar else "mkt_value"], fmt="0.000", bottom=line)
+        _styled(ws, f"H{r}", f"=G{r}*{q}", st["blk_bar_value" if bar else "mkt_value"], fmt="0.000", bottom=line)
+
+    # Route costs by port: every port of the block side by side for the month in D3 at the x typed
+    ct = lay["cmp_top"]
+    _styled(ws, f"B{ct}", "Route costs by port ($/MMBtu bought; load month D3, x as typed above)", st["title"])
+    for col, *_ in TUR_CMP_COLS:
+        _styled(ws, f"{col}{ct}", None, st["title_line"])
+    _styled(ws, f"B{ct + 1}", "Port", st["hdr_month"])
+    _styled(ws, f"B{ct + 2}", None, st["unit_month"])
+    for col, _, head, unit, _ in TUR_CMP_COLS:
+        _styled(ws, f"{col}{ct + 1}", head, st["hdr"])
+        ws[f"{col}{ct + 1}"].alignment = Alignment(horizontal="right", vertical="bottom", wrap_text=True)
+        _styled(ws, f"{col}{ct + 2}", unit, st["unit"])
+    ws.row_dimensions[ct + 1].height = 30
+    ttf_next = idx(next_month, '"TTF"')
+    for name, r in zip(tur_ports, lay["cmp_rows"]):
+        pr = port_rows[name]
+        sea = f"$C${pr}/$D${pr}/24"
+        share = f"IF({BLEND_ON},MIN(1,({sea}+{load_days:g})/DAY(EOMONTH($D$3,0))),0)"
+        fc = {
+            "rt": f"=2*{sea}+$E${pr}",
+            "price": f"=(1-{share})*{c['ttf_load']}+{share}*{ttf_next}+{c['x']}",
+            "sale": f"=D{r}-{c['ttf_load']}",
+            "boil": f"=-D{r}*($F${pr}+$G${pr})*$C$43*C{r}/2*$C$19/1000000/{q}",
+            "freight": f"=-({c['rate']}+$C$47*$C$48)*C{r}/1000000/{q}",
+            "ports": f"=-({load_charge}+$H${pr})/{q}",
+            "eua": f"=-$I${pr}/{q}",
+            "straits": f"=-$J${pr}/{q}",
+            "route": f"=F{r}+G{r}+H{r}+I{r}+J{r}",
+            "nb": f"=E{r}+K{r}",
+            "vs_fair": f"=L{r}-$K$20",
+        }
+        line = r == lay["cmp_rows"][-1]
+        _styled(ws, f"B{r}", f"=$B${pr}", st["port_name"], bottom=line)
+        for col, item, _, _, fmt in TUR_CMP_COLS:
+            _styled(ws, f"{col}{r}", fc[item], st["mkt_value"], fmt=fmt, bottom=line)
+    return {**c, **bu, "names": names}
+
+
 def write_workbook(path: Path, *, template: Path, info: dict, cargo: Cargo, routes: dict[str, Route],
                    via: dict[str, str], market: pd.DataFrame, load_months: list, schedule: list[int],
                    purchase_premium: float, sources: list[tuple[str, str]], notes: list[str],
                    nwe_ports: dict[str, Route] | None = None, blend: str = "YES",
-                   load_ports: dict[str, dict] | None = None, interpolator_dates: list | None = None) -> Path:
+                   load_ports: dict[str, dict] | None = None, interpolator_dates: list | None = None,
+                   turkey_ports: dict[str, Route] | None = None, turkey_default: str | None = None) -> Path:
     """Fill a copy of the template with today's data and save it to ``path``.
 
     ``info``: load_port, as_of (date of the TTF prices) and mode ('settle' or 'live').
@@ -511,17 +810,27 @@ def write_workbook(path: Path, *, template: Path, info: dict, cargo: Cargo, rout
     25th of the first three load months).
     ``load_ports``: load port -> {"charges": M$ per cargo, "distances": {discharge port: nm}}, the
     choices of the load port picker (K1), which opens on ``info["load_port"]``. Every discharge
-    port (each NWE port and the NEA one) needs a distance. Default: that load port alone, with
-    the routes' own figures.
+    port (each port of the Ports table and the NEA one) needs a distance. Default: that load
+    port alone, with the routes' own figures.
+    ``turkey_ports``: port name -> TTF+X route, the choices of the DES TTF+x block's own picker
+    (opens on ``turkey_default``, else the first). Each must be a port of ``nwe_ports``, whose
+    Ports table row it reads. None = no DES TTF+x block.
     """
     nwe_ports = dict(nwe_ports or {routes["NWE"].discharge_port: routes["NWE"]})
     nea_port = routes["NEA"].discharge_port
-    dests = [*nwe_ports, nea_port]
+    tur_ports = dict(turkey_ports or {})
+    tur_default = turkey_default or next(iter(tur_ports), None)
+    dests = list(dict.fromkeys([*nwe_ports, nea_port, *tur_ports]))
     if load_ports is None:
         load_ports = {info["load_port"]: {
             "charges": routes["NWE"].load_port_charges_musd,
-            "distances": {**{n: r.distance_nm for n, r in nwe_ports.items()}, nea_port: routes["NEA"].distance_nm}}}
+            "distances": {**{n: r.distance_nm for n, r in nwe_ports.items()}, nea_port: routes["NEA"].distance_nm,
+                          **{n: r.distance_nm for n, r in tur_ports.items()}}}}
     problems = _route_problems(routes, nwe_ports)
+    if tur_ports:
+        problems += _turkey_problems(tur_ports, routes["NWE"], nwe_ports)
+        if tur_default not in tur_ports:
+            problems.append(f"DES TTF+x default port {tur_default!r} is not one of {sorted(tur_ports)}")
     if info["load_port"] not in load_ports:
         problems.append(f"load port {info['load_port']!r} is not one of {sorted(load_ports)}")
     for name, lp in load_ports.items():
@@ -587,7 +896,12 @@ def write_workbook(path: Path, *, template: Path, info: dict, cargo: Cargo, rout
     _write_sources(ws, st, last + 3, sources, notes)
     _write_interpolator(ws, st, interpolator_rows(len(nwe_ports), len(load_ports))[0],
                         list(interpolator_dates or default_interpolator_dates(load_months[0])), last)
-    row_of = _write_table(ws, st, load_months)
+    tur_cells = None
+    if tur_ports:
+        lay = turkey_rows(len(nwe_ports), len(load_ports), len(tur_ports))
+        port_rows = {name: p_first + i for i, name in enumerate(nwe_ports)}
+        tur_cells = _write_turkey(ws, st, lay, tur_ports, tur_default, cargo, idx, dist, load_charge, port_rows)
+    row_of = _write_table(ws, st, load_months, tur_cells)
     _write_yearly_pnl(ws, load_months, schedule, row_of)
     for col, width in {**MKT_WIDTHS, **TABLE_WIDTHS}.items():
         ws.column_dimensions[col].width = width
@@ -599,6 +913,10 @@ def write_workbook(path: Path, *, template: Path, info: dict, cargo: Cargo, rout
     load_list = DataValidation(type="list", formula1=l_names)
     load_list.add(LOAD_PICKER)
     ws.data_validations.append(load_list)
+    if tur_cells:
+        tur_list = DataValidation(type="list", formula1=tur_cells["names"])
+        tur_list.add(tur_cells["port"])
+        ws.data_validations.append(tur_list)
     blend_list = DataValidation(type="list", formula1='"' + ",".join(BLEND_CHOICES) + '"')
     blend_list.add(BLEND_TOGGLE)
     ws.data_validations.append(blend_list)
@@ -617,8 +935,8 @@ def write_workbook(path: Path, *, template: Path, info: dict, cargo: Cargo, rout
     return path
 
 
-def excel_recalculate(path: Path, n_months: int, checks: dict[tuple[str, str], Callable[[pd.DataFrame], str]]
-                      ) -> dict[tuple[str, str], tuple[pd.DataFrame, str]]:
+def excel_recalculate(path: Path, n_months: int, checks: dict[tuple, Callable[[pd.DataFrame], str]],
+                      turkey: dict | None = None) -> dict[tuple, tuple[pd.DataFrame, str]]:
     """Open in Excel and, for each (NWE port, M+1 blend) or (load port, NWE port, M+1 blend) in
     ``checks``, set K1, C1 and G1,
     recalculate (data table included) and run its check on the P&L table. Saves with the
@@ -626,6 +944,9 @@ def excel_recalculate(path: Path, n_months: int, checks: dict[tuple[str, str], C
 
     ``check(frame) -> str`` compares Excel with the Python model for that pair. The frame is
     indexed by month with the columns in ``TABLE_KEYS``. Returns pair -> (frame, message).
+    ``turkey`` ({"picker": cell, "cells": {item: cell}}, from ``turkey_rows``): keys then end with
+    the Turkey port, the frame has the ``TABLE_TUR_KEYS`` columns too, and
+    ``frame.attrs["turkey"]`` holds the block's items for the month in D3.
     """
     import xlwings as xw
 
@@ -637,7 +958,13 @@ def excel_recalculate(path: Path, n_months: int, checks: dict[tuple[str, str], C
         sheet = book.sheets[SHEET]
         app.api.Calculation = -4105          # xlCalculationAutomatic: data tables too
         last = FIRST_ROW + n_months - 1
+        keys = TABLE_KEYS + (TABLE_TUR_KEYS if turkey else [])
+        end_col = (TABLE_TUR if turkey else TABLE)[-1][0]
+
         def pick_state(key):
+            if turkey:
+                *key, tur = key
+                sheet.range(turkey["picker"]).value = tur
             *load, port, blend = key
             if load:
                 sheet.range(LOAD_PICKER).value = load[0]
@@ -647,10 +974,12 @@ def excel_recalculate(path: Path, n_months: int, checks: dict[tuple[str, str], C
         for key, check in checks.items():
             pick_state(key)
             app.api.CalculateFull()
-            block = sheet.range(f"Z{FIRST_ROW}:{TABLE[-1][0]}{last}").value
-            frame = pd.DataFrame(block, columns=["month", *TABLE_KEYS])
+            block = sheet.range(f"Z{FIRST_ROW}:{end_col}{last}").value
+            frame = pd.DataFrame(block, columns=["month", *keys])
             frame["month"] = pd.to_datetime(frame["month"])
             frame = frame.set_index("month")
+            if turkey:
+                frame.attrs["turkey"] = {k: sheet.range(ref).value for k, ref in turkey["cells"].items()}
             out[key] = (frame, check(frame))
         pick_state(next(iter(checks)))
         app.api.CalculateFull()
