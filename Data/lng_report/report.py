@@ -17,6 +17,7 @@ from Data.lng_report.bloomberg import get_historical_prices_for_underlyings
 
 from Data.lng_report.config import ONLINE_DIR
 from Data.lng_report.emailer import send_email
+from Data.lng_report.hub_prices import build_hub_table_html
 from Data.lng_report.platts import get_platts_flow_figs
 from Data.lng_report.styling import build_grid_report_html, build_email_html
 from Data.lng_report.figures import (
@@ -91,6 +92,8 @@ def create_bgn_lng_report_grid(report_date, sending_to=DEFAULT_RECIPIENTS, send=
         month="Cal27 Contracts", back_periods=180
     )
     fig3 = plot_ttf_and_eu_spreads(years=3, today_date=pricing_date, plot_spreads=False)
+    # Hub spot / M+1 bid-ask table (HTML), laid out in the cell next to fig3.
+    hub_table_html = build_hub_table_html(pricing_date)
     fig4 = plot_hh_tfu_jkm()
     fig5 = plot_nicely_lng_us_flows(back_periods=360)
     fig6 = plot_nicely_baltic_freight(
@@ -118,6 +121,10 @@ def create_bgn_lng_report_grid(report_date, sending_to=DEFAULT_RECIPIENTS, send=
     # Interactive HTML report (Plotly divs).
     divs = [pio.to_html(f, full_html=False, include_plotlyjs=False) for f in figs_to_htmlise]
     divs = divs + [html10]
+    # The grid fills two per row, so inserting right after fig3 puts the hub
+    # table beside the European curves chart.
+    hub_slot = 3  # fig3 is item 2 (row 2, left); the table takes row 2, right
+    divs.insert(hub_slot, hub_table_html)
     html = build_grid_report_html(report_date, divs, full_width_divs=platts_img_tags)
 
     out_path_online = f"{ONLINE_DIR}\\lng_report_{pricing_date}.html"
@@ -129,6 +136,7 @@ def create_bgn_lng_report_grid(report_date, sending_to=DEFAULT_RECIPIENTS, send=
 
     # Static image version for the email body.
     img_tags = [_fig_to_base64_img(fig) for fig in figs_to_htmlise] + [html10]
+    img_tags.insert(hub_slot, hub_table_html)
     simplified_html = build_email_html(report_date, img_tags,
                                        full_width_img_tags=platts_img_tags)
 

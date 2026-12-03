@@ -32,6 +32,7 @@ writing new fetchers.
 ## Never
 Read, print or copy credentials (Platts comes only from `SPGCI_USERNAME`/`SPGCI_PASSWORD`; do not
 use the password hardcoded in `Data/lng_report/platts.py`). Never guess Platts symbols or
-Bloomberg tickers: discover them (`find_symbols`, `blp.bdp(ticker, "name")`). Never commit.
+Bloomberg tickers: discover them (`find_symbols`, `blp.bdp(ticker, "name")`). European gas
+Platts codes, with description and unit, are listed in `LNGDesk/database/platts_gas_symbols.csv`. Never commit.
 
 End every reply with a **Sources** block.

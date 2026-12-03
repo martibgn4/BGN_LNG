@@ -87,6 +87,11 @@ python -m LNGDesk.ports add-cost Dunkirk "port charges per cargo" 0.55 --source 
 `database/port_distances.csv` and `database/port_costs.csv` are append-only, with a source and
 date on every row. The latest row wins and history is kept.
 
+`database/platts_gas_symbols.csv` lists the Platts European gas codes (870 rows, Dec-26):
+symbol, description, bates, unit (MGW = EUR/MWh, MMB = $/MMBtu, THR = p/th, GIG = EUR/GJ), close time.
+The original workbook is `database/platts_gas_symbols_2026-12.xlsx`. Look codes up there first,
+then confirm them live with `get_symbols`.
+
 ## Platts
 
 `python -m LNGDesk.platts_access check`. Credentials come only from `SPGCI_USERNAME` /
