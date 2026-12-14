@@ -1,0 +1,381 @@
+<title>JKM vs Brent 301</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one reading column of stacked chart panels; controls in one row above the charts they drive. */
+:root {
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --s1: #2a78d6; --s2: #eb6834; --neg: #e34948; --gap: #ecebe5;
+  --line: #e7e6e0; --focus: #2a78d6;
+  --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --s1: #3987e5; --s2: #d95926; --neg: #e66767; --gap: #242422;
+  --line: #2c2c2a; --focus: #3987e5; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --s1: #3987e5; --s2: #d95926; --neg: #e66767; --gap: #242422;
+  --line: #2c2c2a; --focus: #3987e5; color-scheme: dark }
+body { background: var(--page); color: var(--ink); font-family: var(--f-body); font-size: 14px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 28px 48px; display: flex; flex-direction: column; gap: 22px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; font-weight: 600; }
+h1 { font-size: 1.75rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.3rem; }
+h3 { font-size: 0.98rem; }
+p { margin: 0; max-width: 72ch; color: var(--ink2); }
+.eyebrow { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+header { display: flex; flex-direction: column; gap: 6px; }
+.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1px; background: var(--line);
+  border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.tile { background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile .v { font-family: var(--f-mono); font-size: 1.35rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tile .l { font-size: 0.78rem; color: var(--ink2); }
+.tile .s { font-size: 0.74rem; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; padding: 12px 14px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 8px; }
+.ctl { display: flex; flex-direction: column; gap: 3px; }
+.ctl label { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.ctl input, .ctl select { font: inherit; font-family: var(--f-mono); font-size: 0.86rem; color: var(--ink); background: var(--page);
+  border: 1px solid var(--axis); border-radius: 6px; padding: 4px 8px; width: 7.5em; }
+.ctl input:focus-visible, .ctl select:focus-visible, .seg button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.seg { display: inline-flex; border: 1px solid var(--axis); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 0.84rem; padding: 4px 10px; border: 0; background: var(--page); color: var(--ink2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 14px 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.panel .head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; align-items: baseline; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 0.8rem; color: var(--ink2); }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.legend i.sq { height: 10px; width: 10px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { font-family: var(--f-mono); font-size: 10.5px; fill: var(--muted); }
+.chart text.lab { fill: var(--ink2); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px;
+  padding: 6px 9px; font-size: 0.78rem; box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); white-space: nowrap; z-index: 2; }
+.tip b { font-family: var(--f-display); font-weight: 600; color: var(--ink); }
+.tip .r { display: flex; gap: 10px; justify-content: space-between; color: var(--ink2); }
+.tip .r span:last-child { font-family: var(--f-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+section { display: flex; flex-direction: column; gap: 14px; }
+.section-head { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.84rem; }
+th, td { padding: 5px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-weight: 500; color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.05em; }
+th:first-child, td:first-child { text-align: left; }
+td { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+tfoot td { font-weight: 500; border-top: 1px solid var(--axis); }
+.notes { font-size: 0.82rem; color: var(--ink2); display: flex; flex-direction: column; gap: 6px; }
+.notes p { color: var(--ink2); }
+.formula { font-family: var(--f-mono); font-size: 0.82rem; background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; color: var(--ink); overflow-x: auto; white-space: pre; }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">LNG desk · by delivery month · Bloomberg settles</span>
+    <h1>JKM vs <span id="slopeTitle">12.5%</span> Brent 301</h1>
+    <p id="subtitle"></p>
+  </header>
+
+  <div class="controls" role="group" aria-label="Chart settings">
+    <div class="ctl"><label for="slope">Brent slope %</label><input id="slope" type="number" step="0.1" min="5" max="25" value="12.5"></div>
+    <div class="ctl"><label for="fromY">From</label><select id="fromY"></select></div>
+    <div class="ctl"><label for="toY">To</label><select id="toY"></select></div>
+  </div>
+
+  <div class="tiles" id="tilesSpread"></div>
+
+  <div class="panel">
+    <div class="head"><h3>The two legs, USD/MMBtu</h3>
+      <div class="legend"><span><i style="background:var(--s1)"></i>JKM final settle</span><span><i style="background:var(--s2)"></i><span class="slopeTxt">12.5%</span> × Brent 301</span></div></div>
+    <div class="chart" id="cLegs"></div>
+  </div>
+  <div class="panel">
+    <div class="head"><h3>Spread: JKM − <span class="slopeTxt">12.5%</span> × Brent 301, USD/MMBtu</h3>
+      <div class="legend"><span><i class="sq" style="background:var(--s1)"></i>JKM above oil</span><span><i class="sq" style="background:var(--neg)"></i>JKM below oil</span></div></div>
+    <div class="chart" id="cSpread"></div>
+  </div>
+  <div class="panel">
+    <div class="head"><h3>JKM as a slope to Brent 301, %</h3>
+      <div class="legend"><span><i style="background:var(--s1)"></i>JKM ÷ Brent 301</span><span><i style="background:var(--s2)"></i>contract slope</span></div></div>
+    <div class="chart" id="cSlope"></div>
+  </div>
+
+  <section>
+    <div class="section-head">
+      <span class="eyebrow">Buy <span class="slopeTxt">12.5%</span> Brent 301, sell JKM · lift or cancel each month</span>
+      <h2>How much extrinsic history paid</h2>
+      <p>Each delivery month is a call on the spread: lift if JKM − slope × Brent 301 − cost is positive, cancel otherwise.
+        At the lead time below we lock the intrinsic by selling the spread forward (JKM swap short, Brent long) when it is in the money.
+        Extrinsic is what the option and its hedges paid on top of that intrinsic. It is never negative.</p>
+    </div>
+
+    <div class="controls" role="group" aria-label="Extrinsic settings">
+      <div class="ctl"><label for="lead">Lock at, months before delivery</label><select id="lead"></select></div>
+      <div class="ctl"><label for="cost">Cost to lift, $/MMBtu</label><input id="cost" type="number" step="0.05" value="0"></div>
+      <div class="ctl"><label for="cargo">Cargo, TBtu</label><input id="cargo" type="number" step="0.1" min="0.1" value="3.5"></div>
+      <div class="ctl"><label>Hedge style</label>
+        <div class="seg" role="group" aria-label="Hedge style"><button id="bStatic" aria-pressed="true">Lock once</button><button id="bRolling" aria-pressed="false">Re-lock monthly</button></div></div>
+    </div>
+
+    <div class="tiles" id="tilesExt"></div>
+
+    <div class="panel">
+      <div class="head"><h3 id="extTitle">Extrinsic captured per delivery month, USD/MMBtu</h3>
+        <div class="legend"><span><i class="sq" style="background:var(--s1)"></i>extrinsic</span><span><i style="background:var(--ink2)"></i>mean</span></div></div>
+      <div class="chart" id="cExt"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <div class="head"><h3>Mean extrinsic by lock lead, USD/MMBtu</h3>
+          <div class="legend"><span><i style="background:var(--s1)"></i>lock once</span><span><i style="background:var(--s2)"></i>re-lock monthly</span></div></div>
+        <div class="chart" id="cLead"></div>
+      </div>
+      <div class="panel">
+        <div class="head"><h3>Forward spread path to settlement</h3>
+          <div class="legend"><span><i style="background:var(--s1)"></i>forward spread</span><span><i style="background:var(--s2)"></i>cost</span></div></div>
+        <div class="ctl" style="flex-direction:row;align-items:center;gap:8px"><label for="pathM">Delivery month</label><select id="pathM"></select></div>
+        <div class="chart" id="cPath"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="head"><h3>By delivery year</h3><span class="eyebrow" id="tblNote"></span></div>
+      <div class="tablewrap"><table id="tbl"></table></div>
+    </div>
+
+    <div class="notes">
+      <h3>How it is computed</h3>
+      <div class="formula">S   = JKM final − slope × Brent 301 (realised)        F_L = same spread from forwards, first business day of M−L
+payoff = max(S − cost, 0)                            intrinsic = max(F_L − cost, 0)
+lock once:       extrinsic = payoff − intrinsic − 1[F_L > cost] × (S − F_L)
+re-lock monthly: extrinsic = payoff − intrinsic − Σ 1[F_i > cost] × (F_(i−1) − F_i),  i = L … 1, F_0 = S</div>
+      <p>JKM: final PX_SETTLE of JKL&lt;M&gt; (Platts JKM swap), forwards from the same contract. Brent 301: the M−3, M−2, M−1 monthly averages of CO1 daily PX_LAST;
+        forward months use the CO contract that is front during that month (delivery month +2), a month in progress blends realised days with that contract.</p>
+      <p>Lock once leaves the option unhedged when it is out of the money at the lock date, so in 2021–22 it collects the whole rally. Re-lock monthly is the
+        conservative number: what a desk rolling its intrinsic hedge would have banked. Both assume full lift-or-cancel flexibility every month, no cancellation fee beyond the cost input, and no bid/ask.</p>
+      <p id="gapNote"></p>
+    </div>
+  </section>
+</div>
+
+<script>
+const DATA = /*DATA*/null;
+const BASE_SLOPE = DATA.meta.slope;
+const $ = (id) => document.getElementById(id);
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const f2 = (v) => v == null || isNaN(v) ? "–" : v.toFixed(2);
+const sg = (v) => v == null || isNaN(v) ? "–" : (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(2);
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const mlab = (m) => MON[+m.slice(5) - 1] + "-" + m.slice(2, 4);
+const mean = (a) => { const b = a.filter((x) => x != null && !isNaN(x)); return b.length ? b.reduce((s, x) => s + x, 0) / b.length : NaN; };
+const median = (a) => { const b = a.filter((x) => x != null && !isNaN(x)).sort((x, y) => x - y); if (!b.length) return NaN; const k = b.length >> 1; return b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2; };
+
+const state = { slope: 12.5, from: null, to: null, lead: 6, cost: 0, cargo: 3.5, mode: "static", pathM: null };
+
+/* ---------- derived series ---------- */
+function rowsInRange() {
+  return DATA.rows.filter((r) => +r.m.slice(0, 4) >= state.from && +r.m.slice(0, 4) <= state.to);
+}
+function derive(r) {
+  const k = state.slope / 100, sc = k / BASE_SLOPE;
+  const oil = r.b301 == null ? null : k * r.b301;
+  const S = r.jkm == null || oil == null ? null : r.jkm - oil;
+  const fs = r.fj.map((j, i) => (j == null || r.fo[i] == null ? null : j - sc * r.fo[i]));
+  return { m: r.m, jkm: r.jkm, oil, S, slopePct: r.jkm == null ? null : 100 * r.jkm / r.b301, fs, partial: r.partial };
+}
+function extrinsic(d, L, K) {
+  const F0 = d.fs[L - 1];
+  if (F0 == null || d.S == null) return null;
+  const pay = Math.max(d.S - K, 0), intr = Math.max(F0 - K, 0);
+  const stat = pay - intr - (F0 > K ? d.S - F0 : 0);
+  const pts = [];
+  for (let i = L; i >= 1; i--) if (d.fs[i - 1] != null) pts.push(d.fs[i - 1]);
+  pts.push(d.S);
+  let hedge = 0;
+  for (let i = 0; i < pts.length - 1; i++) if (pts[i] > K) hedge += pts[i + 1] - pts[i];
+  return { F0, intr, pay, stat, roll: pay - hedge - intr, drift: d.S - F0 };
+}
+
+/* ---------- chart helper (SVG, one y-scale, crosshair tooltip) ---------- */
+function drawChart(el, o) {
+  const W = el.clientWidth || 600, H = o.height || 240;
+  const m = { l: 44, r: o.rightPad ?? 58, t: 14, b: 24 };
+  const n = o.labels.length, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const vals = o.series.flatMap((s) => s.values).concat((o.refs || []).map((r) => r.y)).filter((v) => v != null && !isNaN(v));
+  let lo = Math.min(0, ...vals), hi = Math.max(...vals, 0.01);
+  const pad = (hi - lo) * 0.08; hi += pad; if (lo < 0) lo -= pad;
+  const step = niceStep((hi - lo) / 5), ticks = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(6));
+  const bw = iw / n;
+  const X = (i) => m.l + bw * (i + 0.5), Y = (v) => m.t + ih * (1 - (v - lo) / (hi - lo));
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="${o.aria || ""}">`;
+  (o.gaps || []).forEach(([a, b]) => { s += `<rect x="${m.l + bw * a}" y="${m.t}" width="${bw * (b - a + 1)}" height="${ih}" fill="var(--gap)"/>`; });
+  ticks.forEach((v) => { s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="1"/>` +
+    `<text x="${m.l - 6}" y="${Y(v) + 3.5}" text-anchor="end">${o.tickFmt ? o.tickFmt(v) : v}</text>`; });
+  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--axis)" stroke-width="1"/>`;
+  // x labels
+  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 56))));
+  o.labels.forEach((lab, i) => {
+    const t = o.xTick ? o.xTick(lab, i) : (i % every === 0 ? lab : null);
+    if (t) s += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${t}</text>`;
+  });
+  o.series.forEach((se) => {
+    if (se.type === "bar") {
+      const w = Math.max(1, bw - 2), r = Math.min(2, w / 2);
+      se.values.forEach((v, i) => {
+        if (v == null || isNaN(v) || v === 0) return;
+        const y0 = Y(0), y1 = Y(v), top = Math.min(y0, y1), h = Math.abs(y1 - y0);
+        s += `<rect x="${X(i) - w / 2}" y="${top}" width="${w}" height="${Math.max(h, 0.5)}" rx="${h > 3 ? r : 0}" fill="${se.colorFn ? se.colorFn(v, i) : se.color}"/>`;
+      });
+    } else {
+      let d = "", pen = false;
+      se.values.forEach((v, i) => { if (v == null || isNaN(v)) { pen = false; return; } d += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); pen = true; });
+      s += `<path d="${d}" fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" ${se.dash ? 'stroke-dasharray="5 4"' : ""}/>`;
+      if (se.dots) se.values.forEach((v, i) => { if (v != null && !isNaN(v)) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="${se.color}" stroke="var(--surface)" stroke-width="2"/>`; });
+      if (se.endLabel) { let i = se.values.length - 1; while (i >= 0 && (se.values[i] == null || isNaN(se.values[i]))) i--;
+        if (i >= 0) s += `<text class="lab" x="${X(i) + 7}" y="${Y(se.values[i]) + 3.5}">${(o.fmt || f2)(se.values[i])}</text>`; }
+    }
+  });
+  (o.refs || []).forEach((r) => {
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(r.y)}" y2="${Y(r.y)}" stroke="${r.color}" stroke-width="1.2" stroke-dasharray="5 4"/>`;
+    if (r.label) s += `<text class="lab" x="${W - m.r + 6}" y="${Y(r.y) + 3.5}">${r.label}</text>`;
+  });
+  (o.notes || []).forEach((nt) => { s += `<text class="lab" x="${X(nt.i)}" y="${Y(nt.v) + (nt.v >= 0 ? -7 : 15)}" text-anchor="${nt.anchor || "middle"}">${nt.text}</text>`; });
+  s += `<line class="xh" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="var(--ink2)" stroke-width="1" visibility="hidden"/>`;
+  s += `<rect class="hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/></svg><div class="tip" hidden></div>`;
+  el.innerHTML = s;
+  const svg = el.querySelector("svg"), xh = el.querySelector(".xh"), tip = el.querySelector(".tip");
+  const move = (ev) => {
+    const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * (W / r.width);
+    const i = Math.max(0, Math.min(n - 1, Math.floor((px - m.l) / bw)));
+    xh.setAttribute("x1", X(i)); xh.setAttribute("x2", X(i)); xh.setAttribute("visibility", "visible");
+    tip.innerHTML = `<b>${o.tipTitle ? o.tipTitle(i) : o.labels[i]}</b>` + o.tipRows(i).map(([k, v]) => `<div class="r"><span>${k}</span><span>${v}</span></div>`).join("");
+    tip.hidden = false;
+    const tx = X(i) * (r.width / W), tw = tip.offsetWidth;
+    tip.style.left = Math.min(Math.max(0, tx + 12 + tw > r.width ? tx - tw - 12 : tx + 12), r.width - tw) + "px";
+    tip.style.top = "8px";
+  };
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; xh.setAttribute("visibility", "hidden"); });
+}
+function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))), f = x / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+const yearTick = (lab) => (lab.endsWith("-01") ? lab.slice(0, 4) : null);
+function gapRuns(arr) { const out = []; let a = null; arr.forEach((g, i) => { if (g && a == null) a = i; if (!g && a != null) { out.push([a, i - 1]); a = null; } }); if (a != null) out.push([a, arr.length - 1]); return out; }
+
+/* ---------- render ---------- */
+function tiles(el, items) {
+  el.innerHTML = items.map(([v, l, s]) => `<div class="tile"><span class="v">${v}</span><span class="l">${l}</span>${s ? `<span class="s">${s}</span>` : ""}</div>`).join("");
+}
+function render() {
+  const slTxt = (+state.slope.toFixed(2)) + "%";
+  document.querySelectorAll(".slopeTxt").forEach((e) => (e.textContent = slTxt));
+  $("slopeTitle").textContent = slTxt;
+  const rows = rowsInRange().map(derive), labels = rows.map((d) => d.m), n = rows.length;
+  const gaps = gapRuns(rows.map((d) => d.jkm == null));
+  const S = rows.map((d) => d.S), pos = S.filter((v) => v != null);
+  const last = rows[n - 1];
+  const iMax = S.indexOf(Math.max(...pos)), iMin = S.indexOf(Math.min(...pos));
+  $("subtitle").textContent = `${mlab(rows[0].m)} to ${mlab(last.m)}, ${pos.length} months with a JKM final settle. Brent to ${DATA.meta.brent_to}` +
+    (last.partial ? `; the ${mlab(last.m)} Brent leg still includes the month in progress.` : ".");
+  tiles($("tilesSpread"), [
+    [sg(mean(S)), "Mean spread, $/MMBtu", `median ${sg(median(S))}`],
+    [Math.round(100 * pos.filter((v) => v > 0).length / pos.length) + "%", "Months JKM above oil", `${pos.filter((v) => v > 0).length} of ${pos.length}`],
+    [sg(S[iMax]), "Widest", mlab(labels[iMax])],
+    [sg(S[iMin]), "Lowest", mlab(labels[iMin])],
+    [sg(last.S), "Latest, " + mlab(last.m), `JKM ${f2(last.jkm)} vs oil ${f2(last.oil)}`],
+  ]);
+  const tipLegs = (i) => [["JKM", f2(rows[i].jkm)], [slTxt + " × Brent 301", f2(rows[i].oil)], ["Spread", sg(rows[i].S)]];
+  drawChart($("cLegs"), { labels, gaps, xTick: yearTick, aria: "JKM and oil-indexed price by delivery month",
+    series: [{ values: rows.map((d) => d.jkm), color: "var(--s1)", endLabel: true }, { values: rows.map((d) => d.oil), color: "var(--s2)", endLabel: true }],
+    tipTitle: (i) => mlab(labels[i]), tipRows: tipLegs });
+  drawChart($("cSpread"), { labels, gaps, xTick: yearTick, aria: "Spread by delivery month",
+    series: [{ type: "bar", values: S, colorFn: (v) => (v >= 0 ? "var(--s1)" : "var(--neg)") }],
+    refs: [{ y: mean(S), color: "var(--ink2)", label: "mean " + sg(mean(S)) }],
+    notes: [{ i: iMax, v: S[iMax], text: mlab(labels[iMax]) + " " + sg(S[iMax]) }, { i: iMin, v: S[iMin], text: mlab(labels[iMin]) + " " + sg(S[iMin]) }],
+    tipTitle: (i) => mlab(labels[i]), tipRows: tipLegs, rightPad: 74 });
+  drawChart($("cSlope"), { labels, gaps, xTick: yearTick, height: 170, aria: "JKM as percent of Brent 301",
+    series: [{ values: rows.map((d) => d.slopePct), color: "var(--s1)", endLabel: true }], fmt: (v) => v.toFixed(1) + "%",
+    refs: [{ y: state.slope, color: "var(--s2)", label: slTxt }], tickFmt: (v) => v + "%",
+    tipTitle: (i) => mlab(labels[i]), tipRows: (i) => [["JKM ÷ Brent 301", rows[i].slopePct == null ? "–" : rows[i].slopePct.toFixed(1) + "%"], ["Contract slope", slTxt]] });
+
+  /* extrinsic */
+  const L = state.lead, K = state.cost, key = state.mode === "static" ? "stat" : "roll";
+  const ex = rows.map((d) => extrinsic(d, L, K)), ok = ex.filter(Boolean);
+  const E = ex.map((e) => (e ? e[key] : null)), I = ex.map((e) => (e ? e.intr : null));
+  const sumE = ok.reduce((s, e) => s + e[key], 0), years = (n / 12);
+  tiles($("tilesExt"), [
+    [f2(mean(E)), "Mean extrinsic, $/MMBtu", `median ${f2(median(E))}`],
+    [f2(mean(I)), `Mean intrinsic at M−${L}`, `option paid ${f2(mean(ok.map((e) => e.pay)))} on average`],
+    [Math.round(100 * ok.filter((e) => e[key] > 0.005).length / ok.length) + "%", "Months with extrinsic > 0", `${ok.length} months priced`],
+    ["$" + (sumE * state.cargo / years).toFixed(1) + "m", "Per year, one cargo a month", `${state.cargo} TBtu × 12`],
+    ["$" + (sumE * state.cargo).toFixed(0) + "m", "Over the whole range", `${ok.length} cargoes`],
+  ]);
+  $("extTitle").textContent = `Extrinsic per delivery month, ${state.mode === "static" ? "locked once" : "re-locked monthly"} from M−${L}, USD/MMBtu`;
+  const tipExt = (i) => { const e = ex[i]; if (!e) return [["", "no forward on Bloomberg"]];
+    return [[`Forward spread at M−${L}`, sg(e.F0)], ["Final spread", sg(rows[i].S)], ["Intrinsic at lock", f2(e.intr)], ["Option payoff", f2(e.pay)],
+      ["Extrinsic, lock once", f2(e.stat)], ["Extrinsic, re-lock", f2(e.roll)]]; };
+  drawChart($("cExt"), { labels, gaps: gapRuns(ex.map((e) => !e)), xTick: yearTick, aria: "Extrinsic per delivery month",
+    series: [{ type: "bar", values: E, color: "var(--s1)" }],
+    refs: [{ y: mean(E), color: "var(--ink2)", label: "mean " + f2(mean(E)) }], rightPad: 74,
+    tipTitle: (i) => mlab(labels[i]), tipRows: tipExt });
+
+  const leads = [...Array(12).keys()].map((i) => i + 1);
+  const byLead = leads.map((l) => { const e = rows.map((d) => extrinsic(d, l, K)).filter(Boolean);
+    return { st: mean(e.map((x) => x.stat)), ro: mean(e.map((x) => x.roll)), n: e.length }; });
+  drawChart($("cLead"), { labels: leads.map((l) => "M−" + l), height: 220, aria: "Mean extrinsic by lead",
+    series: [{ values: byLead.map((b) => b.st), color: "var(--s1)", dots: true }, { values: byLead.map((b) => b.ro), color: "var(--s2)", dots: true }],
+    xTick: (lab) => lab, tipRows: (i) => [["Lock once", f2(byLead[i].st)], ["Re-lock monthly", f2(byLead[i].ro)], ["Months priced", byLead[i].n]] });
+
+  // path chart
+  const sel = $("pathM");
+  if (!state.pathM || !labels.includes(state.pathM)) state.pathM = labels.includes("2022-01") ? "2022-01" : labels[n - 1];
+  sel.innerHTML = labels.slice().reverse().map((m) => `<option value="${m}" ${m === state.pathM ? "selected" : ""}>${mlab(m)}</option>`).join("");
+  const d = rows[labels.indexOf(state.pathM)];
+  const pl = leads.slice().reverse().map((l) => "M−" + l).concat(["final"]);
+  const pv = leads.slice().reverse().map((l) => d.fs[l - 1]).concat([d.S]);
+  drawChart($("cPath"), { labels: pl, height: 190, aria: "Forward spread path", xTick: (lab, i) => (i % 2 === 1 || lab === "final" ? lab : null),
+    series: [{ values: pv, color: "var(--s1)", dots: true }], refs: [{ y: K, color: "var(--s2)", label: "cost" }],
+    tipRows: (i) => [["Spread", sg(pv[i])], ["In the money", pv[i] == null ? "–" : pv[i] > K ? "yes" : "no"]] });
+
+  // year table
+  const ys = [...new Set(labels.map((m) => m.slice(0, 4)))];
+  const line = (lab, idx) => { const e = idx.map((i) => ex[i]).filter(Boolean), s = idx.map((i) => rows[i].S);
+    const se = e.reduce((a, x) => a + x[key], 0);
+    return `<tr><td>${lab}</td><td>${e.length}</td><td>${sg(mean(s))}</td><td>${sg(mean(e.map((x) => x.F0)))}</td><td>${sg(mean(e.map((x) => x.drift)))}</td><td>${f2(mean(e.map((x) => x.intr)))}</td><td>${f2(mean(e.map((x) => x.pay)))}</td><td>${f2(mean(e.map((x) => x.stat)))}</td><td>${f2(mean(e.map((x) => x.roll)))}</td><td>${(se * state.cargo).toFixed(1)}</td></tr>`; };
+  $("tbl").innerHTML = `<thead><tr><th>Year</th><th>Months</th><th>Final spread</th><th>Fwd at M−${L}</th><th>Final − fwd</th><th>Intrinsic</th><th>Payoff</th><th>Ext. lock once</th><th>Ext. re-lock</th><th>$m, ${state.mode === "static" ? "lock once" : "re-lock"}</th></tr></thead><tbody>` +
+    ys.map((y) => line(y, labels.map((m, i) => (m.startsWith(y) ? i : -1)).filter((i) => i >= 0))).join("") + `</tbody><tfoot>` + line("All", labels.map((_, i) => i)) + `</tfoot>`;
+  $("tblNote").textContent = `$/MMBtu means; $m = sum × ${state.cargo} TBtu`;
+  const missing = rows.filter((x, i) => x.S != null && !ex[i]).map((x) => mlab(x.m));
+  $("gapNote").textContent = "Data gaps: Bloomberg has no JKM settles from 15-Dec-16 to mid-Jun-17, so Feb–Jun 2017 have no final and are left out." +
+    (missing.length ? ` At M−${L} there is also no JKM forward for ${missing.join(", ")}.` : "");
+}
+
+/* ---------- controls ---------- */
+function init() {
+  const yrs = [...new Set(DATA.rows.map((r) => +r.m.slice(0, 4)))];
+  state.from = yrs[0]; state.to = yrs[yrs.length - 1];
+  $("fromY").innerHTML = yrs.map((y) => `<option ${y === state.from ? "selected" : ""}>${y}</option>`).join("");
+  $("toY").innerHTML = yrs.map((y) => `<option ${y === state.to ? "selected" : ""}>${y}</option>`).join("");
+  $("lead").innerHTML = [...Array(12).keys()].map((i) => `<option value="${i + 1}" ${i + 1 === state.lead ? "selected" : ""}>M−${i + 1}</option>`).join("");
+  const num = (id, k, min) => $(id).addEventListener("input", () => { const v = parseFloat($(id).value); if (!isNaN(v) && (min == null || v >= min)) { state[k] = v; render(); } });
+  num("slope", "slope", 1); num("cost", "cost"); num("cargo", "cargo", 0.1);
+  $("fromY").addEventListener("change", () => { state.from = +$("fromY").value; if (state.to < state.from) { state.to = state.from; $("toY").value = state.to; } render(); });
+  $("toY").addEventListener("change", () => { state.to = +$("toY").value; if (state.from > state.to) { state.from = state.to; $("fromY").value = state.from; } render(); });
+  $("lead").addEventListener("change", () => { state.lead = +$("lead").value; render(); });
+  $("pathM").addEventListener("change", () => { state.pathM = $("pathM").value; render(); });
+  const mode = (m) => { state.mode = m; $("bStatic").setAttribute("aria-pressed", m === "static"); $("bRolling").setAttribute("aria-pressed", m === "rolling"); render(); };
+  $("bStatic").addEventListener("click", () => mode("static")); $("bRolling").addEventListener("click", () => mode("rolling"));
+  let t; new ResizeObserver(() => { clearTimeout(t); t = setTimeout(render, 80); }).observe(document.querySelector(".wrap"));
+  render();
+}
+init();
+</script>

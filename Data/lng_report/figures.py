@@ -42,7 +42,7 @@ def plot_hh_tfu_jkm():
     #     start_year=26
     # ).retrieve_latest_bbg_values()
 
-    jkm_settles = pd.read_csv("C:\\Marti\\BGN_Claude\\BGN_Claude\\data\\raw\\jkm_settlements\\master.csv")
+    jkm_settles = pd.read_csv("C:\\Marti\\ClaudeProjects\\data\\raw\\jkm_settlements\\master.csv")
     last_date = jkm_settles.settlement_date.max()
     last_date_as_date = datetime.strptime(last_date, "%Y-%m-%d").date()
 

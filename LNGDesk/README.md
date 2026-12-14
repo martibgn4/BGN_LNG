@@ -128,6 +128,11 @@ Forward Curves package), so the PDF is the source and NWEBP00 is checked against
 Spark NWE-B Fo stays in the market CSV as a cross-check only. Settings: `sources.nwe_discount` in
 `config/fob_us.yaml`.
 
+No Platts login on this machine (Marti, 08-Dec-26): `python -m LNGDesk.refresh_fobs --platts-pdf latest`
+(or `--platts-pdf <path>`) reads the NWE table from an LNG Daily PDF already in `LNGDesk/output/platts/`
+without logging in. The refresh then warns that NWEBP00 was not checked against the data API. Check
+the PDF's issue date: the LNG Daily for day D comes out after D's 16:30 London close.
+
 Credentials: `SPGCI_USERNAME` / `SPGCI_PASSWORD` from the process or Windows user environment, else
 the login in `Data/lng_report/platts.py` (trader, 01-Dec-26). Moving that password out of the
 git-tracked file into user environment variables is recommended.

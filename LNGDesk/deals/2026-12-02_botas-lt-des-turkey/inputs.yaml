@@ -23,7 +23,7 @@ termsheet:
   # (month, arrival day): two Jan cargoes arrive on the 8th and 23rd, the others on the 15th (DEFAULT)
   slots: [[1, 8], [1, 23], [2, 15], [3, 15], [4, 15], [6, 15], [8, 15], [10, 15], [11, 15], [12, 15]]
   unload_range_tbtu: [3.5, 3.8]
-  port_charge_cap_musd: 0.35
+  port_charge_cap_musd: 0.35        # Turkish port charges (escalated) capped at 0.35 M$ FLAT, not escalated (trader, 07-Dec-26)
   base_port: Marmara Ereglisi
   cpi0_year: 2026                   # CPI0 = average 2026; CPIy = average of the year before the contract year
 
@@ -32,6 +32,24 @@ pricing:
   hh_constant_offer: null           # 2026 $; null = open on the flat breakeven rounded up to 0.05
   brent_slope_offer: null           # null = open on the flat breakeven slope rounded up to 0.1%
   us_cpi_pa: 0.025                  # DEFAULT: US CPI projection for the constant escalation
+
+# Alternative supply (trader, 07-Dec-26): instead of buying at the NWE netback, lift FOB Sabine from 2030 at
+# 115% HH + 1.85 + 0.80 x accumulated inflation; solve the BOTAS price that earns 0.5 M$ per cargo.
+fob_supply:
+  hh_slope: 1.15                    # trader, 07-Dec-26
+  constant: 1.85                    # trader, 07-Dec-26, $/MMBtu
+  escalated_fee: 0.80               # trader, 07-Dec-26, $/MMBtu x accumulated inflation
+  fee_inflation_pa: 0.025           # DEFAULT: = US CPI projection
+  fee_base_year: 2030               # DEFAULT: first lifting year, factor 1.00; escalates on the load date's year
+  target_margin_musd: 0.5           # trader, 07-Dec-26: margin per cargo into Turkey
+  buy_finance_days: 15              # trader, 07-Dec-26: same finance as the sale side (payment days x finance rate),
+                                    # charged on the FOB purchase; sale side = BOTAS price x payment days x rate
+  guarantee_musd: 200               # trader, 08-Dec-26: guarantee posted to the FOB supplier
+  guarantee_fee_pa: 0.0265          # trader, 08-Dec-26: 2.65% a year on the guarantee = 5.3 M$/yr, spread evenly
+                                    # over the contract year's cargoes (DEFAULT: only the 2032-41 delivery years)
+  hedge_hh_offer: 0                # DEFAULT: HH sale vs HH-linked FOB is a natural hedge (1 = hedge it anyway);
+                                    # the Brent offer is always hedged: buy HH, sell Brent (fee x legs + IM)
+  # HH index of the FOB = NYMEX final settlement of the load month (DEFAULT)
 
 hedging:
   fee_per_leg_usd_mmbtu: 0.05       # DEFAULT: bid-offer + fees, per leg; two legs (buy TTF, sell HH/Brent)
@@ -46,7 +64,48 @@ market:
   sp_sheet: "Forecast prices (annual, nom.)"
   sp_rows: {ttf: [Netherlands, TTF], hh: [United States, Henry Hub], brent: [Brent, Oil price]}
   nwe_discount: -0.50               # desk -0.50 beyond the Platts curve (fob_us.yaml beyond_curve)
-  freight_usd_day: 84000            # owned vessel 84,000 $/d beyond the freight curves (fob_us.yaml)
+  # Freight (trader, 07-Dec-26): charter $/d = yearly average (input on Main) x monthly shape.
+  # DEFAULT: owned vessel 84,000 $/d every year. Shape = Spark30FFA Cal-28 month / Cal-28 average, 01-Dec-26
+  # (MT workbook MarketData F9:F20: 57000 46000 40250 39500 39250 41750 46750 52500 59250 67000 72750 75250).
+  freight_yearly_avg_usd_day: {2031: 84000, 2032: 84000, 2033: 84000, 2034: 84000, 2035: 84000, 2036: 84000,
+                               2037: 84000, 2038: 84000, 2039: 84000, 2040: 84000, 2041: 84000}
+  freight_shape_usd_day: [57000, 46000, 40250, 39500, 39250, 41750, 46750, 52500, 59250, 67000, 72750, 75250]
+  freight_shape_label: "Spark30FFA Cal-28 / its average, 01-Dec-26 (same shape as the MT workbook)"
+
+# Seller's options (termsheet 2026 12 09 Botas LT DES.docx), valued by options.py on a separate tab (trader, 09-Dec-26):
+#   * Cargo Flexibility: each Contract Year the Seller may drop 1 summer cargo, nominated before the final ADP
+#     (ADP by 15-Dec of the year before).
+#   * Contract Quantity: Seller nominates 3.5-3.8 TBtu 30 days before the window, +/-5% operational tolerance.
+# Alternative for the gas not delivered to BOTAS: DES NWE (TTF + NWE discount) at Gate, so both options are
+# spread options HH (BOTAS CP) vs TTF.
+options:
+  cp_hh_slope: null                 # null = the offer typed on the workbook's Main (hh_slope, hh_const)
+  cp_hh_constant: null
+  sensitivity_hh_constants: [3.809, 4.5, 5.0, 5.5, 6.0]   # 3.809 = trader's typed offer of 08-Dec-26
+  vol_ttf: {front: 0.40, long: 0.15}   # trader 09-Dec-26: Samuelson, instantaneous vol by time to delivery
+  vol_hh: {front: 0.30, long: 0.15}
+  vol_decay_years: 1.0              # DEFAULT: e-folding time of the front-to-long decay
+  corr_ttf_hh: 0.30                 # trader 09-Dec-26
+  cancel_nomination: [12, 15]       # (month, day) of the year before: final ADP deadline
+  cancel_summer: 3                  # trader 09-Dec-26: 4 cargoes cancellable per contract year,
+  cancel_winter: 1                  #   at most 1 winter (Nov-Mar arrival), the rest summer (Apr-Oct)
+  extra_winter_cargoes: 2           # trader 09-Dec-26: Seller may add up to 2 cargoes per winter (Nov-Mar, max 1 a
+                                    #   month), each nominated 30 days before arrival; NWE-equivalent gas
+  volume_notice_days: 30            # LT DES 09-Dec-26: 30 days before the Delivery Window
+  qty_min_tbtu: 3.5                 # contract range low end
+  qty_max_tbtu: 3.8
+  op_tolerance: 0.05                # +/-5% at Seller's option
+  ship_capped: true                 # trader 09-Dec-26: upside limited to the full 174k m3 ship
+  paths: 200000                     # Monte Carlo paths per contract year (antithetic)
+  seed: 20261209
 
 # Cargo, ship, ports, costs, finance: read from the MT deal's inputs.yaml so the two stay identical.
 mt_inputs: ../2026-12-02_botas-mt-des-turkey/inputs.yaml
+
+# Insurance to BOTAS (trader, 09-Dec-26): 100 M$ cover at 3.5% a year, from signing to the last cargo;
+# total cost spread evenly over the cargoes and added to each cargo's TR cost (both the NWE-netback and the
+# FOB Sabine cases), so it moves the breakeven / target HH constant and Brent slope.
+insurance:
+  amount_musd: 100
+  rate_pa: 0.035
+  signing_date: 2027-01-01          # DEFAULT: signing date not given; type it on Main

@@ -4,6 +4,8 @@
     python -m LNGDesk.refresh_fobs --ttf live      # TTF on Bloomberg PX_LAST instead of PX_SETTLE
     python -m LNGDesk.refresh_fobs --no-excel      # skip the Excel recalculation
     python -m LNGDesk.refresh_fobs --load-port Soyo  # open the workbook on another load port
+    python -m LNGDesk.refresh_fobs --platts-pdf latest  # Platts NWE from the newest cached LNG Daily,
+                                                     # no Platts login (NWEBP00 then not API-checked)
 
 Run from the BGN_LNG folder with the desk env
 (C:\\Marti\\python_tests_2\\env_local\\Scripts\\python.exe). Needs a logged-in Bloomberg
@@ -217,7 +219,7 @@ def check_interpolator(path: Path, market: pd.DataFrame, n_nwe_ports: int, n_loa
 
 
 def refresh(config_path: Path = DEFAULT_CONFIG, ttf_mode: str = "settle", run_excel: bool = True,
-            out_dir: Path | None = None, load_port: str | None = None) -> dict:
+            out_dir: Path | None = None, load_port: str | None = None, platts_pdf: str | None = None) -> dict:
     cfg = _load_config(config_path)
     lp_default = load_port or cfg["load_port"]
     lp_names = list(dict.fromkeys([cfg["load_port"], *(cfg.get("load_ports") or []), lp_default]))
@@ -247,8 +249,17 @@ def refresh(config_path: Path = DEFAULT_CONFIG, ttf_mode: str = "settle", run_ex
     nwe_cfg, frt_cfg = src_cfg["nwe_discount"], src_cfg["freight"]
     platts_month = platts_strip = None
     if any(c.get("system") == "platts" for c in nwe_cfg["chain"]):
-        print("Reading the NWE forward curve from the latest Platts LNG Daily ...")
-        platts_month, platts_strip, _ = platts_access.nwe_vs_ttf(market_months, use_strips=nwe_cfg.get("use_strips", True))
+        if platts_pdf is not None:      # offline: a PDF already on disk, no Platts login
+            daily = platts_access.cached_lng_daily(None if platts_pdf == "latest" else platts_pdf)
+            print(f"Reading the NWE forward curve from the cached Platts LNG Daily {daily.issue_date:%d-%b-%y} "
+                  f"({daily.path.name}, no login) ...")
+            platts_month, platts_strip, _ = platts_access.nwe_vs_ttf(
+                market_months, use_strips=nwe_cfg.get("use_strips", True), daily=daily, check_api=False)
+            warnings.append(f"Platts: LNG Daily {daily.issue_date:%d-%b-%y} read from the cache ({daily.path.name}, "
+                            f"saved {daily.updated:%d-%b-%y %H:%M}); NWEBP00 NOT checked against the data API (no login)")
+        else:
+            print("Reading the NWE forward curve from the latest Platts LNG Daily ...")
+            platts_month, platts_strip, _ = platts_access.nwe_vs_ttf(market_months, use_strips=nwe_cfg.get("use_strips", True))
         warnings += platts_month.warnings
     nwe_chain = []
     for c in nwe_cfg["chain"]:
@@ -645,9 +656,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--load-port", default=None,
                         help="load port the workbook opens on (default: config load_port); all load_ports are valued")
+    parser.add_argument("--platts-pdf", default=None, metavar="PATH|latest",
+                        help="read the Platts NWE curve from an LNG Daily PDF on disk, no Platts login "
+                             "('latest' = newest in LNGDesk/output/platts); NWEBP00 is then not API-checked")
     args = parser.parse_args(argv)
     refresh(args.config, ttf_mode=args.ttf, run_excel=not args.no_excel, out_dir=args.out_dir,
-            load_port=args.load_port)
+            load_port=args.load_port, platts_pdf=args.platts_pdf)
     return 0
 
 

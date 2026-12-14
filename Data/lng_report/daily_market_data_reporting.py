@@ -91,7 +91,7 @@ FX_HISTORY_LOOKBACK_DAYS = 10
 #
 # Nothing breaks when none of these exist: the JKM column comes back blank and
 # the mail header says "JKM: unavailable" rather than quietly showing nothing.
-DESK_JKM_MASTER_PATH = "C:\\Marti\\BGN_Claude\\BGN_Claude\\data\\raw\\jkm_settlements\\master.csv"
+DESK_JKM_MASTER_PATH = "C:\\Marti\\ClaudeProjects\\data\\raw\\jkm_settlements\\master.csv"
 
 
 def resolve_jkm_master_path():

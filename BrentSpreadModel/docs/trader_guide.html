@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brent Calendar-Spread Model - Trader Guide</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm;
+          @bottom-left { content: "Brent Calendar-Spread Model - Trader Guide"; font: 8pt Arial; color: #7f7f7f; }
+          @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Arial; color: #7f7f7f; } }
+  @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+  @page wide { size: A4 landscape; margin: 14mm 14mm 16mm 14mm; }
+  .wide { page: wide; }
+  html { font-family: Arial, Helvetica, sans-serif; font-size: 9.6pt; color: #1a1a1a; line-height: 1.42; }
+  body { margin: 0; }
+  h1 { font-size: 17pt; color: #1F3864; margin: 0 0 6pt 0; border-bottom: 2px solid #1F3864; padding-bottom: 3pt; }
+  h2, h3 { break-after: avoid; }
+  table.tight td { padding: 1.4pt 5pt; }
+  h2 { font-size: 12.5pt; color: #1F3864; margin: 15pt 0 4pt 0; }
+  h3 { font-size: 10.5pt; color: #1F3864; margin: 11pt 0 3pt 0; }
+  p { margin: 3pt 0 6pt 0; }
+  ul, ol { margin: 2pt 0 6pt 0; padding-left: 16pt; }
+  li { margin: 1.5pt 0; }
+  .chapter { break-before: page; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt 0; font-size: 8.8pt; break-inside: auto; }
+  th { background: #1F3864; color: #fff; text-align: left; padding: 3pt 5pt; font-weight: bold; }
+  td { border-bottom: 1px solid #d0d7e5; padding: 2.5pt 5pt; vertical-align: top; }
+  tr { break-inside: avoid; }
+  td.num, th.num { text-align: right; white-space: nowrap; }
+  code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 8.8pt; background: #f2f4f8; padding: 0 2pt; }
+  pre { font-family: Consolas, monospace; font-size: 8.8pt; background: #f2f4f8; padding: 6pt 8pt; border-left: 3px solid #1F3864; margin: 4pt 0 8pt 0; white-space: pre-wrap; }
+  .formula { font-family: "Cambria Math", Cambria, "Times New Roman", serif; font-size: 10.5pt; background: #f7f9fc;
+             border-left: 3px solid #8EA9DB; padding: 5pt 9pt; margin: 4pt 0 7pt 0; }
+  .box { border: 1px solid #8EA9DB; background: #f3f6fb; padding: 6pt 9pt; margin: 6pt 0 9pt 0; break-inside: avoid; }
+  .box.warn { border-color: #C00000; background: #fdf1f0; }
+  .box.ok { border-color: #00B050; background: #f0faf3; }
+  .box b.t { color: #1F3864; display: block; margin-bottom: 2pt; }
+  .box.warn b.t { color: #C00000; }
+  figure { margin: 6pt 0 10pt 0; break-inside: avoid; }
+  figure img { width: 100%; border: 1px solid #bfbfbf; }
+  figcaption { font-size: 8pt; color: #595959; font-style: italic; margin-top: 2pt; }
+  .tag { display: inline-block; padding: 0 4pt; border-radius: 2pt; font-weight: bold; font-size: 8.5pt; }
+  .red { background: #F8CBAD; } .green { background: #C6EFCE; } .amber { background: #FFE699; } .yellow { background: #FFF2CC; color: #0000FF; }
+  .cover { height: 245mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .band { background: #1F3864; color: #fff; padding: 26pt 22pt; margin-top: 30mm; }
+  .cover .band .t1 { font-size: 26pt; font-weight: bold; line-height: 1.15; }
+  .cover .band .t2 { font-size: 13pt; margin-top: 8pt; color: #D9E1F2; }
+  .cover .meta td { border: none; padding: 2pt 8pt 2pt 0; font-size: 9.5pt; }
+  .toc { width: 100%; font-size: 10pt; }
+  .toc td { border: none; padding: 2.5pt 0; }
+  .toc td.pg { text-align: right; width: 30pt; }
+  .toc tr.l2 td:first-child { padding-left: 14pt; font-size: 9.2pt; color: #333; }
+  .toc tr.l1 td { font-weight: bold; padding-top: 6pt; }
+  .two { display: flex; gap: 12pt; } .two > div { flex: 1; }
+  .small { font-size: 8.3pt; color: #444; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ COVER -->
+<section class="cover">
+  <div class="band">
+    <div class="t1">Brent Calendar-Spread Model</div>
+    <div class="t2">Trader guide: method, assumptions and how to use each tab</div>
+  </div>
+  <div>
+    <table class="meta">
+      <tr><td><b>Workbook</b></td><td>DFT_CrudeSpread_2026.xlsx (no macros)</td></tr>
+      <tr><td><b>Folder</b></td><td>C:\Marti\python_tests_2\BGN_LNG\BrentSpreadModel</td></tr>
+      <tr><td><b>Market data</b></td><td>Bloomberg: ICE Brent futures settlements (PX_SETTLE), live bid / ask / last (BDP)</td></tr>
+      <tr><td><b>Data in this edition</b></td><td>Settlements to 10-Dec-2026; curve FEB27 to DEC29 (35 contracts)</td></tr>
+      <tr><td><b>Replaces</b></td><td>DFT_CrudeSpreadv19.xlsm (2013) and its manual "Brent Spread: Manuale Operativo utilizzo file"</td></tr>
+      <tr><td><b>Date</b></td><td>11 December 2026</td></tr>
+    </table>
+    <p class="small" style="margin-top:14pt">Figures quoted in this guide come from the workbook as built on 11-Dec-2026, with four
+    illustrative EXAMPLE trades in the blotter. They show how the model calculates; they are not positions or recommendations.</p>
+  </div>
+</section>
+
+<!-- ============================================================ CONTENTS -->
+<section class="chapter">
+  <h1>Contents</h1>
+  <table class="toc">
+    <tr class="l1"><td>1. What the model is for</td><td class="pg">{{p:s1}}</td></tr>
+    <tr class="l1"><td>2. Quick start: the daily routine</td><td class="pg">{{p:s2}}</td></tr>
+    <tr class="l1"><td>3. Market conventions used in the model</td><td class="pg">{{p:s3}}</td></tr>
+    <tr class="l1"><td>4. The model, step by step</td><td class="pg">{{p:s4}}</td></tr>
+    <tr class="l2"><td>4.1 Prices and marks</td><td class="pg">{{p:s41}}</td></tr>
+    <tr class="l2"><td>4.2 Rich / cheap signal: EMA, bands, z-score, percentile</td><td class="pg">{{p:s42}}</td></tr>
+    <tr class="l2"><td>4.3 Daily volatility (EWMA)</td><td class="pg">{{p:s43}}</td></tr>
+    <tr class="l2"><td>4.4 Trade management: take-profit, stop-loss review, expiry</td><td class="pg">{{p:s44}}</td></tr>
+    <tr class="l2"><td>4.5 P&amp;L accounting</td><td class="pg">{{p:s45}}</td></tr>
+    <tr class="l2"><td>4.6 Risk: VaR, Expected Shortfall, stress</td><td class="pg">{{p:s46}}</td></tr>
+    <tr class="l2"><td>4.7 Regime check</td><td class="pg">{{p:s47}}</td></tr>
+    <tr class="l1"><td>5. Tab-by-tab guide</td><td class="pg">{{p:s5}}</td></tr>
+    <tr class="l2"><td>5.1 Dashboard</td><td class="pg">{{p:s51}}</td></tr>
+    <tr class="l2"><td>5.2 Trades</td><td class="pg">{{p:s52}}</td></tr>
+    <tr class="l2"><td>5.3 Spread Chart</td><td class="pg">{{p:s53}}</td></tr>
+    <tr class="l2"><td>5.4 Risk</td><td class="pg">{{p:s54}}</td></tr>
+    <tr class="l2"><td>5.5 Settings</td><td class="pg">{{p:s55}}</td></tr>
+    <tr class="l2"><td>5.6 Data tabs: Prices, Changes, Spreads, History</td><td class="pg">{{p:s56}}</td></tr>
+    <tr class="l1"><td>6. Assumptions and limitations</td><td class="pg">{{p:s6}}</td></tr>
+    <tr class="l1"><td>7. How to... (common tasks)</td><td class="pg">{{p:s7}}</td></tr>
+    <tr class="l1"><td>8. What changed from the 2013 model (v19)</td><td class="pg">{{p:s8}}</td></tr>
+    <tr class="l1"><td>Appendix A. Formula reference</td><td class="pg">{{p:sA}}</td></tr>
+    <tr class="l1"><td>Appendix B. Glossary</td><td class="pg">{{p:sB}}</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 1 -->
+<section class="chapter">
+  <h1 id="s1">1. What the model is for</h1>
+  <p>The workbook supports trading ICE Brent <b>calendar spreads</b> (for example FEB27/MAR27, DEC27/DEC28, or a FEB27/DEC27 strip)
+  and outright Brent futures. Each morning it answers four questions:</p>
+  <ol>
+    <li><b>Where is each spread against its own recent range?</b> For every consecutive spread on the curve it shows the spread level, its
+    moving average (EMA), volatility bands around it, a z-score, and a percentile. It flags spreads that look
+    <span class="tag red">RICH - sell</span> or <span class="tag green">CHEAP - buy</span>.</li>
+    <li><b>What is my book worth?</b> Every trade in the blotter is marked at the live Bloomberg mid, or at the settlement price when
+    there is no feed. P&amp;L is split into realized, unrealized and fees, in USD and EUR.</li>
+    <li><b>Should I act on an open position?</b> For each open spread it compares the open P&amp;L per barrel with that spread's daily
+    volatility and says <span class="tag green">TAKE PROFIT</span>, <i>in profit</i>, <i>losing</i> or
+    <span class="tag red">STOP-LOSS REVIEW</span>. It also warns when the front contract is about to expire.</li>
+    <li><b>How much can I lose?</b> Value at Risk and Expected Shortfall for the whole book (1 and 10 days, 95% and 99%), plus
+    stress tests: the curve moves flat, and the backwardation steepens or collapses.</li>
+  </ol>
+  <h2>The model in one paragraph</h2>
+  <p>Daily settlements of every Brent contract on the curve are pulled from Bloomberg and stored in the workbook. Spreads are always
+  <b>Front minus Back</b>. A spread is <i>rich</i> when it sits well above its exponential moving average, measured in standard
+  deviations of the spread level over the last 60 business days, and <i>cheap</i> when it sits well below. Daily volatility is an
+  exponentially weighted (RiskMetrics, &lambda; = 0.94) standard deviation of daily changes in $/bbl. Risk is measured on signed net
+  positions per contract month: historical simulation revalues today's book on each of the last 250 days of actual price moves.
+  Nothing in the workbook is a macro: every number is a visible Excel formula.</p>
+  <div class="box warn"><b class="t">Read this before using the signals</b>
+  The rich / cheap signal is a <b>mean-reversion</b> rule: it assumes a spread stretched far from its average tends to come back. That
+  fails when the curve trends. In the last year FEB27/MAR27 moved from &minus;0.09 to +3.55 $/bbl, and on 10-Dec-2026 the generic
+  front spread (M1&minus;M2) was at its 94th percentile since 2010. A signal is a prompt to look, not an instruction to trade: check the
+  Spread Chart and the Regime block (section 4.7) first.</div>
+</section>
+
+<!-- ============================================================ 2 -->
+<section class="chapter">
+  <h1 id="s2">2. Quick start: the daily routine</h1>
+  <h3>Once, before first use</h3>
+  <ol>
+    <li>Open <b>Settings</b> and set <b>Fees per lot per leg</b> to your all-in rate (exchange + clearing + broker). The shipped value of
+    2 USD is a <b>placeholder</b>.</li>
+    <li>On <b>Trades</b>, delete the four lines whose comment starts with <i>EXAMPLE</i> (position codes DEMO1 to DEMO3). Then enter
+    your real trades.</li>
+    <li>Look through the other Settings (section 5.5). The defaults are sensible for the current market, but they are your choice.</li>
+  </ol>
+  <h3>Every day</h3>
+  <ol>
+    <li><b>After the ICE settlement, refresh the history.</b> Close the workbook, then in PowerShell run:
+<pre>cd C:\Marti\python_tests_2\BGN_LNG\BrentSpreadModel
+C:\Marti\python_tests_2\env_local\Scripts\python.exe build_model.py</pre>
+    The script pulls the new settlements from Bloomberg and rolls the curve (expired contracts drop off, new ones appear). It rebuilds
+    the workbook, <b>keeps your Trades and Settings</b>, saves the previous file in <code>backups\</code>, and recalculates. It takes
+    about 30 seconds.</li>
+    <li><b>Open the workbook with the Bloomberg Excel add-in logged in.</b> The Bid / Ask / Last columns fill in and positions are
+    marked at the live mid. The Dashboard status shows <code>LIVE (Bloomberg)</code>. Without a feed it shows
+    <code>SETTLE (no feed)</code> and everything is marked at the last settlement.</li>
+    <li><b>Book each execution on the Trades tab</b> as it happens: yellow columns A to J only.</li>
+    <li><b>Read the Dashboard</b> from top to bottom:
+      <ul>
+        <li>Status: is the feed live, any expiry warnings, any trade lines with input errors?</li>
+        <li>P&amp;L and Risk: is VaR within your limit?</li>
+        <li>Spreads table: the Signal, Action and Expiry columns.</li>
+        <li>For any spread you are considering, open the <b>Spread Chart</b> tab and look at the picture before trading.</li>
+      </ul></li>
+  </ol>
+  <div class="box"><b class="t">If you cannot run Python</b>
+  The workbook still works as a live P&amp;L and risk tool on the history it holds. Only the settlement history goes stale: statistics
+  then end on the last settlement date shown on the Dashboard. Ask whoever maintains the folder to run the build, or run it with
+  <code>--offline</code> to rebuild from the last downloaded data.</div>
+  <h3>Build options</h3>
+  <table>
+    <tr><th style="width:22%">Command</th><th>Use it when</th></tr>
+    <tr><td><code>build_model.py</code></td><td>Normal daily refresh: pull Bloomberg, keep trades and settings.</td></tr>
+    <tr><td><code>--offline</code></td><td>No Bloomberg on this PC: rebuild from <code>data_cache\</code> (the last pull).</td></tr>
+    <tr><td><code>--no-recalc</code></td><td>Skip the Excel recalculation step. Excel calculates the file when you open it.</td></tr>
+    <tr><td><code>--fresh</code></td><td>Start again: ignore the existing trades and settings and load the example trades. <b>This discards your blotter</b> (a backup is still kept).</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 3 -->
+<section class="chapter">
+  <h1 id="s3">3. Market conventions used in the model</h1>
+  <table>
+    <tr><th style="width:24%">Item</th><th>Convention in the workbook</th></tr>
+    <tr><td>Instrument</td><td>ICE Brent Crude futures, monthly contracts. Bloomberg tickers <code>COG27 Comdty</code> (Feb-27), <code>COH27 Comdty</code> (Mar-27), and so on.</td></tr>
+    <tr><td>Contract names</td><td>Delivery month + year, as <b>FEB27</b>, <b>MAR27</b>. Use the drop-down lists, which only offer contracts on the curve.</td></tr>
+    <tr><td>Lot size</td><td>1 lot = 1,000 bbl. Lots are entered on the blotter and positions are shown in bbl.</td></tr>
+    <tr><td>Prices</td><td>USD/bbl. Settlement = ICE daily settlement (Bloomberg <code>PX_SETTLE</code>).</td></tr>
+    <tr><td>Expiry</td><td>Last business day of the second month before delivery: FEB27 expires on 30-Dec-2026, MAR27 on 29-Jan-2027. Dates come from Bloomberg (<code>LAST_TRADEABLE_DT</code>).</td></tr>
+    <tr><td><b>Spread sign</b></td><td><b>Spread = Front &minus; Back</b>. Positive = backwardation (front dearer than back), negative = contango. This is how ICE and brokers quote it: "Feb/Mar +2.01".</td></tr>
+    <tr><td><b>Buy / sell a spread</b></td><td><b>Buy</b> = buy the Front and sell the Back. It gains when the spread rises (backwardation widens). <b>Sell</b> = the opposite.</td></tr>
+    <tr><td>Strips and other pairs</td><td>Any Front/Back pair is one spread: FEB27/DEC27, DEC27/DEC28, MAR27/JUN27. It does not have to be consecutive months.</td></tr>
+    <tr><td>Currency</td><td>P&amp;L and risk in USD. EUR = USD &divide; EURUSD (live from Bloomberg, otherwise the rate stored at the last build).</td></tr>
+  </table>
+  <div class="box ok"><b class="t">Worked example: a spread trade</b>
+  On 20-Nov-2026 you <b>buy 25 lots FEB27/MAR27 at +2.22</b>: long 25,000 bbl FEB27 and short 25,000 bbl MAR27.
+  On 10-Dec-2026 the spread settles at +2.01.<br>
+  P&amp;L = signed volume &times; (mark &minus; trade price) = +25,000 &times; (2.01 &minus; 2.22) = <b>&minus;5,250 USD</b>.
+  The backwardation narrowed, so the long spread lost money. Fees: 25 lots &times; 2 legs &times; 2 USD = 100 USD.</div>
+  <div class="box warn"><b class="t">Note for users of the 2013 file</b>
+  The old workbook stored spreads as Back &minus; Front and called "buying the curve" what is now <i>buying the spread</i>. Old
+  prices have the opposite sign to the ones in this workbook.</div>
+</section>
+
+<!-- ============================================================ 4 -->
+<section class="chapter">
+  <h1 id="s4">4. The model, step by step</h1>
+
+  <h2 id="s41">4.1 Prices and marks</h2>
+  <p><b>Settlement history.</b> The build script stores every daily settlement of each contract on the curve since 2-Jan-2024
+  (761 days in this edition) on the <i>Prices</i> tab. Statistics are always computed on the <b>same contract</b>, never on a rolled
+  "front month" series, so there are no artificial jumps when a contract expires.</p>
+  <p><b>Live prices.</b> For each contract the Dashboard asks Bloomberg for bid, ask and last (<code>=BDP(ticker,"PX_BID")</code>
+  and so on). The <b>live mid</b> is (bid + ask) / 2, or the last trade when there is no two-way price.</p>
+  <p><b>MARK</b>, the price used for P&amp;L, is set by <i>Settings &gt; Mark positions at</i>:</p>
+  <ul>
+    <li><b>Live</b> (default): the live mid when Bloomberg returns a number, otherwise the last settlement.</li>
+    <li><b>Settle</b>: always the last settlement. Use it for an official end-of-day P&amp;L, or to reproduce yesterday's numbers.</li>
+  </ul>
+  <p>A spread is marked as MARK(Front) &minus; MARK(Back), the difference of the two legs' mids.</p>
+
+  <h2 id="s42">4.2 Rich / cheap signal: EMA, bands, z-score, percentile</h2>
+  <p>For each spread S<sub>t</sub> (Front &minus; Back settlement on day t):</p>
+  <div class="formula">EMA<sub>t</sub> = EMA<sub>t&minus;1</sub> + &alpha; &middot; (S<sub>t</sub> &minus; EMA<sub>t&minus;1</sub>), &nbsp;&nbsp; &alpha; = 2 / (N + 1), &nbsp; N = EMA window (60 business days)</div>
+  <div class="formula">Band st.dev. = standard deviation of the spread <i>level</i> over the last <i>Band window</i> days (60)</div>
+  <div class="formula">z = (MARK &minus; EMA) / Band st.dev.</div>
+  <div class="formula">Percentile = share of the last 250 settlements that were below today's MARK</div>
+  <table>
+    <tr><th style="width:26%">z-score</th><th style="width:22%">Signal shown</th><th>Meaning</th></tr>
+    <tr><td>z &ge; K2 (2.0)</td><td><span class="tag red">RICH - sell</span></td><td>Spread unusually high against its average: selling it is the mean-reversion trade.</td></tr>
+    <tr><td>K1 &le; z &lt; K2 (1.0 to 2.0)</td><td>rich</td><td>Above average. Watch it.</td></tr>
+    <tr><td>&minus;K1 &lt; z &lt; K1</td><td>(blank)</td><td>Inside the normal range.</td></tr>
+    <tr><td>&minus;K2 &lt; z &le; &minus;K1</td><td>cheap</td><td>Below average. Watch it.</td></tr>
+    <tr><td>z &le; &minus;K2</td><td><span class="tag green">CHEAP - buy</span></td><td>Spread unusually low: buying it is the mean-reversion trade.</td></tr>
+  </table>
+  <div class="box"><b class="t">Example: FEB27/MAR27 on 10-Dec-2026</b>
+  MARK 2.01, EMA 2.26, band st.dev. 0.483 &rArr; z = (2.01 &minus; 2.26) / 0.483 = <b>&minus;0.51</b>: inside the normal range, so no
+  signal. Percentile 77.6%: the spread was lower than today on about three days in four over the last year.</div>
+  <p><b>How to use z and the percentile together.</b> z measures distance from the <i>recent</i> average. The percentile measures
+  where the level sits in the <i>whole</i> last year. A spread can be "cheap" against a fast-rising EMA (z &lt; 0) and still be near
+  its one-year high (percentile &gt; 90%). That is a trending market, and fading it is dangerous.</p>
+
+  <h2 id="s43">4.3 Daily volatility (EWMA)</h2>
+  <p>Volatility is measured on <b>daily changes in $/bbl</b>, not on percentage returns. A spread can be zero or negative, so a
+  percentage change is meaningless near zero. Weights decay exponentially, so the most recent days count most (RiskMetrics):</p>
+  <div class="formula">&sigma;<sub>daily</sub> = &radic;[ &Sigma;<sub>i=0..W&minus;1</sub> &lambda;<sup>i</sup> &middot; &Delta;S<sub>t&minus;i</sub><sup>2</sup> &nbsp;/&nbsp; &Sigma;<sub>i=0..W&minus;1</sub> &lambda;<sup>i</sup> ], &nbsp;&nbsp; &lambda; = 0.94, &nbsp; W = 90 days</div>
+  <p>&Delta;S is the day-on-day change of the spread: the Front change minus the Back change of the same day. With &lambda; = 0.94 about
+  half the weight sits on the last 11 days, so the number reacts quickly to a change in market conditions. Example: FEB27/MAR27
+  &sigma;<sub>daily</sub> = <b>0.301 $/bbl</b>, while the 1-year simple standard deviation of daily changes is 0.19. Front spreads are
+  more volatile now than over the year as a whole.</p>
+
+  <h2 id="s44">4.4 Trade management: take-profit, stop-loss review, expiry</h2>
+  <p>For every instrument with an open position, the model divides the unrealized P&amp;L by the open volume (in bbl). It then compares
+  that open P&amp;L per barrel with the instrument's daily volatility:</p>
+  <table>
+    <tr><th style="width:44%">Condition (open P&amp;L per bbl)</th><th>Action shown</th></tr>
+    <tr><td>&ge; TP_Mult &times; &sigma;<sub>daily</sub> &nbsp; (TP_Mult = 3)</td><td><span class="tag green">TAKE PROFIT</span></td></tr>
+    <tr><td>&gt; 0</td><td>in profit</td></tr>
+    <tr><td>&le; 0 and &gt; &minus;SL_Mult &times; &sigma;<sub>daily</sub></td><td>losing</td></tr>
+    <tr><td>&le; &minus;SL_Mult &times; &sigma;<sub>daily</sub> &nbsp; (SL_Mult = 3)</td><td><span class="tag red">STOP-LOSS REVIEW</span></td></tr>
+  </table>
+  <p>Example: the long FEB27/MAR27 position is &minus;0.21 $/bbl against &sigma; = 0.301. The take-profit level is +0.90 and the
+  stop-loss review level is &minus;0.90, so the Action is <i>losing</i>. A move of three daily standard deviations in your favour is a
+  large gain for a spread. TP_Mult and SL_Mult are in Settings.</p>
+  <p><b>Expiry.</b> When an open position's front contract has <i>Expiry warning</i> business days or fewer left (default 10),
+  the Dashboard flags <span class="tag red">ROLL / CLOSE</span> on the outright row and <span class="tag red">FRONT EXPIRES</span>
+  on the spread row. Front spreads behave erratically into expiry (squeezes). On 31-Mar-2026 the generic M1&minus;M2 printed +14.38
+  on the expiry day. Close or roll before that.</p>
+
+  <h2 id="s45">4.5 P&amp;L accounting</h2>
+  <ul>
+    <li><b>Per trade line:</b> Gross MtM = signed bbl &times; (current MARK &minus; trade price). Signed bbl = +lots &times; 1,000 for
+    Buy, &minus;lots &times; 1,000 for Sell.</li>
+    <li><b>Realized vs unrealized.</b> Trades are grouped by <b>position code</b> and instrument. When the net volume of a code in an
+    instrument is zero (you entered the closing trade under the same code), all its lines count as <b>Realized</b>. The closed P&amp;L
+    no longer depends on the market. Otherwise they count as <b>Unrealized</b>.</li>
+    <li><b>Fees</b> = lots &times; fee per lot &times; number of legs (1 for an outright, 2 for a spread) + fixed fee per ticket.</li>
+    <li><b>Net P&amp;L</b> = Realized + Unrealized &minus; Fees, in USD and EUR.</li>
+  </ul>
+  <div class="box"><b class="t">Example book (the four EXAMPLE trades), marked at the 10-Dec-2026 settlement</b>
+  <table style="margin:3pt 0 0 0">
+    <tr><th>Code</th><th>Trade</th><th class="num">Price</th><th class="num">Mark</th><th class="num">P&amp;L USD</th><th>Status</th></tr>
+    <tr><td>DEMO1</td><td>Buy 25 FEB27/MAR27</td><td class="num">2.22</td><td class="num">2.01</td><td class="num">&minus;5,250</td><td>Unrealized</td></tr>
+    <tr><td>DEMO2</td><td>Sell 10 DEC27/DEC28</td><td class="num">6.18</td><td class="num">5.73</td><td class="num">+4,500</td><td>Unrealized</td></tr>
+    <tr><td>DEMO3</td><td>Buy 5 APR27, then sell 5 APR27</td><td class="num">88.09 / 86.46</td><td class="num">&ndash;</td><td class="num">&minus;8,150</td><td>Realized</td></tr>
+    <tr><td colspan="4"><b>Total</b>: realized &minus;8,150, unrealized &minus;750, fees &minus;160</td><td class="num"><b>&minus;9,060</b></td><td></td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2 id="s46">4.6 Risk: VaR, Expected Shortfall, stress</h2>
+  <p><b>Positions.</b> Every included trade is broken into legs. An outright adds its signed bbl to one contract. A spread adds
+  +bbl to the Front contract and &minus;bbl to the Back. The result is one <b>net position per contract month</b> (Risk tab, row 8).
+  Risk is computed on this vector, so offsetting positions in different trades net out exactly.</p>
+  <h3>Historical simulation VaR and Expected Shortfall</h3>
+  <div class="formula">P&amp;L<sub>d</sub> = &Sigma;<sub>contracts c</sub> Position<sub>c</sub> &times; &Delta;Price<sub>c,d</sub> &nbsp;&nbsp; for each of the last 250 days d</div>
+  <ul>
+    <li><b>VaR</b> at 99% = minus the 1st percentile of these 250 P&amp;L values. At 95% it is the 5th percentile.</li>
+    <li><b>Expected Shortfall (ES)</b> = minus the average P&amp;L on the days at or beyond the VaR level: how bad a bad day is on
+    average.</li>
+    <li>This method uses the real joint moves of all contracts, including fat tails and the actual correlation between months. No
+    distribution is assumed.</li>
+  </ul>
+  <h3>Parametric VaR (EWMA)</h3>
+  <div class="formula">VaR = z<sub>conf</sub> &times; &sigma;<sub>EWMA</sub>(portfolio P&amp;L) &times; &radic;horizon, &nbsp;&nbsp; z<sub>99%</sub> = 2.326, z<sub>95%</sub> = 1.645</div>
+  <p>&sigma;<sub>EWMA</sub> is the RiskMetrics-weighted volatility of the same daily portfolio P&amp;L series (&lambda; = 0.94,
+  90 days). It reacts faster than the 250-day historical VaR. When EWMA VaR is well above historical VaR, the market has been more
+  volatile recently than over the year. 10-day figures = 1-day &times; &radic;10, assuming positions held unchanged and independent daily moves.</p>
+  <h3>Stand-alone VaR and diversification</h3>
+  <p>The Risk tab also shows the sum of each contract's stand-alone VaR, as if every leg were an outright. The difference with the
+  portfolio VaR is the <b>diversification effect</b>. For a spread book it is large and negative: the legs hedge each other's flat-price
+  risk.</p>
+  <h3>Stress scenarios</h3>
+  <table>
+    <tr><th style="width:36%">Scenario</th><th>Definition</th></tr>
+    <tr><td>Flat price &plusmn;10 $/bbl</td><td>Every contract moves by the same amount. A pure spread book shows zero.</td></tr>
+    <tr><td>Backwardation steepens (front +5)</td><td>The front contract +5 $/bbl, fading linearly to 0 at the 12th contract (Tilt_Months). Contract i moves 5 &times; (12 &minus; i) / 11.</td></tr>
+    <tr><td>Backwardation collapses (front &minus;5)</td><td>The mirror image: the classic risk for long front spreads.</td></tr>
+    <tr><td>Worst day in the VaR window</td><td>The worst of the 250 historical P&amp;L values, and its date.</td></tr>
+  </table>
+  <div class="box"><b class="t">Example book on 10-Dec-2026</b>
+  Historical VaR 1d 99% = <b>11,530 USD</b>, ES 1d 99% = 13,883, EWMA VaR 1d 99% = 18,239, VaR 10d 99% = 36,463. Stand-alone sum
+  292,885 &rArr; diversification &minus;274,645. Stress: backwardation steepens +6,818, collapses &minus;6,818. Worst day
+  &minus;16,250 (07-Dec-2026). EWMA VaR above historical VaR: spread volatility has picked up recently.</div>
+
+  <h2 id="s47">4.7 Regime check</h2>
+  <p>The Dashboard's Regime block compares today's curve shape with 17 years of generic Bloomberg history (CO1 to CO13 since January
+  2010, History tab) for M1&minus;M2, M1&minus;M7 and M1&minus;M13.</p>
+  <table>
+    <tr><th>Spread (10-Dec-2026)</th><th class="num">Today</th><th class="num">Percentile since 2010</th><th class="num">Average</th><th class="num">Last 1y average</th></tr>
+    <tr><td>M1&minus;M2</td><td class="num">2.01</td><td class="num">93.9%</td><td class="num">0.41</td><td class="num">2.81</td></tr>
+    <tr><td>M1&minus;M7</td><td class="num">8.40</td><td class="num">93.6%</td><td class="num">1.70</td><td class="num">11.12</td></tr>
+    <tr><td>M1&minus;M13</td><td class="num">14.09</td><td class="num">94.4%</td><td class="num">2.81</td><td class="num">15.35</td></tr>
+  </table>
+  <p>Reading: backwardation is historically steep (about the 94th percentile), but below its own average of the last year. This
+  history is used only for <i>levels</i>. Its day-to-day changes contain roll jumps, so it never feeds the volatility or VaR.
+  Min and max include expiry-day prints.</p>
+</section>
+
+<!-- ============================================================ 5 -->
+<section class="chapter wide">
+  <h1 id="s5">5. Tab-by-tab guide</h1>
+  <p>Colour code used everywhere: <span class="tag yellow">blue on yellow</span> = input you may edit;
+  black = formula; <span style="color:#008000">green</span> = value linked from another tab;
+  <span class="tag red">red fill</span> = needs attention; <span class="tag green">green fill</span> = favourable;
+  <span class="tag amber">amber</span> = open / near expiry. No panes are frozen, so scroll freely.</p>
+  <table>
+    <tr><th style="width:15%">Tab</th><th style="width:14%">You edit?</th><th>Purpose</th></tr>
+    <tr><td>README</td><td>no</td><td>Short instructions inside the workbook.</td></tr>
+    <tr><td><b>Dashboard</b></td><td>custom-spread pairs only</td><td>The one screen to watch: status, P&amp;L, risk, outright curve, all spreads with signals and actions, custom pairs, regime.</td></tr>
+    <tr><td><b>Trades</b></td><td>yes, columns A to J</td><td>The blotter: one line per execution.</td></tr>
+    <tr><td><b>Spread Chart</b></td><td>the pair to plot</td><td>Spread, EMA, bands and your trades over the last year; forward-curve and spread-curve snapshots.</td></tr>
+    <tr><td><b>Risk</b></td><td>no</td><td>Net positions per contract; VaR, ES, diversification, stress.</td></tr>
+    <tr><td><b>Settings</b></td><td>yes, yellow cells</td><td>Every model parameter.</td></tr>
+    <tr><td>Prices, Changes, Spreads, History</td><td>never</td><td>Data and helper calculations. Rebuilt by the script.</td></tr>
+  </table>
+
+  <h2 id="s51">5.1 Dashboard</h2>
+  <h3>Top block: status, P&amp;L, risk, book</h3>
+  <figure><img src="img/dash_top.png"><figcaption>Dashboard header (example book, marked at settlement because the build runs without a live feed).</figcaption></figure>
+  <table>
+    <tr><th style="width:22%">Field</th><th>What it tells you</th></tr>
+    <tr><td>Marks</td><td><code>LIVE (Bloomberg)</code> when at least one live price arrived; <code>SETTLE (no feed)</code> otherwise.</td></tr>
+    <tr><td>Positions near expiry</td><td>Number of contracts with an open position inside the expiry warning. Must be 0 at the end of the day.</td></tr>
+    <tr><td>Trade lines to check</td><td>Blotter lines with missing or invalid inputs (see 5.2). Must be 0.</td></tr>
+    <tr><td>RICH/CHEAP signals</td><td>Number of consecutive spreads with a full &plusmn;K2 signal.</td></tr>
+    <tr><td>P&amp;L</td><td>Realized, unrealized, fees and net, in USD and EUR.</td></tr>
+    <tr><td>Risk</td><td>VaR 1d 99% (historical and EWMA), VaR 10d 99%, ES 1d 99%, worst stress loss. Loss shown positive. Full table on the Risk tab.</td></tr>
+    <tr><td>Book</td><td>Net flat delta (bbl): about 0 for a pure spread book. Gross legs, open lines, included lines.</td></tr>
+  </table>
+</section>
+
+<section class="wide">
+  <h3>Outright curve (left table)</h3>
+  <figure><img src="img/dash_curve.png" style="width:78%"><figcaption>One row per contract. Bid / Ask / Last show "#N/A Requesting Data..." until Bloomberg answers; with the add-in logged in they fill within seconds. Without a feed MARK falls back to Settle.</figcaption></figure>
+  <table>
+    <tr><th style="width:18%">Column</th><th>Meaning</th></tr>
+    <tr><td>Last trade / Bus. days left</td><td>Expiry date from Bloomberg and business days left (amber when inside the expiry warning).</td></tr>
+    <tr><td>Settle, Chg d/d</td><td>Last settlement and its change from the previous day.</td></tr>
+    <tr><td>Bid / Ask / Last (live), Live mid</td><td>Bloomberg BDP; mid = (bid + ask) / 2, else last.</td></tr>
+    <tr><td>MARK</td><td>Price used for P&amp;L (section 4.1).</td></tr>
+    <tr><td>Net bbl, Expiry flag</td><td>Net position in that contract from all trades; <span class="tag red">ROLL / CLOSE</span> if open and expiring soon.</td></tr>
+  </table>
+</section>
+
+<section class="wide">
+  <h3>Consecutive calendar spreads (right table)</h3>
+  <figure><img src="img/dash_spreads.png"><figcaption>One row per consecutive pair (FEB27/MAR27 ... NOV29/DEC29). The z-score cell is shaded green (cheap) to red (rich).</figcaption></figure>
+  <table>
+    <tr><th style="width:18%">Column</th><th>Meaning</th></tr>
+    <tr><td>Settle, Chg d/d, MARK</td><td>Spread at settlement, its daily change, and the live mark (Front MARK &minus; Back MARK).</td></tr>
+    <tr><td>EMA, Band st.dev., z-score</td><td>Section 4.2. The z-score is the main number to scan.</td></tr>
+    <tr><td>Percentile (look-back)</td><td>Where today's MARK sits among the last 250 settlements.</td></tr>
+    <tr><td>Daily sigma (EWMA)</td><td>Expected size of a normal day's move, in $/bbl (section 4.3).</td></tr>
+    <tr><td>Signal</td><td>RICH - sell / rich / cheap / CHEAP - buy.</td></tr>
+    <tr><td>Net bbl, Avg long / short price</td><td>Your position in exactly this spread and its average entry prices.</td></tr>
+    <tr><td>MtM USD, Open P&amp;L USD/bbl</td><td>Total P&amp;L on this spread (open and closed); open P&amp;L per barrel.</td></tr>
+    <tr><td>Action, Expiry</td><td>Section 4.4.</td></tr>
+  </table>
+  <h3>Custom spreads and Regime (below the tables)</h3>
+  <figure><img src="img/custom.png" style="width:74%"><figcaption>Custom spreads: choose any Front and Back in the yellow cells (drop-down). The defaults are FEB27/DEC27, the Dec/Dec spreads, FEB27/MAY27 and MAY27/AUG27.</figcaption></figure>
+  <figure><img src="img/regime.png" style="width:48%"><figcaption>Regime block (section 4.7): today's generic spreads against their history since January 2010.</figcaption></figure>
+  <p>Custom rows show settle, change, mark, the 250-day low and high, percentile, daily sigma, your net position, MtM, open P&amp;L per
+  bbl and Action. They have no EMA or z-score, which need a stored history column: chart the pair on the Spread Chart tab instead.</p>
+</section>
+
+<section class="chapter wide">
+  <h2 id="s52">5.2 Trades</h2>
+  <figure><img src="img/trades_in.png" style="width:80%"><figcaption>Columns A to J: the inputs (yellow), with the four EXAMPLE lines.</figcaption></figure>
+  <figure><img src="img/trades_calc.png"><figcaption>Columns K to AC: calculated for each line. Never type here.</figcaption></figure>
+  <div class="two" style="break-before:page"><div>
+  <table>
+    <tr><th style="width:24%">Input column</th><th>What to enter</th></tr>
+    <tr><td>A Include</td><td><b>Y</b> to count the line, <b>N</b> to keep it for the record only.</td></tr>
+    <tr><td>B Trade date</td><td>Execution date. Used for the chart markers.</td></tr>
+    <tr><td>C Type</td><td><b>Flat</b> (outright) or <b>Spread</b>.</td></tr>
+    <tr><td>D Contract / Front</td><td>The contract (Flat) or the Front leg (Spread), from the drop-down.</td></tr>
+    <tr><td>E Back</td><td>Back leg, spreads only. Leave blank for Flat.</td></tr>
+    <tr><td>F Side</td><td><b>Buy</b> or <b>Sell</b>. Buy spread = buy Front, sell Back.</td></tr>
+    <tr><td>G Lots</td><td>Number of lots (1 lot = 1,000 bbl), always positive.</td></tr>
+    <tr><td>H Price</td><td>Execution price in USD/bbl. For a spread: Front &minus; Back (may be negative).</td></tr>
+    <tr><td>I Position code</td><td>Strategy tag, e.g. <code>FH-1</code>. Use the same code to close.</td></tr>
+    <tr><td>J Comment</td><td>Free text.</td></tr>
+  </table></div><div>
+  <table>
+    <tr><th style="width:30%">Calculated column</th><th>Meaning</th></tr>
+    <tr><td>Signed bbl, Instrument</td><td>&plusmn; volume; key such as <code>FEB27/MAR27</code> or <code>APR27</code>.</td></tr>
+    <tr><td>Current mark, Gross MtM</td><td>Today's MARK of the instrument; signed bbl &times; (mark &minus; price).</td></tr>
+    <tr><td>Fees</td><td>Lots &times; fee &times; legs + ticket fee.</td></tr>
+    <tr><td>Open bbl (code+instr.), Status</td><td>Net volume of this code in this instrument; <b>Open</b> or <b>Realized</b> (section 4.5).</td></tr>
+    <tr><td>Realized / Unrealized USD</td><td>Gross MtM routed by status.</td></tr>
+    <tr><td>Front / Back leg bbl</td><td>Legs feeding the Risk tab.</td></tr>
+    <tr><td>Long / short bbl and notional</td><td>Used for the average long and short prices on the Dashboard.</td></tr>
+    <tr><td>Input check</td><td><span class="tag red">CHECK INPUTS</span> if a field is missing, a contract is not on the curve, or Type / Side is misspelt.</td></tr>
+    <tr><td>Bus. days to expiry, EWMA sigma</td><td>For the front contract / the instrument.</td></tr>
+  </table></div></div>
+  <div class="box"><b class="t">Rules that keep the numbers right</b>
+  One line per execution: partial fills can be one line each or aggregated, as you prefer. Never type in the calculated columns (K onwards). Closing a
+  position = the opposite Side, same instrument, <b>same position code</b>. A strip (e.g. FEB27/DEC27) is one Spread line; you do
+  not split it into monthly spreads. There are 500 lines available; Include = N keeps old lines without counting them.</div>
+</section>
+
+<section class="chapter wide">
+  <h2 id="s53">5.3 Spread Chart</h2>
+  <div class="two"><div style="flex:0 0 34%">
+  <figure><img src="img/chart_inputs.png"><figcaption>Pick the pair in the yellow cells. Leave Back blank to chart an outright price.</figcaption></figure>
+  <p>The chart shows the last 260 business days (about one year) of the selected spread:</p>
+  <ul>
+    <li><b>dark blue</b>: the spread at settlement;</li>
+    <li><b>red</b>: the EMA;</li>
+    <li><b>grey dashed / dotted</b>: &plusmn;K1 and &plusmn;K2 bands;</li>
+    <li><b>green / red triangles</b>: your buys and sells in this instrument (the trade price on the trade date).</li>
+  </ul>
+  <p>Read it before acting on a signal. A spread hugging its upper band while the EMA climbs is a trend, not an opportunity to sell.
+  Bands that widen sharply mean the regime is changing.</p>
+  </div><div>
+  <figure><img src="img/chart.png"><figcaption>FEB27/MAR27 over the last year: from flat in early 2026 to +3.5 in October; the DEMO1 buy at 2.22 is the green triangle in November.</figcaption></figure>
+  </div></div>
+  <h3>Curve snapshots (below the chart)</h3>
+  <div class="two"><div style="flex:0 0 52%"><figure><img src="img/curves.png"><figcaption>Forward curve today vs 1 week, 1 month and 3 months ago; calendar-spread curve today vs 1 month ago.</figcaption></figure></div>
+  <div><p>The <b>forward curve</b> shows how the whole strip has moved: a parallel shift is flat-price risk; a rotation is spread
+  risk. The <b>spread curve</b> plots every consecutive spread: here the front and middle spreads (2027 to mid-2028) are wider than a
+  month ago, while the 2029 spreads are unchanged. The data tables behind both charts sit to the right of them.</p></div></div>
+</section>
+
+<section class="chapter wide">
+  <h2 id="s54">5.4 Risk</h2>
+  <figure><img src="img/risk_pos.png"><figcaption>Rows 6 to 14: contract, curve index, net position (bbl and lots), EWMA daily sigma per contract, stand-alone VaR, flat and tilt shocks.</figcaption></figure>
+  <div class="two"><div style="flex:0 0 55%">
+  <figure><img src="img/risk_var.png"><figcaption>VaR / ES table and stress scenarios for the example book.</figcaption></figure></div><div>
+  <p><b>How to read it.</b> Use the <b>historical VaR</b> and <b>ES</b> against your limit. Use the <b>EWMA VaR</b> as an early
+  warning that volatility is rising. Look at the <b>stress</b> lines for the scenario a spread book fears most: a collapse of the
+  backwardation for long front spreads, a squeeze higher for shorts.</p>
+  <p>The method is in section 4.6. Every cell is a formula. The daily portfolio P&amp;L series that feeds the VaR is on the
+  <i>Changes</i> tab, last column, so you can see which day drives the tail.</p></div></div>
+</section>
+
+<section class="chapter">
+  <h2 id="s55">5.5 Settings</h2>
+  <p>Only the yellow cells are inputs. Each has a defined name (column F) that the formulas use, so you never need to edit a formula.
+  Changes take effect immediately and are kept by the next build.</p>
+  <table class="tight">
+    <tr><th style="width:27%">Setting</th><th class="num" style="width:10%">Default</th><th>Effect / guidance</th></tr>
+    <tr><td colspan="3"><b>General</b></td></tr>
+    <tr><td>Mark positions at</td><td class="num">Live</td><td>Live mid when available, else settle; or always Settle (official EOD).</td></tr>
+    <tr><td>Contract size</td><td class="num">1,000</td><td>bbl per lot (ICE Brent).</td></tr>
+    <tr><td>Fees per lot per leg</td><td class="num">2.00</td><td><b>Placeholder</b>: set your all-in USD rate.</td></tr>
+    <tr><td>Fixed fee per ticket</td><td class="num">0</td><td>Optional fixed USD charge per trade line.</td></tr>
+    <tr><td>EURUSD fallback</td><td class="num">1.0824</td><td>Written by the build; used when the live rate is unavailable.</td></tr>
+    <tr><td colspan="3"><b>Spread signal</b></td></tr>
+    <tr><td>EMA window</td><td class="num">60</td><td>Business days. Shorter = the centre line follows the market faster and gives fewer signals in a trend.</td></tr>
+    <tr><td>Band window</td><td class="num">60</td><td>Days for the st.dev. of the level. Shorter = narrower bands, more signals.</td></tr>
+    <tr><td>Inner / outer band K1 / K2</td><td class="num">1.0 / 2.0</td><td>z thresholds for "rich/cheap" and "RICH - sell / CHEAP - buy".</td></tr>
+    <tr><td>Percentile look-back</td><td class="num">250</td><td>Days used for the percentile and the custom-spread low / high.</td></tr>
+    <tr><td colspan="3"><b>Volatility and VaR</b></td></tr>
+    <tr><td>EWMA decay factor &lambda;</td><td class="num">0.94</td><td>RiskMetrics daily standard. Higher (0.97) = smoother, slower.</td></tr>
+    <tr><td>EWMA window</td><td class="num">90</td><td>Days of changes used by the EWMA.</td></tr>
+    <tr><td>Historical-simulation window</td><td class="num">250</td><td>Days of history for VaR / ES (max = days held, 760).</td></tr>
+    <tr><td>Confidence levels 1 / 2</td><td class="num">99% / 95%</td><td></td></tr>
+    <tr><td>Long VaR horizon</td><td class="num">10</td><td>Business days, scaled by &radic;T.</td></tr>
+    <tr><td colspan="3"><b>Trade management</b></td></tr>
+    <tr><td>Take-profit trigger</td><td class="num">3.0</td><td>&times; daily sigma (section 4.4).</td></tr>
+    <tr><td>Stop-loss review trigger</td><td class="num">3.0</td><td>&times; daily sigma.</td></tr>
+    <tr><td>Expiry warning</td><td class="num">10</td><td>Business days before last trade.</td></tr>
+    <tr><td colspan="3"><b>Stress scenarios</b></td></tr>
+    <tr><td>Flat price shock</td><td class="num">10</td><td>USD/bbl, whole curve.</td></tr>
+    <tr><td>Curve tilt shock / length</td><td class="num">5 / 12</td><td>Front move in USD/bbl, fading to 0 at this contract number.</td></tr>
+  </table>
+
+  <h2 id="s56">5.6 Data tabs: Prices, Changes, Spreads, History</h2>
+  <table>
+    <tr><th style="width:16%">Tab</th><th>Content</th></tr>
+    <tr><td>Prices</td><td>Rows 1 to 5: contract, ticker, last trade date, business days to expiry, curve index. From row 6: daily settlements (static values written by the build).</td></tr>
+    <tr><td>Changes</td><td>Daily change of each contract, EWMA weights, and the daily P&amp;L of today's book (the VaR input).</td></tr>
+    <tr><td>Spreads</td><td>Consecutive spread levels and their EMA, per day.</td></tr>
+    <tr><td>History</td><td>Generic CO1 to CO13 since 2010, and the M1&minus;M2, M1&minus;M7 and M1&minus;M13 levels for the Regime block.</td></tr>
+  </table>
+  <div class="box warn"><b class="t">Do not edit the data tabs</b>
+  Formulas find contracts by column position. Inserting, deleting or sorting columns or rows here breaks the model silently.
+  To change the curve or the history, rebuild with the script.</div>
+</section>
+
+<!-- ============================================================ 6 -->
+<section class="chapter">
+  <h1 id="s6">6. Assumptions and limitations</h1>
+  <table>
+    <tr><th style="width:28%">Assumption</th><th>What it means for you</th></tr>
+    <tr><td>Settlement prices are the history</td><td>All statistics (EMA, bands, sigma, VaR) use ICE daily settlements up to the last build. Intraday moves today enter only through MARK.</td></tr>
+    <tr><td>Live spread = difference of leg mids</td><td>The exchange spread order book is usually tighter than two legs' bid/ask. Treat the live spread mark as indicative, and check the spread screen before executing.</td></tr>
+    <tr><td>Mean reversion</td><td>The RICH / CHEAP signal assumes spreads return to their EMA. In trending or squeeze markets they do not (section 1 and 4.7).</td></tr>
+    <tr><td>Bands from a rolling st.dev. of the level</td><td>After a sharp move the bands widen with a lag. The first days of a new regime can show extreme z-scores.</td></tr>
+    <tr><td>Volatility on $/bbl changes</td><td>Valid at any spread level, including zero and negative. Sigma is in $/bbl, directly comparable with P&amp;L per barrel.</td></tr>
+    <tr><td>Historical VaR window 250 days</td><td>The VaR only knows the last year. A crisis outside the window (2020, 2022) is not in it: that is what the stress tests and ES are for.</td></tr>
+    <tr><td>&radic;T scaling, constant positions</td><td>10-day VaR assumes you hold the book for 10 days and daily moves are independent. Trending markets make &radic;T an underestimate.</td></tr>
+    <tr><td>Positions netted per contract</td><td>Basis between legs of different trades in the same month is zero by construction (same contract).</td></tr>
+    <tr><td>Expired contracts</td><td>A contract named in the blotter is kept and pulled even after it leaves the curve. Its final settlement is the mark. Close or roll positions before expiry: the model does not handle physical delivery or cash settlement.</td></tr>
+    <tr><td>Fees</td><td>Flat rate per lot per leg plus per ticket; no exchange-fee tiers. The default is a placeholder.</td></tr>
+    <tr><td>Realized / unrealized</td><td>Based on net volume per position code and instrument, not FIFO. Partially closed codes stay entirely Unrealized until flat.</td></tr>
+    <tr><td>FX</td><td>EUR figures convert at the current EURUSD, not at trade-date rates.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 7 -->
+<section class="chapter">
+  <h1 id="s7">7. How to... (common tasks)</h1>
+  <h3>Trade a strip, e.g. sell the FEB27/DEC27 spread at 12.40</h3>
+  <p>One line: Type = Spread, Front = FEB27, Back = DEC27, Side = Sell, Lots, Price = 12.40. To follow it, put FEB27 / DEC27 in a
+  Custom spreads row on the Dashboard and on the Spread Chart.</p>
+  <h3>Close a position</h3>
+  <p>Enter the opposite trade with the same instrument and the <b>same position code</b>. When the code is flat in that instrument,
+  its P&amp;L moves from Unrealized to Realized.</p>
+  <h3>Roll a front spread before expiry</h3>
+  <p>Two lines: close the expiring spread under its code (e.g. sell FEB27/MAR27), then open the new one (e.g. buy MAR27/APR27) under a
+  new or the same code. Using a new code keeps the realized P&amp;L of the first leg clean.</p>
+  <h3>Get an official end-of-day P&amp;L</h3>
+  <p>Run the build after settlement and set Settings &gt; Mark positions at = <b>Settle</b>. Remember to switch it back to Live.</p>
+  <h3>Make the signal more or less sensitive</h3>
+  <p>Fewer signals: raise K2 (e.g. 2.5) or lengthen the band window. Faster adaptation to a trend: shorten the EMA window (e.g. 30).
+  Every change is reflected immediately on the Dashboard and the chart.</p>
+  <h3>Correct or cancel a trade</h3>
+  <p>Fix the yellow inputs in place, or set Include = N and enter the corrected line. Do not delete rows inside the table area; clear
+  the input cells instead.</p>
+  <h3>Add contracts further out than DEC29</h3>
+  <p>In <code>pull_data.py</code> raise <code>N_CONTRACTS</code> (currently 35), then rebuild. Contracts referenced by a trade are
+  always added automatically.</p>
+  <h3>Work without Bloomberg</h3>
+  <p>The workbook opens and calculates on its stored history and marks at settlement. Run <code>build_model.py --offline</code> to
+  rebuild from the last downloaded data.</p>
+  <h3>Nothing changes when I edit an input</h3>
+  <p>Check that Excel calculation is set to Automatic (Formulas &gt; Calculation Options).</p>
+</section>
+
+<!-- ============================================================ 8 -->
+<section class="chapter">
+  <h1 id="s8">8. What changed from the 2013 model (v19)</h1>
+  <p>For traders who used DFT_CrudeSpreadv19.xlsm. The purpose and the screens map one to one; the method underneath was
+  corrected.</p>
+  <table>
+    <tr><th style="width:17%">Topic</th><th style="width:40%">v19 (2013)</th><th>This model</th></tr>
+    <tr><td>Data</td><td>Reuters RData live; closes copied by hand from PAW.</td><td>Bloomberg: settlements by script, live prices by BDP in the sheet.</td></tr>
+    <tr><td>Spread sign</td><td>Back &minus; Front; "buy the curve" = long front.</td><td>Front &minus; Back; "buy the spread" = long front.</td></tr>
+    <tr><td>Volatility</td><td>Log "yield" of the spread level, LN(S<sub>t</sub>/S<sub>t&minus;1</sub>), with patches around zero.</td><td>EWMA of daily $/bbl changes. The log measure explodes when a spread nears or crosses zero, as every front spread did in 2026.</td></tr>
+    <tr><td>Bands</td><td>EMA(90) &plusmn; K &times; &sigma;<sub>yield</sub> &times; EMA level.</td><td>EMA(60) &plusmn; K &times; st.dev. of the level (60 days); plus z-score and percentile.</td></tr>
+    <tr><td>Take-profit</td><td>$/bbl P&amp;L compared with a unit-less &sigma; &times; 5.</td><td>$/bbl P&amp;L vs 3 &times; $/bbl daily sigma, plus a stop-loss review.</td></tr>
+    <tr><td>VaR</td><td>Unsigned volumes, % vol &times; price; correlation of price <i>levels</i>. Longs and shorts never offset.</td><td>Signed net positions per contract; daily changes; historical VaR, ES, EWMA VaR, stress tests.</td></tr>
+    <tr><td>Monte Carlo</td><td>VBA macro simulating each spread independently as a lognormal.</td><td>Removed: historical simulation uses the actual joint moves. No macros.</td></tr>
+    <tr><td>Trade logs</td><td>Two report sheets in fixed 30-row blocks per month; long strips split by the "Calcolatore Curve".</td><td>One blotter; any pair is one line.</td></tr>
+    <tr><td>Charts</td><td>Ten static "Brent Spread-MMMYY" sheets.</td><td>One chart for any pair or outright.</td></tr>
+    <tr><td>Expiry</td><td>Hand-typed "Expiring" list.</td><td>Bloomberg last-trade dates; automatic warnings.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ APPENDIX A -->
+<section class="chapter">
+  <h1 id="sA">Appendix A. Formula reference</h1>
+  <table>
+    <tr><th style="width:28%">Quantity</th><th>Formula (as implemented)</th></tr>
+    <tr><td>Spread</td><td>S = P<sub>Front</sub> &minus; P<sub>Back</sub></td></tr>
+    <tr><td>Live mid</td><td>(Bid + Ask) / 2 if both exist, else Last</td></tr>
+    <tr><td>MARK</td><td>Live mid if Mark = Live and a number is available, else last settlement</td></tr>
+    <tr><td>EMA</td><td>EMA<sub>t</sub> = EMA<sub>t&minus;1</sub> + 2/(N+1) &middot; (S<sub>t</sub> &minus; EMA<sub>t&minus;1</sub>), seeded with the first settlement (Jan-2024)</td></tr>
+    <tr><td>Band st.dev.</td><td>STDEV of S over the last Band_Days settlements</td></tr>
+    <tr><td>z-score</td><td>(MARK &minus; EMA<sub>last</sub>) / Band st.dev.</td></tr>
+    <tr><td>Percentile</td><td>COUNT(S<sub>d</sub> &lt; MARK, last Pctl_Days) / Pctl_Days</td></tr>
+    <tr><td>EWMA weight</td><td>w<sub>d</sub> = &lambda;<sup>age</sup> for the last Vol_Days days (age 0 = last settlement), 0 before</td></tr>
+    <tr><td>Daily sigma</td><td>&radic;( &Sigma; w<sub>d</sub> &Delta;S<sub>d</sub><sup>2</sup> / &Sigma; w<sub>d</sub> ), &Delta;S = &Delta;P<sub>Front</sub> &minus; &Delta;P<sub>Back</sub></td></tr>
+    <tr><td>Signed bbl</td><td>&plusmn; Lots &times; LotSize (+ Buy, &minus; Sell)</td></tr>
+    <tr><td>Gross MtM</td><td>Signed bbl &times; (MARK &minus; trade price)</td></tr>
+    <tr><td>Fees</td><td>Lots &times; FeePerLot &times; (2 if Spread else 1) + FeePerTicket</td></tr>
+    <tr><td>Open P&amp;L per bbl</td><td>Unrealized MtM of the instrument / |net bbl|</td></tr>
+    <tr><td>Net position, contract c</td><td>&Sigma; Front-leg bbl on c + &Sigma; Back-leg bbl on c (Back leg = &minus;signed bbl)</td></tr>
+    <tr><td>Daily portfolio P&amp;L</td><td>P&amp;L<sub>d</sub> = &Sigma;<sub>c</sub> Position<sub>c</sub> &middot; &Delta;P<sub>c,d</sub></td></tr>
+    <tr><td>Historical VaR</td><td>&minus;PERCENTILE(P&amp;L<sub>last VaR_Days</sub>, 1 &minus; conf) &times; &radic;h</td></tr>
+    <tr><td>Expected Shortfall</td><td>&minus;AVERAGE(P&amp;L<sub>d</sub> &le; that percentile) &times; &radic;h</td></tr>
+    <tr><td>EWMA VaR</td><td>NORMSINV(conf) &times; &radic;( &Sigma; w<sub>d</sub> P&amp;L<sub>d</sub><sup>2</sup> / &Sigma; w<sub>d</sub> ) &times; &radic;h</td></tr>
+    <tr><td>Stand-alone VaR, contract c</td><td>NORMSINV(conf) &times; |Position<sub>c</sub>| &times; &sigma;<sub>c</sub></td></tr>
+    <tr><td>Tilt shock, contract i</td><td>Tilt_Shock &times; max(0, (Tilt_Months &minus; i) / (Tilt_Months &minus; 1)), live contracts only</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ APPENDIX B -->
+<section class="chapter">
+  <h1 id="sB">Appendix B. Glossary</h1>
+  <table>
+    <tr><th style="width:24%">Term</th><th>Meaning</th></tr>
+    <tr><td>Backwardation</td><td>Front price above later months: positive spreads (Front &minus; Back &gt; 0). Usually a sign of a tight prompt market.</td></tr>
+    <tr><td>Contango</td><td>Front below later months: negative spreads. Usually a sign of an oversupplied prompt market.</td></tr>
+    <tr><td>Calendar spread</td><td>Simultaneous long one month and short another of the same commodity; risk is the change in their difference.</td></tr>
+    <tr><td>Strip</td><td>A spread between non-adjacent months (e.g. FEB27/DEC27), or a run of consecutive months.</td></tr>
+    <tr><td>Dec/Dec</td><td>Spread between two December contracts (e.g. DEC27/DEC28): a measure of the one-year curve slope.</td></tr>
+    <tr><td>EMA</td><td>Exponential moving average: an average where recent days weigh more.</td></tr>
+    <tr><td>z-score</td><td>Distance from the average in standard deviations.</td></tr>
+    <tr><td>EWMA</td><td>Exponentially weighted moving average of squared changes (RiskMetrics volatility).</td></tr>
+    <tr><td>VaR</td><td>Value at Risk: the loss not exceeded with the given confidence over the horizon (e.g. 99%, 1 day).</td></tr>
+    <tr><td>Expected Shortfall (ES)</td><td>The average loss on the days worse than VaR.</td></tr>
+    <tr><td>Historical simulation</td><td>Revaluing today's positions on past actual price moves.</td></tr>
+    <tr><td>Generic contract (CO1, CO2...)</td><td>Bloomberg series that always shows the n-th nearby contract; it jumps when contracts roll.</td></tr>
+    <tr><td>Settlement</td><td>The exchange's official daily price, used for margining and here for history.</td></tr>
+    <tr><td>Expiry squeeze</td><td>Erratic front-spread moves in the last days before a contract expires.</td></tr>
+  </table>
+  <p class="small" style="margin-top:14pt">Maintainer notes: the workbook is generated by <code>build_model.py</code>, the Bloomberg pull is
+  <code>pull_data.py</code>, the recalculation is <code>recalc_excel.ps1</code>, and this guide is built by
+  <code>docs\build_guide_pdf.py</code>. Full technical notes are in <code>README.md</code> in the same folder.</p>
+</section>
+
+</body>
+</html>

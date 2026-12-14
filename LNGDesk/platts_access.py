@@ -123,6 +123,23 @@ def latest_lng_daily(cache_dir: Path = CACHE_DIR, on_or_before: date | None = No
     return LngDaily(named, issue, str(row["id"]), pd.Timestamp(row["updatedDate"]).to_pydatetime())
 
 
+def cached_lng_daily(path: Path | str | None = None, cache_dir: Path = CACHE_DIR) -> LngDaily:
+    """An LNG Daily PDF already on disk (default: the newest LNG_Daily_<date>.pdf in the cache), with
+    no Platts login. For refreshes on a machine without SPGCI_USERNAME / SPGCI_PASSWORD set
+    (Marti, 08-Dec-26): the issue date is read from page 1, and the caller must say that NWEBP00 was
+    not checked against the data API."""
+    if path is None:
+        found = sorted(cache_dir.glob("LNG_Daily_????-??-??.pdf"))
+        if not found:
+            raise FileNotFoundError(f"No cached LNG Daily PDF in {cache_dir}")
+        path = found[-1]
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    updated = datetime.fromtimestamp(path.stat().st_mtime).replace(microsecond=0)
+    return LngDaily(path, _issue_date(path), "cache", updated)
+
+
 def _pages_text(path: Path) -> list[str]:
     import pypdf
     return [p.extract_text() or "" for p in pypdf.PdfReader(str(path)).pages]
