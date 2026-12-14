@@ -16,6 +16,7 @@ what each one does and how to start it.
 | Refresh the FOB US fair-value workbook | [`LNGDesk`](LNGDesk/README.md) | `python -m LNGDesk.refresh_fobs` |
 | Ask the desk analyst agents for data or a deal valuation | [`LNGDesk`](LNGDesk/README.md) | `claude --agent marti` |
 | Monitor the Egypt LNG discharge queue | [`Data/lng_report`](Data/lng_report/egypt_lng_delays.py) | `python -m Data.lng_report.egypt_lng_delays` |
+| Track every oil tanker worldwide (specs, load/discharge ports, routes) | [`OilTankerTracker`](OilTankerTracker/README.md) | `python -m OilTankerTracker.run_daily` |
 | Price spread / Black-76 / Kirk / MC options from Excel | [`Pricers`](Pricers/excel_functions.py) | xlwings UDFs, see [Excel setup](#excel-pricing-functions-xlwings) |
 | Value an M / M+1 delivery option on HH–TTF | [`DeliveryOptionModel`](DeliveryOptionModel/README.md) | `python calibrate.py` then `python price.py` |
 | Value the Venezuela Brent min-2-day-average FOB option | [`VenezuelaOptionality`](VenezuelaOptionality/README.md) | `python backtest.py` |
@@ -23,6 +24,7 @@ what each one does and how to start it.
 | Run the EU gas supply-demand balance | [`GasImbalanceModel`](GasImbalanceModel/SPEC.md) | `gasbalance status` |
 | Run the German power stack / fair value | [`PowerFundamentalsModels/power_stack`](PowerFundamentalsModels/power_stack/REPORT.md) | `python -m scripts.run_backtest` |
 | Research forecasts (TTF, NWE basis, freight, weather, intraday) | see [Research models](#research-models) | per project |
+| Trade Brent calendar spreads (live MtM, rich/cheap bands, VaR) | [`BrentSpreadModel`](BrentSpreadModel/README.md) | `python build_model.py` (from that folder) |
 | Pull historical OTM corn options | [`Data/corn_options`](Data/corn_options/corn_otm_options.py) | `python -m Data.corn_options.corn_otm_options` |
 | Pick five S&P 500 stocks a week | [`StockPicker`](StockPicker/README.md) | `python -m StockPicker.scripts.run_friday` |
 
@@ -75,6 +77,21 @@ python -m Data.lng_report.egypt_lng_delays --no-email   # report only
 ```
 
 `run_egypt_lng_delays.cmd` is what the daily 10:00 Windows scheduled task runs.
+
+### Global oil tanker tracker — `OilTankerTracker/`
+
+Daily Bloomberg BSRCH snapshot of the ~15,000 in-service crude, products and
+chemical/products tankers: specs, position, draft, laden/ballast, cargo,
+destination. Port calls (load/discharge/transit) and voyages (load port to
+discharge port, route, chokepoints) are rebuilt from the stored snapshots, and
+an HTML report is written to `output/oil_tankers/`. Gibson crude fixtures
+(Bloomberg trade flows) are accumulated and linked to the ships: loading
+programme, routes, charterers, where each fixed ship is now, tonnage balance. See its
+[README](OilTankerTracker/README.md) for what Bloomberg does and does not give.
+
+```
+python -m OilTankerTracker.run_daily
+```
 
 ### LNG morning brief — `ttf_forecaster/`
 
