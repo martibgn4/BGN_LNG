@@ -148,21 +148,36 @@ on day one), so a change to the inference rules applies to the whole history.
 
 ## Report
 
-Fleet status by type (laden/ballast × at sea/in port, stale). Oil on water in
-Mt by load region and by declared destination region. Loads and discharges
-since the previous snapshot. Laden for more than 30 days (floating storage
-candidates). A map. Flags Bloomberg marks as false, and today's name, flag and
-owner changes. The tables leave out ships under 10,000 dwt (≈6,000
-coastal/bunker tankers, still stored) and ships AIS has not heard from in
-3 days.
+One dark page with a sticky header and links to each section, in the order a
+trader reads it: Today → Prices → Arbitrage → Flows → Fixtures → Fleet → Map →
+Notes. Long tables are folded (click "Show"); changes carry an arrow and a
+sign as well as green/red, and "1y range" is a bar showing where today sits in
+its last year.
 
-Trading view (`prices.py`, `grades.py`), straight after fleet status:
+- **Today**: tiles (Dated, Dubai, EFS, WTI−Brent, the two US arbs, TD3C, crude
+  on water, crude fixtures this week vs average) and a list of rule-based
+  bullets (`report.headline`), each quoting its numbers: price and spread moves,
+  arbs open or shut, cheapest crude landed in China, OSP changes, the biggest
+  freight move, fixing pace, the tightest tonnage region, the largest grades on
+  the water, crude laden over 30 days.
+- **Charts**: key spreads over 12 months, the three arbs, landed China against
+  Dubai landed, and the largest known grades on the water. Plotly is loaded from
+  `reports/plotly.min.js` (written on the first run), with the CDN as fallback;
+  keep that file next to the reports if you move them.
+- The tables leave out ships under 10,000 dwt (≈6,000 coastal/bunker tankers,
+  still stored) and ships AIS has not heard from in 3 days.
+
+To look at a report in the Claude desktop browser pane, serve the folder
+(`oil-tankers-report` in `.claude/launch.json`, port 8766): the pane will not
+open the file directly.
+
+Prices and arbitrage (`prices.py`) and crude flows by grade (`grades.py`):
 - benchmarks and spreads, with 1d/1w/1m changes and where each sits in its last year;
 - arbitrage indicators, $/bbl. "Landed" = FOB + spot freight; no insurance, losses, port costs or quality adjustment:
   - US Gulf→Europe: Dated - (WTI MEH + TD25);
   - US Gulf→China: (Dubai + TD3C) - (WTI MEH + TD22), and the same against Murban;
 - the same arbs and the EFS by week, next to the crude fixtures they should move (US→Europe, US→East, WAF→East/Europe, AG→East);
-- landed cost in China, cheapest first;
+- landed cost in China against Dubai landed;
 - grade differentials (market / formula), OSPs month on month, freight in $/t and $/bbl;
 - crude on the water by grade × declared destination region (mb), with each grade's price differential where one exists;
 - crude loads in the last 30 days by grade (kb/d). This undercounts until a month of history exists.
@@ -173,7 +188,7 @@ crude on water: most ships last called at a bunker hub (Fujairah, Singapore) or
 a ship-to-ship area (Sohar, Malaysia). The share rises as voyages are observed
 from load.
 
-Crude fixtures section (`fixtures.py`, regions are the feed's freight regions):
+Crude fixtures section (`fixtures.py`, regions are the feed's freight regions; tonnage balance is sorted tightest first):
 - fixing activity by load region and class (last 7 days, prior 7 days, weekly average);
 - loading programme by load region × loading week;
 - routes fixed in the last 30 days vs the 30 before, and charterers;

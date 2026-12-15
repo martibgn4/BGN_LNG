@@ -77,8 +77,16 @@ def run(force=False, rebuild_only=False, with_tpd=True, with_fixtures=True, with
     log.info("rebuilt %d port calls, %d voyages from %d snapshots in %.0f s",
              len(calls), len(voy), summary["n_snapshots"], time.time() - t0)
 
-    html = report.build(snap, calls, voy, changes, prev_time, summary, fix=fixtures.load(), px=prices.load())
+    fix = fixtures.load()
+    html = report.build(snap, calls, voy, changes, prev_time, summary, fix=fix, px=prices.load())
+    try:  # supply-side features for OilRouteModel; history only exists from the tracker's first day
+        from OilTankerTracker import features_log
+        n = features_log.append(features_log.daily_features(snap, voy, fix))
+        log.info("daily features -> %s (%d rows)", features_log.FEATURES_FILE, n)
+    except Exception as exc:  # never lose the report for it
+        log.exception("daily features failed: %s", exc)
     C.REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    report.write_assets(C.REPORT_DIR)
     t = snap["snapshot_time"].iloc[0]
     out = C.REPORT_DIR / f"oil_tankers_{t:%Y-%m-%d_%H%M}.html"
     out.write_text(html, encoding="utf-8")
