@@ -23,3 +23,11 @@ market_curves_*.html
 market_curves_*.xlsx
 oil_products_curves_*.html
 oil_products_curves_*.xlsx
+
+# Bloomberg/market data caches and generated deal outputs: this repo is public,
+# so licensed data and deal numbers stay local. Code and inputs are committed.
+data_cache/
+BrentSpreadModel/DFT_CrudeSpread_*.xlsx
+LNGDesk/deals/**/*.xlsx
+LNGDesk/deals/**/*_results.csv
+LNGDesk/deals/**/*_schedule.csv
