@@ -1,0 +1,53 @@
+# Evaluation protocol. Fixed before any model was fitted (2026-10-22).
+
+panels:
+  p30:            # full year, 30-minute bars
+    bar_minutes: 30
+    horizons_min: [30, 60]
+  p10:            # Apr-Oct 2026 only, 10-minute bars
+    bar_minutes: 10
+    horizons_min: [10, 30, 60]
+
+# Locked final holdout. Nothing in development reads it; only
+# `run --holdout` does, once the candidate list is frozen and signed off.
+holdout_start: "2026-09-01"
+
+# Paper-tracking period (D-017). The holdout was spent in D-014. Frozen models
+# are fitted on everything before this date and scored on what follows; the
+# pre-registered tests in scripts/prereg.py use only data from this date.
+paper_start: "2026-10-22"
+
+walk_forward:
+  refit: monthly              # expanding window, refit at each month start
+  min_train_days:
+    p30: 90
+    p10: 30
+  embargo_bars: 6             # dropped between train end and test start (> longest horizon)
+
+# Exploration protocol (D-009). Feature, model and hyperparameter search uses
+# test folds before search_end only; confirmation folds (search_end to the
+# holdout) are scored once per frozen candidate. Every trial is counted.
+search_end:
+  p30: "2026-07-01"
+  p10: "2026-08-01"
+
+# Label variants. "close" = close(t) -> close(t+h). "exec" = close(t+1 bar) ->
+# close(t+1 bar+h): one bar of latency, which removes bid-ask bounce and the
+# last-trade effect. A model passes only if it also works on "exec".
+labels: [close, exec]
+
+# Round-trip cost assumptions per instrument, in price units, for the
+# illustrative strategy only. Assumption, not measured: about one tick of
+# half-spread per leg per side on the front, more on deferred tenors.
+costs_roundtrip:
+  TTF: 0.025
+  HH: 0.003
+  Brent: 0.02
+  ratio_bps: 4.0              # log-spread trades: 2 bps per leg round trip
+
+pass_gate:
+  # All must hold on the development walk-forward, on both labels:
+  oos_r2_min: 0.0             # vs zero (random-walk) forecast
+  hln_dm_p_max: 0.05          # one-sided, model MSE < zero-forecast MSE
+  min_positive_folds_frac: 0.6
+  # Reported, not gating: hit rate, IC, net strategy Sharpe.

@@ -1,0 +1,59 @@
+# Marti on Teams: the worker that answers desk questions posted in a Teams channel.
+# How it fits together and the Power Automate side: LNGDesk/teams_bot/SETUP.md
+#
+# Paths may use environment variables (${OneDriveCommercial}) and ~.
+
+# Folder the two Power Automate flows and this worker share. It must be inside the
+# OneDrive for Business folder that syncs on this PC, so a file Flow 1 creates in the
+# cloud lands here, and a reply written here reaches the cloud for Flow 2.
+exchange_dir: "${OneDriveCommercial}/MartiBot"
+
+# Who may ask. Teams user ids (Entra object ids, the "from.user.id" of a message).
+# Anyone else gets a short refusal that quotes their id, so the first message from a
+# new colleague tells you what to paste here. Empty list = nobody is allowed.
+allowed_users: []
+#  - "00000000-0000-0000-0000-000000000000"   # name, added dd-Mmm-yy
+
+# The agent
+agent_file: ".claude/agents/marti.md"     # system prompt = this file's body
+model: "claude-opus-5-5"
+effort: "high"
+max_turns: 80
+max_budget_usd: 8.0                       # per question; the run stops when it is spent
+timeout_minutes: 25                       # per question
+
+# A conversation is one person's run of messages. It carries on (Marti remembers the
+# deal you were discussing) until it has been idle this long, or the message starts
+# with one of the reset words.
+session_idle_hours: 8
+reset_words: ["new", "/new", "reset", "/reset"]
+
+# What the agent may do when asked from Teams. Read, Grep and Glob always run.
+# Bash runs unless the command matches a deny pattern below. Edit and Write run only
+# inside the write_paths (relative to the repo). Every other tool is refused.
+write_paths:
+  - "LNGDesk/deals/"
+  - "LNGDesk/questions.md"
+  - "LNGDesk/output/"
+# Each pattern is a case-insensitive regex searched in the whole command. "(^|[;&|(]\s*)"
+# means "where a shell command starts", so `rm x` is refused but a Python string that
+# happens to contain "rm " is not. This is a speed bump, not a sandbox: the real control
+# is who can post in the channel (a private channel plus allowed_users).
+bash_deny_patterns:
+  - '\bgit\s+(push|commit|reset|checkout|switch|clean|rebase|merge|stash|restore|rm)\b'
+  - '(^|[;&|(]\s*)(rm|rmdir|del|erase|rd|mv|move|cp|copy|ren|rename)\s'
+  - '\b(Remove-Item|Move-Item|Rename-Item|Clear-Content|Set-Content)\b'
+  - '(^|[;&|(]\s*)(curl|wget|scp|ftp|sftp|ssh)\b'
+  - '\b(Invoke-WebRequest|Invoke-RestMethod|Start-BitsTransfer)\b'
+  - '\bpip\s+(install|uninstall)\b'
+  - '\b(send_email|emailer|Outlook\.Application|smtplib)\b'
+  - '(^|[;&|(]\s*)(shutdown|diskpart|schtasks|runas|reg)\b'
+  - '\b(Restart-Computer|Stop-Computer|Set-ExecutionPolicy)\b'
+  - '\bshutil\.(rmtree|move)\b|\bos\.(remove|unlink|rmdir)\b'
+
+# Teams rejects messages much over ~28 KB. Longer answers are cut there, and the
+# full text is saved under <exchange_dir>/answers/.
+max_reply_chars: 20000
+
+# Local log of every question and answer (gitignored output folder).
+log_dir: "LNGDesk/output/teams_bot"

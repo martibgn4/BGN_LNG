@@ -1,0 +1,84 @@
+# ---------------------------------------------------------------------------
+# market_india.yaml - hub registry for the GEL (India) M / M+1 delivery options:
+# buy JKM - 0.2, sell slope x ICE Brent. Used with trades_india_2028_2037.yaml.
+#
+# Separate from market.yaml because every hub in a registry is calibrated into
+# every pair: JKM's short history (contracts list ~2-3 years before expiry)
+# would otherwise thin out the TTF/HH/Brent calibrations. Output folders are
+# separate too, so `--calib latest` in either setup never picks the other's.
+#
+#   python calibrate.py --market config/market_india.yaml --trades config/trades_india_2028_2037.yaml
+#   python price.py     --market config/market_india.yaml --trades config/trades_india_2028_2037.yaml
+# ---------------------------------------------------------------------------
+
+hubs:
+  JKM:
+    future_root: JKL             # Platts JKM futures, USD/MMBtu, 10,000 MMBtu lots
+    option_root: null            # JKL option chains carry one deep-ITM strike, no vols
+    fx: null
+    mult: 1.0
+    # JKM vol = TTF vol of the same delivery month (market, else the Samuelson
+    # fill); the horizon adjustment then uses TTF's vol profile as well.
+    vol_proxy: TTF
+    # JKL lists to Dec-2031 (2026-10-14): later months repeat the same month
+    # one year earlier, so the last listed year runs flat year on year.
+    extend_forwards: same_month_previous_year
+  Brent:
+    future_root: CO              # ICE Brent, USD/bbl
+    option_root: CO
+    fx: null
+    mult: 1.0                    # the trade's weight (e.g. 0.1837) gives USD/MMBtu
+    # Termsheet ICE Brent for delivery m = mean of BRICE over m-3..m-1, BRICE(k)
+    # = front month in k = contract k+2, i.e. the mean of contracts m-1, m, m+1.
+    # Contract m is the middle of that average: same forward on a smooth curve,
+    # and the three are ~0.999 correlated. So offset 0 (market.yaml uses 2, the
+    # prompt during delivery, for Turkey / Egypt).
+    contract_month_offset: 0
+  TTF:
+    future_root: TZT             # only here as JKM's vol proxy
+    option_root: FJS
+    fx: "EUR Curncy"
+    mult: 0.29307107
+
+rate: 0.04
+
+fx_forwards:
+  "EUR Curncy":
+    spot: "EUR BGN Curncy"
+    root: EUR
+    pips_per_unit: 10000
+    tenors: {1M: 1, 2M: 2, 3M: 3, 6M: 6, 9M: 9, 12M: 12, 18M: 18,
+             2Y: 24, 3Y: 36, 4Y: 48, 5Y: 60, 6Y: 72, 7Y: 84}
+
+calibration:
+  output_dir: data/calibration_india
+  strip_months: 0                # the trades cover Jan-28..Dec-37; no near strip needed
+  lookback_months: 48
+  return_days: 5
+  min_window_days: 45
+  missing_vol_fill: samuelson
+  fill_scale_months: 12
+  anchor_filter: same_pair
+  vol_profile_buckets_days: [0, 30, 60, 90, 120, 180, 270, 365, 540, 730, 1095, 1460, 1825]
+
+pricing:
+  output_dir: output_india
+  vol_horizon: samuelson
+  # Same haircuts as IndiaBrent_CancellationOptions.xlsm (market.yaml levels):
+  JKM_vol_haircut: 0.5
+  Brent_vol_haircut: 0.5
+  TTF_vol_haircut: 0.5           # not in any India trade
+  JKM_corr_haircut: 1.0
+  Brent_corr_haircut: 1.0
+  TTF_corr_haircut: 1.0
+  JKM_Brent_corr_haircut: 1.5
+  JKM_TTF_corr_haircut: 1.0
+  Brent_TTF_corr_haircut: 1.0
+  n_paths: 200000
+  seed: 20260923
+  bump_vol: 0.01
+  bump_corr: 0.01
+  grid:
+    corr_legs: [JKM_M, JKM_M1]
+    corr: [0.80, 0.85, 0.90, 0.93, 0.95, 0.97, 0.99]
+    vol_scale: [0.75, 1.0, 1.25]

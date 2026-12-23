@@ -1,0 +1,88 @@
+# FOB cargo: delivered netback across three DES alternatives (request 04-Dec-26).
+#   DES Gate (Rotterdam, NL)  vs  DES Rovigo (Adriatic LNG, IT)  vs  DES Ain Sukhna (EG)
+#
+# Run (from C:\Marti\BGN_LNG):
+#   python LNGDesk/deals/2026-12-04_fob-des-alternatives/pull_market.py     # live snapshot -> market_<ts>.json
+#   python LNGDesk/deals/2026-12-04_fob-des-alternatives/build.py           # workbook from the latest snapshot
+#
+# The request said "don't stop to ask": every line marked DEFAULT is Marti's assumption, not
+# confirmed by the desk. Each one is repeated in the workbook's Assumptions sheet and
+# logged in LNGDesk/questions.md (T27-T34).
+
+valuation_date: 2026-12-04
+delivery_months: [2027-01, 2027-02, 2027-03]   # picker choices; Jan-27 = front month (request)
+default_delivery_month: 2027-01
+
+cargo:
+  # Same ship and cargo figures as the FOB US fair-value workbook (config/fob_us.yaml cargo:,
+  # desk 23-Nov-26; port days 3, trader 01-Dec-26). The refresh tooling implies Sabine Pass.
+  purchase_qty_tbtu: 3.75
+  conversion_mmbtu_per_m3: 22.5
+  vessel_capacity_m3: 174000
+  fill_ratio: 0.985
+  laden_boiloff_per_day: 0.00085
+  ballast_boiloff_per_day: 0.00075
+  speed_knots: 16.5
+  fo_consumption_t_per_day: 4
+  port_days: 3
+
+load_port: Sabine Pass            # fob_us.yaml load_port (desk FOB tooling); picker in the workbook
+# Other US load ports offered by the picker. DEFAULT: their distances, canal and port costs
+# come from Spark Routes (no desk figures exist); Sabine Pass port charges are the desk's 0.25 M$.
+other_load_ports: [Corpus Christi, Cameron (Liqu.), Calcasieu Pass, Freeport, Plaquemines, Cove Point, Elba Island]
+
+destinations:
+  Gate:
+    country: NL
+    spark_port: Gate
+    via: direct
+    eu_port: true
+    eua_musd: 0.35                # desk, 23-Nov-26 (old Q5), as in fob_us.yaml discharge_ports.Gate
+    discharge_port_charges_musd: 0.35   # port DB, desk 23-Nov-26 (Q6)
+    des_basis: "TTF + Platts NWE DES vs Dutch TTF"   # desk method (trader 01-Dec-26: Platts, not Spark)
+  Rovigo:
+    country: IT
+    spark_port: Rovigo
+    via: direct                   # via Gibraltar, no canal
+    eu_port: true
+    eua_musd: 0.35                # DEFAULT: as Gate/Piombino (trader 03-Dec-26: EU port, 0.35 M$)
+    discharge_port_charges_musd: null   # DEFAULT: Gate 0.35 + Spark (Sabine-Rovigo port) - Spark (Sabine-Gate port)
+    des_basis: "TTF + Platts PSV-TTF spread - DES discount to PSV"
+    # DEFAULT: DES discount to PSV (regas + slot) = Platts DES Med vs next-month TTF (LMDMA00) minus
+    # the Platts PSV-TTF month-ahead spread (GHPBY00 in $), same 16:30 close. 0 = PSV flat.
+    des_discount_to_psv: platts_implied
+  Ain Sukhna:
+    country: EG
+    spark_port: Ain Sukhna
+    via: suez                     # Spark route via Suez (default); "cogh" also offered
+    eu_port: false
+    eua_musd: 0.0                 # DEFAULT: neither end in the EU (as T11 for Turkey)
+    discharge_port_charges_musd: null   # DEFAULT: Gate 0.35 + Spark (Sabine-Ain Sukhna port) - Spark (Sabine-Gate port)
+    des_basis: "TTF + Platts EMM vs TTF (East Mediterranean Marker)"
+
+sources:
+  bloomberg:
+    ttf_eur_root: TZT             # ICE Endex TTF EUR/MWh; live = bid/ask mid if <= 5% wide, else today's trade, else settle (fob_us.yaml)
+    ttf_usd_root: TMR             # ICE Endex TTF USD/MMBtu, cross-check
+    nbp_root: FN                  # ICE NBP p/th (reference only)
+    the_root: NCG                 # EEX THE month (NCGF7M Comdty), reference only
+    psv_root: PSR                 # EEX PSV month, cross-check only (desk source for PSV is Platts, 03-Dec-26)
+    blng2_root: IKD               # Baltic BLNG2 US Gulf-Continent, freight cross-check
+    fx: {EURUSD: "EUR Curncy", GBPUSD: "GBP Curncy"}
+    fuel_oil: GMP02176 Index      # as fob_us.yaml
+  platts:
+    psv_ttf_ma: GHPBY00           # Month Ahead Italian PSV-Dutch TTF Eur/MWh
+    psv_ttf_qa: GHPCA00           # Quarter Ahead Italian PSV-Dutch TTF Eur/MWh
+    psv_ma: GPVTM00               # Italy PSV MA Eur/MWh
+    psv_qa: GPVTQ01               # Italy PSV Q1 Eur/MWh
+    ttf_ma: GTFTM01               # Dutch TTF month ahead (hub table)
+    emm: {jan: AEMMB00, h2dec: AEMMC00, h1jan: AEMMD00, h2jan: AEMME00, h1feb: AEMMF00, h2feb: LESHM00,
+          vs_next_month_ttf: AEMMM00, vs_ttf: AEMML00}
+    med: {des: AASXY00, vs_next_month_ttf: LMDMA00, vs_ttf_mo01: LNTFS00, vs_emm: AEMMU00}
+    nwe: "LNG Daily PDF, DES Northwest Europe LNG Forward Curve (LNDTA0x vs Dutch TTF)"
+  spark:
+    freight_atlantic: spark30ffa-monthly   # 174-2stroke, desk freight chain
+    freight_pacific: spark25ffa-monthly
+    spot_atlantic: spark30s
+    spot_pacific: spark25s
+    vessel_type: 174-2stroke

@@ -1,0 +1,48 @@
+# EEX German and French power futures for the morning brief's "Power Mix Generation" section (D-080).
+# Served by src/ttf_forecaster/data/power_forwards.py; pulled by scripts/pull_power_forwards.py into the git-ignored
+# side table data/live/side/power_forwards.parquet. NOT a bloomberg*.yaml registry file on purpose: these are specific
+# contracts (never generic tickers), resolved and reference-checked one by one before any history is requested.
+#
+# PROVENANCE. Roots found with //blp/instruments on 2026-11-17 and reference-checked (NAME, LAST_TRADEABLE_DT,
+# FUT_CONT_SIZE, FUT_EXCH_NAME_LONG = 'European Energy Exchange') in PowerFundamentalsModels/power_stack
+# (data/SOURCES.md, data/raw/bloomberg/futures_contracts.csv, weekly_contracts.csv). Re-checked 2026-11-20: DETZ26,
+# JXYF27, FAAF27 resolve to EEX. TRAP: //blp/instruments lists ICE Endex copies first (FPA/FPR/FPY, FWC/FWD/FWE, FWT,
+# KGW; exchange EDX, thin open interest). The brief's older price.power_de.base_m1_eur_mwh (FPA2) is one of them.
+#
+# Ticker forms (both tried; the one whose LAST_TRADEABLE_DT falls in or up to 45 days before delivery is kept):
+#   month / quarter / year: <root><month code of first delivery month><yy or y> Comdty   e.g. DETZ26, JXTF27, FAAF7
+#   week (ISO):             <week_root><ww>W<yy> Comdty                               e.g. GER48W26
+# PIT: EEX publishes settlements after the close (~17:30-18:00 CET); a settle counts as public at 18:30 Berlin on its
+# trade date (ASSUMED, conservative). Rows are never stored before that time.
+
+vendor: bloomberg
+status: known
+entitlement: licensed_bloomberg
+field: PX_SETTLE
+unit: EUR/MWh
+exchange: European Energy Exchange
+min_contract_hours: 50           # FUT_CONT_SIZE = delivery hours (week peak 60, week base 168, checked 2026-11-20)
+publication: {time: "18:30", tz: Europe/Berlin}
+history_days: 400                # first pull of a contract: settles from today minus this
+lookback_days: 10                # daily top-up: re-request this many days before the last stored settle
+window:                          # delivery periods kept, relative to today (covers every slot's history over 1 year)
+  W: {back: 10, ahead: 6}        # ISO weeks
+  M: {back: 13, ahead: 8}        # months
+  Q: {back: 5, ahead: 6}         # quarters
+  Y: {back: 1, ahead: 3}         # calendar years
+
+products:
+  de_base: {label: "DE base", load: base, country: DE, roots: {M: DET, Q: JXT, Y: JXY}, week_root: GER,
+            names: "Phelix DE Base Month/Quarter/Year, DE Base Week"}
+  de_peak: {label: "DE peak", load: peak, country: DE, roots: {M: KLE, Q: KQE, Y: KYE}, week_root: GEP,
+            names: "Phelix DE Peak Month/Quarter/Year, Phelix-DE Peak Week"}
+  fr_base: {label: "FR base", load: base, country: FR, roots: {M: FAC, Q: FAB, Y: FAA}, week_root: FIB,
+            names: "Baseload, French Monthly/Quarterly/Yearly/Week Financial"}
+  fr_peak: {label: "FR peak", load: peak, country: FR, roots: {M: FIC, Q: FIB, Y: FIA}, week_root: FIP,
+            names: "Peakload, French Monthly/Quarterly/Yearly/Week Financial"}
+  # Carbon for the gas-plant cost of each delivery year, on the same trade dates as the power settles (the store's
+  # price.eua.front_eur_t follows a next-day-19:00 registry rule, so it trails power by a session). ICE Endex, not EEX.
+  # Root MO from //blp/instruments in power_stack (2026-11-17); re-checked 2026-11-20: MOZ26/MOZ27/MOZ28 'ECX EMISSION
+  # DecYY', FUT_EXCH_NAME_LONG 'ICE Endex', FUT_CONT_SIZE 1000; the 1-digit form MOZ6 does not resolve.
+  eua: {label: "EUA Dec", unit: EUR/t, exchange: ICE Endex, roots: {Y: MO}, month_code: Z,
+        names: "ECX EMISSION DecYY (ICE Endex EUA December futures)"}

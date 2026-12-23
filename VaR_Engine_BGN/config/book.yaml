@@ -1,0 +1,164 @@
+# ---------------------------------------------------------------------------
+# book.yaml - the positions VaR is computed on.
+#
+# !!! OFFICIAL BOOK !!!  The structure is the desk's (24 TTF-indexed DES
+# Egypt sales, 12 covered, 12 open, plus TTF/JKM/HH paper)
+# ---------------------------------------------------------------------------
+
+placeholder: false
+
+# Cost of funds for the gap between paying our seller and being paid by Egypt.
+# Every physical cash flow is discounted from its payment date to the as-of
+# date at this rate (simple, ACT/day_count_basis). Paper is margined daily and
+# is not discounted.
+#   hedged: false -> the financing cost scales with the invoice price, so it
+#                    adds a (short) flat-price exposure per cargo and is in VaR.
+#   hedged: true  -> financing is locked; it stays in MtM at today's value and
+#                    its P&L is zero. The exposure is still reported, as hedged.
+financing:
+  rate: 0.055
+  day_count_basis: 360
+  hedged: false
+
+cargoes:
+  # Each cargo is leg1 (what we buy) and leg2 (what we sell). Only these
+  # leg1-leg2 pairs exist; any other pair is mis-defined and stops the run:
+  #   FOB-None   bought FOB, sale to find: a DES sale is assumed, shipped by us
+  #   FOB-FOB    bought and sold at the load port
+  #   FOB-DES    bought FOB, shipped by us, sold delivered
+  #   None-DES   sold DES, cargo to buy: a DES purchase (replacement) is assumed
+  #   DES-DES    bought and sold delivered
+  # Each leg has:
+  #   type          FOB | DES | None. None = not contracted: always a DES, priced
+  #                 at the assumed market price (see `assumed`)
+  #   volume_mmbtu  energy bought (leg1) / sold (leg2). On a FOB-DES cargo, leave
+  #                 leg2's out (or set it null) and it is inferred from the voyage:
+  #                 leg1 volume * (1 - boil_off_per_day * laden_days)
+  #   price         USD/MMBtu = sum(slope * index[month + month_offset]) + constant
+  #                 indices TTF (converted at spot EURUSD), JKM, HH, NWE_BASIS;
+  #                 month_offset defaults to 0
+  #   payment_days  paid this many days after the leg delivers
+  #   is_open       true = type known but not contracted: priced at the assumed
+  #                 market price for that side and type, with this leg's volume
+  #                 and payment terms
+  # Buying FOB and selling DES puts the `voyage` in our hands: freight, and the
+  # boil-off as the gap between the volume loaded and the volume delivered (an
+  # assumed leg's volume is inferred from it). leg1 then delivers at loading,
+  # laden_days before leg2.
+  # A cargo is "open" when either leg is None or is_open, otherwise "covered".
+  defaults:
+    delivery_day: 15               # day of the month leg2 (the sale) delivers
+    leg1:
+      type: DES
+      volume_mmbtu: 3500000
+      price:
+        terms:
+          - {index: TTF, slope: 1.0}
+        constant: 0.33
+      payment_days: 10             # we pay our seller
+      is_open: false
+    leg2:
+      type: DES
+      volume_mmbtu: 3500000
+      price:
+        terms:
+          - {index: TTF, slope: 1.0}
+        constant: 0.80
+      payment_days: 180            # Egypt payment terms
+      is_open: false
+
+    # PLACEHOLDER: US Gulf -> Egypt on a 174k cbm 2-stroke.
+    #   freight = FREIGHT_ATL[M] * round_trip_days + fixed_voyage_cost_usd
+    voyage:
+      freight_curve: FREIGHT_ATL
+      round_trip_days: 40
+      laden_days: 18
+      boil_off_per_day: 0.00085
+      fixed_voyage_cost_usd: 2000000   # Suez Canal, USD per cargo
+
+  # Market prices for None and is_open legs, by side and type. `adders` turn a
+  # market price into a delivered cost somewhere else:
+  #   + FREIGHT[M] * freight_days / volume          extra charter days
+  #   + base price * boil_off_per_day * boil_off_days  extra boil-off
+  #   + fixed_cost_usd / volume                     canal / port costs
+  assumed:
+    buy:
+      # Replacement DES Egypt cargo: a DES NWE cargo (TTF + NWE discount) taken on
+      # to Egypt - the extra voyage US Gulf -> Egypt vs US Gulf -> NWE.
+      DES:
+        price:
+          terms:
+            - {index: TTF, slope: 1.0}
+            - {index: NWE_BASIS, slope: 1.0}
+          constant: 0.0
+          adders: {freight_curve: FREIGHT_ATL, freight_days: 13, boil_off_per_day: 0.00085,
+                   boil_off_days: 7, fixed_cost_usd: 2000000}
+        payment_days: 10
+      # PLACEHOLDER: US Gulf TTF-linked FOB.
+      FOB:
+        price:
+          terms:
+            - {index: TTF, slope: 1.0}
+          constant: -1.46
+        payment_days: 10
+    sell:
+      DES:
+        price:
+          terms:
+            - {index: TTF, slope: 1.0}
+            - {index: NWE_BASIS, slope: 1.0}
+          constant: 0.0
+        payment_days: 15
+      FOB:
+        price:
+          terms:
+            - {index: HH, slope: 1.15}
+          constant: 2.50
+        payment_days: 15
+
+  # Any default can be overridden per cargo; a leg override is merged over the
+  # default leg. Examples:
+  #   - {id: X1, month: 2027-03, leg1: {type: FOB, volume_mmbtu: 3560000,
+  #        price: {terms: [{index: HH, slope: 1.15}], constant: 2.75}}}          FOB-DES, shipped by us
+  #   - {id: X2, month: 2027-03, leg1: {type: FOB, is_open: true}, leg2: None}  FOB to buy, DES sale assumed
+  #   - {id: X3, month: 2027-03, leg1: {type: FOB}, leg2: {type: FOB}}          FOB-FOB
+  list:
+    - {id: EG01, month: 2027-01}
+    - {id: EG02, month: 2027-01, leg1: None}
+    - {id: Jan_FOB, month: 2027-01,
+        leg1: { type: FOB, volume_mmbtu: 3750000, price: {terms: [{index: TTF, slope: 1.0}], constant: -1.46}},
+        leg2: { type: DES, volume_mmbtu: 3620000, price: {terms: [{index: TTF, slope: 1.0}, {index: NWE_BASIS, slope: 1.0}], constant: 0.0}},
+        voyage: {freight_curve: FREIGHT_ATL, round_trip_days: 30, laden_days: 15, boil_off_per_day: 0.00085, fixed_voyage_cost_usd: 350000} # EUA costs
+    }
+    - {id: EG03, month: 2027-02}
+    - {id: EG04, month: 2027-02, leg1: None}
+    - {id: EG05, month: 2027-03}
+    - {id: EG06, month: 2027-03, leg1: None}
+    - {id: EG07, month: 2027-04}
+    - {id: EG08, month: 2027-04, leg1: None}
+    - {id: EG09, month: 2027-05}
+    - {id: EG10, month: 2027-05, leg1: None}
+    - {id: EG11, month: 2027-06}
+    - {id: EG12, month: 2027-06, leg1: None}
+    - {id: EG13, month: 2027-07}
+    - {id: EG14, month: 2027-07, leg1: None}
+    - {id: EG15, month: 2027-08}
+    - {id: EG16, month: 2027-08, leg1: None}
+    - {id: EG17, month: 2027-09}
+    - {id: EG18, month: 2027-09, leg1: None}
+    - {id: EG19, month: 2027-10}
+    - {id: EG20, month: 2027-10, leg1: None}
+    - {id: EG21, month: 2027-11}
+    - {id: EG22, month: 2027-11, leg1: None}
+    - {id: EG23, month: 2027-12}
+    - {id: EG24, month: 2027-12, leg1: None}
+
+# Futures / swaps. volume + unit: MWh | MMBtu | bbl | lots. Any unit works on any
+# hub; it is converted to the hub's quote unit (TTF: MWh, JKM/HH: MMBtu). lots use
+# the contract size in market.yaml curves.<hub>.lot (TTF: 1 MW x hours in the
+# month, so 744 MWh in Jan-27 and 672 in Feb-27; JKM/HH: 10,000 MMBtu).
+# price in the hub's quote (TTF: EUR/MWh, JKM/HH: USD/MMBtu).
+paper:
+  - {id: P01, hub: TTF, month: 2027-01, side: buy, volume: 5, unit: lots, price: 93.0}    # 3,720 MWh
+  - {id: P02, hub: TTF, month: 2027-02, side: buy, volume: 5, unit: lots, price: 90.0}    # 3,360 MWh
+  - {id: P03, hub: JKM, month: 2027-01, side: buy, volume: 10000, unit: MMBtu, price: 32.0}

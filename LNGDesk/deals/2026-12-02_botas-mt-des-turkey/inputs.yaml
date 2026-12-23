@@ -1,0 +1,104 @@
+# BOTAS mid-term DES Turkey sale (termsheet 20261125_MT DES TS.docx, BOTAS/DISCUSSIONS).
+# Question (trader, 02-Dec-26): what x to offer in CP = TTF(Month M) - x so the DES Turkey sale
+# is worth the same as the equivalent NWE sale, i.e. DES Turkey = DES NWE + extra shipping.
+#
+# Run:  python LNGDesk/deals/2026-12-02_botas-mt-des-turkey/build.py [--no-excel]
+#
+# Trader's answers of 02-Dec-26:
+#   * "DES Turkey at equivalent NWE plus shipping costs" (the brief said "Egypt" by mistake).
+#   * Supply = fair FOB at Sabine (NWE netback): we buy the cargo at what it nets back from Gate.
+#   * Price Marmara Ereglisi as the base and add a worst-case Turkish port (BOTAS can switch the
+#     discharge port up to 15 days before the window).
+# Lines marked DEFAULT are Marti's assumptions, not yet confirmed by the desk.
+
+termsheet:
+  buyer: BOTAS
+  first_window: 2027-11-16          # Nov-27 H2
+  last_window: 2031-03-01           # Mar-31 H1
+  # One cargo per half-month, Nov H2 through Mar H1 = 8 cargoes per contract year, 4 years.
+  windows_per_year: [[11, 2], [12, 1], [12, 2], [1, 1], [1, 2], [2, 1], [2, 2], [3, 1]]
+  unload_range_tbtu: [3.5, 3.8]     # base range, +/- 5% operational tolerance
+  port_charge_cap_musd: 0.35        # Turkish port charges (escalated) capped at 0.35 M$ FLAT, cap not escalated (trader, 07-Dec-26)
+  base_port: Marmara Ereglisi
+
+cargo:
+  # Same ship figures as the FOB US workbook (config/fob_us.yaml cargo:, desk 23-Nov-26 / 01-Dec-26)
+  load_qty_tbtu: 3.75
+  conversion_mmbtu_per_m3: 22.5
+  vessel_capacity_m3: 174000
+  fill_ratio: 0.985
+  laden_boiloff_per_day: 0.00085
+  ballast_boiloff_per_day: 0.00075
+  speed_knots: 16.5
+  fo_consumption_t_per_day: 4
+  port_days: 3                      # trader, 01-Dec-26: every "Days at Port" = 3
+  arrival_day_in_window: 7          # DEFAULT: arrival = window start + 7 days (8th / 23rd)
+
+costs:
+  sabine_port_charges_musd: 0.25    # desk, 23-Nov-26 (old Q6)
+  gate_eua_musd: 0.35               # desk, 23-Nov-26 (old Q5); 2027 level, escalated with inflation_pa (trader, 02-Dec-26)
+  turkey_eua_musd: 0.0              # trader, 01-Dec-26 (T11): no EU port at either end
+  inflation_pa: 0.025               # LT template "ANNUAL INFLATION: SHIPPING & PORT"; also EUA (trader, 02-Dec-26)
+  inflation_base_year: 2027         # DEFAULT: port charges and the 350k cap escalate from 2027
+  payment_days: 15                  # trader, 02-Dec-26: finance cost = sale price x days/365 x rate
+  finance_rate: 0.04                # trader, 02-Dec-26
+  target_margin_musd: 0.0           # DEFAULT: breakeven; type a margin per cargo in the workbook
+  offer_x: null                     # null = open on the rounded quantity-weighted breakeven x
+
+# Insurance in favour of BOTAS (trader, 08-Dec-26): 100 M USD cover at 3.5% a year, paid from deal signing
+# until the last cargo. Total premium = amount x rate x years, spread evenly over the cargoes.
+insurance:
+  amount_musd: 100.0
+  rate_pa: 0.035
+  signing_date: 2027-01-01          # DEFAULT: signing date not given; yellow input in the workbook
+
+# Turkish discharge ports. Distances from Sabine Pass; charges are the port's own (before the cap).
+nwe_port: Gate
+ports:
+  Gate:              {distance_nm: 4975, port_charges_musd: 0.35, straits_musd: 0.0, source: "Port DB (desk template 23-Nov-26)"}
+  Marmara Ereglisi:  {distance_nm: 6502, port_charges_musd: 0.626, straits_musd: 0.0, source: "Port DB, trader 01-Dec-26; Dardanelles 0 (open T1)"}
+  Aliaga (Egegaz / Etki): {distance_nm: 6355, port_charges_musd: 0.27, straits_musd: 0.0, source: "Port DB Aliaga, trader 01-Dec-26"}
+  Saros:             {distance_nm: 6422, port_charges_musd: 0.35, straits_musd: 0.0, source: "Port DB, trader 01-Dec-26"}
+  Dortyol:           {distance_nm: 6730, port_charges_musd: 0.35, straits_musd: 0.0, source: "DEFAULT: Marti estimate 02-Dec-26 (Gibraltar-Iskenderun); charges unknown, at the cap"}
+worst_port: Dortyol                 # DEFAULT: longest voyage of the list
+
+market:
+  months: {first: 2027-10, last: 2031-04}
+  # Same sources and chains as the FOB US refresh (config/fob_us.yaml sources:)
+  # Freight beyond the Spark30FFA curve (trader, 07-Dec-26): charter $/d = yearly average (input on Main)
+  # x the monthly shape of the last full FFA calendar year (month / that year's average).
+  freight_yearly_avg_usd_day: {2029: 84000, 2030: 84000, 2031: 84000}   # DEFAULT: owned vessel 84,000 $/d
+  freight_shape_year: 2028
+
+# Insurance to BOTAS (trader, 09-Dec-26): 100 M$ cover at 3.5% a year, from signing to the last cargo;
+# total cost spread evenly over the cargoes and added to each cargo's cost (so it moves the breakeven x).
+insurance:
+  amount_musd: 100
+  rate_pa: 0.035
+  signing_date: 2027-01-01          # DEFAULT: signing date not given; type it on Main
+
+# Seller's volume option (MT agreement 2026 12 09): Contract Quantity 3.5-3.8 TBtu nominated 30 days before the
+# window, +/-5% operational tolerance at Seller's option. No summer cancellation in the MT. Valued by
+# ../2026-12-02_botas-lt-des-turkey/options.py --deal mt on a separate tab (trader, 09-Dec-26).
+options:
+  offer_x: null                     # null = the x typed on the workbook's Main (offer_x)
+  sensitivity_offer_x: [0.0, 0.1, 0.2, 0.3]
+  sensitivity_corr_m_m1: [0.95, 0.98, 0.99, 0.995]   # intramonth: TTF M/M+1 correlation
+  vol_ttf: {front: 0.40, long: 0.15}   # trader 09-Dec-26 (same as LT)
+  vol_decay_years: 1.0              # DEFAULT
+  corr_ttf_months: 1.0              # DEFAULT: one TTF factor, so TTF(M) and the NWE month move together
+  volume_notice_days: 30
+  cancel_per_year: 4                # trader 09-Dec-26: 4 cargoes cancellable per contract year, each 30 days
+                                    #   before its arrival (same date as the volume notice)
+  extra_winter_cargoes: 2           # trader 09-Dec-26: Seller may add up to 2 cargoes per winter (Nov-Mar, max 1 a
+                                    #   month), each nominated 30 days before arrival; NWE-equivalent gas
+  intramonth_windows: H2            # trader 09-Dec-26: H2 windows unload on the 31st or the 1st, so the sale
+                                    #   prices at TTF(M) or TTF(M+1), locked 30 days before arrival; purchase at TTF(M)
+  corr_ttf_m_m1: 0.99               # trader 09-Dec-26 (DeliveryOptionModel calibration 29-Sep-26: Nov/Dec-27 0.994,
+                                    #   Dec-27/Jan-28 0.998); Nov/Dec 2022 was 0.914
+  qty_min_tbtu: 3.5
+  qty_max_tbtu: 3.8
+  op_tolerance: 0.05
+  ship_capped: true
+  paths: 200000
+  seed: 20261209

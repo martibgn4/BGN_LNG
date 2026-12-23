@@ -1,0 +1,52 @@
+# BGN buys one FOB cargo loading January 2027, priced on the average of the TTF front-month
+# settlements on the days Jan-27 is the front month. No sale is fixed yet. The workbook is the
+# hedge plan and tracker: as each day's purchase price fixes, sell TTF futures for that day's share.
+#
+# Run:  python LNGDesk/deals/2026-11-25_fob-jan27-ttf-avg-hedge/hedge.py [--no-excel]
+# Re-run any day in the window: it fills each priced day's Jan-27 settle, hedge-month settle and
+# EUR/USD from Bloomberg. Lots actually sold and fill prices are typed into the workbook by hand.
+#
+# Lines marked DEFAULT are open questions (questions.md Q32-Q38); change them here, with who
+# decided and when, once the desk answers.
+
+deal:
+  name: FOB Jan-27 - TTF front-month average - hedge
+  load_month: 2027-01               # trader, 25-Nov-26: "a FOB in January"
+  purchase:
+    qty_tbtu: 3.6                   # trader, 25-Nov-26: typed into the hedge workbook (was 3.7, Q32/Q36)
+    premium_usd_mmbtu: -1.46        # DEFAULT (Q32): same cargo, TTF - 1.46. Does not move the hedge
+    index_contract: 2027-01         # trader, 25-Nov-26: average of TTF while Jan-27 is the front month
+    # DEFAULT (Q34): each day's ICE Endex TTF EUR/MWh settle x that day's EUR/USD / 3.412141633
+    unit_conversion: daily EUR/USD
+
+pricing_window:
+  # Front month = Jan-27 from the first trading day after the Dec-26 last trading day to the Jan-27
+  # last trading day, both from Bloomberg FUT_LAST_TRADE_DT (TZTZ26 27-Nov-26, TZTF27 30-Dec-26).
+  # The Jan-27 last trading day counts (DEFAULT, Q33). Trader, 25-Nov-26 (workbook edit): 28-Dec-26 is
+  # a pricing day, so only Christmas is shut: 22 days.
+  holidays: [2026-12-25]
+
+hedge:
+  instrument: TZT                   # ICE Endex TTF futures, EUR/MWh, lots of 1 MW x hours in the month
+  # Trader, 25-Nov-26 (workbook edit): hedge in Jan-27 itself (C1), replacing Feb-27; Mar-27 kept as the
+  # other choice. Sold TAS each day, Jan-27 locks the purchase average; the short is delivered in January.
+  months: [2027-01, 2027-03]        # picker C1
+  default_month: 2027-01
+  ratio: 1.0                        # DEFAULT (Q36): 100% of the purchase quantity (loaded, before boil-off)
+  execution: TAS                    # DEFAULT (Q37): sold at settlement (TAS) on each pricing day, same day as the fixing
+
+fx_hedge:
+  # Sell EUR / buy USD forward. BGN pays the cargo in USD and receives EUR from the TTF short (the Jan-27
+  # futures go to delivery: EUR = lots x lot MWh x sell price). Each pricing day, sell that day's EUR,
+  # same day as the TTF fixing, at that day's spot (the purchase conversion rate) + forward points.
+  sizing: EUR value of the TTF lots sold that day
+  ratio: 1.0                        # DEFAULT (Q38): 100% of that EUR
+  value_date: 2027-01-29            # DEFAULT (Q38): one value date, ~20 days after a 9-Jan B/L (USD payment)
+  tenors: [[EUR1M BGN Curncy, 1], [EUR2M BGN Curncy, 2], [EUR3M BGN Curncy, 3]]   # pips, linear in days from spot
+
+market:
+  months: {first: 2026-12, last: 2027-03}
+  eurusd: {spot: EUR BGN Curncy, fwd_1m: EUR1M BGN Curncy, pips_per_unit: 10000}
+
+workbook_template: LNGDesk/templates/FOB_US_template.xlsx
+output_stem: FOB_Jan27_TTF_avg_hedge

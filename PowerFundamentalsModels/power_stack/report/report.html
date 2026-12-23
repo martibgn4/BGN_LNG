@@ -1,0 +1,1040 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>German Power Stack on Real Data</title>
+<style>
+@page {
+  size: A4;
+  margin: 17mm 16mm 18mm 16mm;
+  @bottom-left { content: "German power stack on real data  ·  market data as of 17 Nov 2026"; font: 7.5pt "Segoe UI", sans-serif; color: #8a8984; }
+  @bottom-right { content: counter(page) " / " counter(pages); font: 7.5pt "Segoe UI", sans-serif; color: #8a8984; }
+}
+@page :first { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+:root {
+  --ink: #1c1b19; --ink2: #52514e; --muted: #8a8984; --rule: #dedcd5; --soft: #f5f4f0;
+  --blue: #2a78d6; --blue-soft: #eaf2fc; --orange: #eb6834; --amber: #b7791f; --amber-soft: #fbf3e4;
+  --red: #b4372f; --red-soft: #fbecea; --green: #1b7f5a; --green-soft: #e8f5ef;
+}
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: 9.6pt; line-height: 1.47; color: var(--ink); background: #fff; }
+p { margin: 0 0 7pt; }
+ul, ol { margin: 0 0 7pt; padding-left: 16pt; }
+li { margin: 0 0 2.5pt; }
+strong { font-weight: 600; }
+code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 8.4pt; background: var(--soft); padding: 0 2pt; border-radius: 2pt; }
+a { color: inherit; text-decoration: none; }
+
+/* cover */
+.cover { height: 296mm; width: 210mm; position: relative; padding: 30mm 22mm 20mm; background: #fff; overflow: hidden; break-after: page; }
+.cover .band { position: absolute; left: 0; top: 0; width: 100%; height: 9mm; background: var(--blue); }
+.cover .kicker { font-size: 10pt; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); font-weight: 600; margin-top: 14mm; }
+.cover h1 { font-size: 30pt; line-height: 1.12; margin: 6mm 0 5mm; font-weight: 600; letter-spacing: -.01em; }
+.cover .sub { font-size: 13pt; color: var(--ink2); line-height: 1.4; max-width: 150mm; }
+.cover .meta { margin-top: 10mm; font-size: 9.5pt; color: var(--ink2); line-height: 1.7; }
+.cover .meta b { color: var(--ink); font-weight: 600; }
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 14mm; }
+.kpi { border-top: 2.5pt solid var(--blue); background: var(--soft); padding: 4mm 5mm 4.5mm; }
+.kpi .lab { font-size: 8.5pt; color: var(--ink2); text-transform: uppercase; letter-spacing: .05em; }
+.kpi .val { font-size: 21pt; font-weight: 600; margin: 1.5mm 0 1mm; line-height: 1.1; }
+.kpi .val small { font-size: 11pt; font-weight: 400; color: var(--ink2); }
+.kpi .note { font-size: 8.6pt; color: var(--ink2); line-height: 1.4; }
+.cover .foot { position: absolute; bottom: 16mm; left: 22mm; right: 22mm; font-size: 8pt; color: var(--muted); border-top: 0.6pt solid var(--rule); padding-top: 3mm; line-height: 1.5; }
+
+/* headings */
+h1.sec { font-size: 19pt; font-weight: 600; margin: 0 0 3mm; padding-bottom: 2mm; border-bottom: 1.2pt solid var(--ink); break-before: page; break-after: avoid; letter-spacing: -.005em; }
+h1.sec .n { color: var(--blue); margin-right: 3mm; }
+h1.sec.flow { break-before: auto; margin-top: 10mm; }
+table.brk { break-inside: auto; }
+table.brk tr { break-inside: avoid; }
+table.cmd code { white-space: nowrap; }
+h2 { font-size: 12.5pt; font-weight: 600; margin: 6mm 0 2mm; break-after: avoid; }
+h2 .n { color: var(--blue); margin-right: 2mm; font-weight: 600; }
+h3 { font-size: 10.2pt; font-weight: 600; margin: 4mm 0 1.5mm; break-after: avoid; color: var(--ink); }
+.lede { font-size: 10.6pt; color: var(--ink2); margin-bottom: 4mm; line-height: 1.5; }
+
+/* toc */
+.toc h1 { font-size: 19pt; font-weight: 600; margin: 0 0 5mm; padding-bottom: 2mm; border-bottom: 1.2pt solid var(--ink); }
+.toc ol { list-style: none; padding: 0; margin: 0; }
+.toc li { display: flex; align-items: baseline; margin: 0; padding: 1.3pt 0; }
+.toc li.l1 { font-weight: 600; margin-top: 5pt; font-size: 10.2pt; }
+.toc li.l2 { padding-left: 9mm; color: var(--ink2); font-size: 9.3pt; }
+.toc .t { flex: 0 0 auto; }
+.toc .dots { flex: 1 1 auto; border-bottom: 0.7pt dotted #b9b7ae; margin: 0 2mm; transform: translateY(-2.5pt); }
+.toc .pg { flex: 0 0 auto; font-variant-numeric: tabular-nums; min-width: 6mm; text-align: right; }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; margin: 1.5mm 0 4mm; font-size: 8.6pt; line-height: 1.35; break-inside: avoid; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 600; color: var(--ink); border-bottom: 1pt solid var(--ink); padding: 3pt 5pt 3pt 0; vertical-align: bottom; }
+td { border-bottom: 0.5pt solid var(--rule); padding: 2.6pt 5pt 2.6pt 0; vertical-align: top; }
+td.num, th.num { text-align: right; }
+tr.hl td { background: var(--blue-soft); font-weight: 600; }
+tr.sub td { color: var(--ink2); }
+table.tight td, table.tight th { padding-top: 2pt; padding-bottom: 2pt; }
+.tcap { font-size: 8.4pt; color: var(--ink2); margin: 3mm 0 0.5mm; font-weight: 600; break-after: avoid; }
+.tnote { font-size: 7.8pt; color: var(--muted); margin: -2.5mm 0 4mm; line-height: 1.4; }
+
+/* figures */
+figure { margin: 3mm 0 5mm; break-inside: avoid; }
+figure img { width: 100%; display: block; border: 0.5pt solid var(--rule); }
+figure.narrow img { width: 82%; margin: 0 auto; }
+figcaption { font-size: 8.5pt; color: var(--ink2); margin-top: 1.8mm; line-height: 1.42; }
+figcaption b { color: var(--ink); }
+
+/* callouts */
+.box { border-left: 2.5pt solid var(--blue); background: var(--blue-soft); padding: 3mm 4mm 2mm; margin: 3mm 0 4.5mm; break-inside: avoid; }
+.box .tag { font-size: 7.8pt; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--blue); margin-bottom: 1mm; }
+.box.assume { border-color: var(--amber); background: var(--amber-soft); } .box.assume .tag { color: var(--amber); }
+.box.caveat { border-color: var(--muted); background: var(--soft); } .box.caveat .tag { color: var(--ink2); }
+.box.fix { border-color: var(--red); background: var(--red-soft); } .box.fix .tag { color: var(--red); }
+.box.read { border-color: var(--green); background: var(--green-soft); } .box.read .tag { color: var(--green); }
+.box p:last-child, .box ul:last-child { margin-bottom: 1mm; }
+
+/* formulas */
+.eq { font-family: "Cambria Math", Cambria, "Times New Roman", serif; font-size: 11pt; text-align: center; margin: 2.5mm 0 3mm; padding: 2.2mm 3mm; background: var(--soft); break-inside: avoid; line-height: 1.6; }
+.eq .where { display: block; font-family: "Segoe UI", sans-serif; font-size: 8.4pt; color: var(--ink2); text-align: left; margin-top: 1.5mm; line-height: 1.45; }
+.m { font-family: "Cambria Math", Cambria, serif; font-style: italic; }
+
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.keep { break-inside: avoid; }
+.small { font-size: 8.6pt; color: var(--ink2); }
+.pill { display: inline-block; font-size: 7.6pt; font-weight: 600; padding: 0.5pt 4pt; border-radius: 6pt; background: var(--soft); color: var(--ink2); border: 0.5pt solid var(--rule); }
+.pill.cur { background: var(--blue); color: #fff; border-color: var(--blue); }
+.findings { counter-reset: f; list-style: none; padding: 0; }
+.findings > li { counter-increment: f; position: relative; padding-left: 9mm; margin-bottom: 3mm; break-inside: avoid; }
+.findings > li::before { content: counter(f); position: absolute; left: 0; top: 0; width: 6mm; height: 6mm; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 600; font-size: 8.6pt; text-align: center; line-height: 6mm; }
+svg text { font-family: "Segoe UI", sans-serif; }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ COVER -->
+<section class="cover">
+  <div class="band"></div>
+  <div class="kicker">European power fundamentals · worked model</div>
+  <h1>A German power stack model on real data</h1>
+  <div class="sub">How it is built, what it assumes, how well it fits, where it values EEX German futures, and what French nuclear outages do to the FR-DE spread.</div>
+  <div class="meta">
+    <b>Market data as of</b> 17 Nov 2026 (last complete EEX and ICE settlement day)<br>
+    <b>Model version</b> v2, 18 Nov 2026 (current model: <b>v2_gas</b>)<br>
+    <b>Bidding zone</b> DE-LU, hourly day-ahead; neighbours and France for context<br>
+    <b>Calibration</b> 2024-2025 · <b>out-of-sample test</b> 1 Jan - 16 Nov 2026
+  </div>
+  <div class="kpis">
+    <div class="kpi"><div class="lab">Cal-27 German base</div><div class="val">118.4 <small>vs EEX 145.46</small></div><div class="note">Model fair value across 11 weather years (p10-p90 110.5-127.4). EEX sits 27 EUR/MWh above.</div></div>
+    <div class="kpi"><div class="lab">Out-of-sample fit, 2026</div><div class="val">26.7 <small>MAE · bias −8.1</small></div><div class="note">Hourly EUR/MWh. The first version had bias −14.8; fixing lignite and coal summer availability halved it.</div></div>
+    <div class="kpi"><div class="lab">Gas pass-through near today</div><div class="val">1.36 <small>EUR/MWh per EUR/MWh TTF</small></div><div class="note">Cal-27 base slope at TTF 60-80. About 1.1 at TTF 20-50. Carbon: 0.42-0.45 per EUR/t.</div></div>
+    <div class="kpi"><div class="lab">FR-DE Q1-27 spread</div><div class="val">+1.0 <small>per GW of French nuclear out</small></div><div class="note">Standard error 0.8, from one year of REMIT. EEX spread today −17.2; Germany barely moves.</div></div>
+  </div>
+  <div class="foot">Sources: Bloomberg (EEX and ICE futures settlements, EPEX day-ahead, REMIT outages via BSRCH, cross-border flows), SMARD (Bundesnetzagentur) hourly prices, load and generation, Bundesnetzagentur Kraftwerksliste and capacity statistics (MaStR, 5 Nov 2026). Every figure carries its own source and as-of date. Fair values are model outputs, not trade recommendations.</div>
+</section>
+
+<!-- ============================================================ TOC -->
+<section class="toc">
+  <h1>Contents</h1>
+  <ol>
+    <li class="l1"><span class="t">1&nbsp;&nbsp;Executive summary</span><span class="dots"></span><span class="pg" data-for="s1">0</span></li>
+    <li class="l1"><span class="t">2&nbsp;&nbsp;Scope, ground rules and model versions</span><span class="dots"></span><span class="pg" data-for="s2">0</span></li>
+    <li class="l1"><span class="t">3&nbsp;&nbsp;Data</span><span class="dots"></span><span class="pg" data-for="s3">0</span></li>
+    <li class="l2"><span class="t">3.1 Sources · 3.2 Conventions and units · 3.3 Checks · 3.4 Traps</span><span class="dots"></span><span class="pg" data-for="s3">0</span></li>
+    <li class="l1"><span class="t">4&nbsp;&nbsp;Model construction</span><span class="dots"></span><span class="pg" data-for="s4">0</span></li>
+    <li class="l2"><span class="t">4.1 Overview</span><span class="dots"></span><span class="pg" data-for="s41">0</span></li>
+    <li class="l2"><span class="t">4.2 Thermal fleet · 4.3 Costs</span><span class="dots"></span><span class="pg" data-for="s42">0</span></li>
+    <li class="l2"><span class="t">4.4 Availability · 4.5 Must-run</span><span class="dots"></span><span class="pg" data-for="s44">0</span></li>
+    <li class="l2"><span class="t">4.6 Renewables · 4.7 Imports and exports · 4.8 Storage</span><span class="dots"></span><span class="pg" data-for="s46">0</span></li>
+    <li class="l2"><span class="t">4.9 Clearing and scarcity · 4.10 Forward runs · 4.11 Assumptions register</span><span class="dots"></span><span class="pg" data-for="s49">0</span></li>
+    <li class="l1"><span class="t">5&nbsp;&nbsp;Calibration and backtest</span><span class="dots"></span><span class="pg" data-for="s5">0</span></li>
+    <li class="l1"><span class="t">6&nbsp;&nbsp;Market structure on real data</span><span class="dots"></span><span class="pg" data-for="s6">0</span></li>
+    <li class="l2"><span class="t">6.1 Merit order · 6.2 Price vs residual load</span><span class="dots"></span><span class="pg" data-for="s61">0</span></li>
+    <li class="l2"><span class="t">6.3 Gas and carbon sensitivity</span><span class="dots"></span><span class="pg" data-for="s63">0</span></li>
+    <li class="l2"><span class="t">6.4 Shape and capture · 6.5 Weather years</span><span class="dots"></span><span class="pg" data-for="s64">0</span></li>
+    <li class="l1"><span class="t">7&nbsp;&nbsp;Fair value against EEX</span><span class="dots"></span><span class="pg" data-for="s7">0</span></li>
+    <li class="l1"><span class="t">8&nbsp;&nbsp;FR-DE spread and French nuclear availability</span><span class="dots"></span><span class="pg" data-for="s8">0</span></li>
+    <li class="l1"><span class="t">9&nbsp;&nbsp;The toy model against real data</span><span class="dots"></span><span class="pg" data-for="s9">0</span></li>
+    <li class="l1"><span class="t">10&nbsp;&nbsp;Limitations and next steps</span><span class="dots"></span><span class="pg" data-for="s10">0</span></li>
+    <li class="l1"><span class="t">A&nbsp;&nbsp;Appendix: tickers and series</span><span class="dots"></span><span class="pg" data-for="sA">0</span></li>
+    <li class="l1"><span class="t">B&nbsp;&nbsp;Appendix: reproducing the results</span><span class="dots"></span><span class="pg" data-for="sB">0</span></li>
+    <li class="l1"><span class="t">C&nbsp;&nbsp;Appendix: glossary</span><span class="dots"></span><span class="pg" data-for="sC">0</span></li>
+  </ol>
+  <div class="box read" style="margin-top:9mm">
+    <div class="tag">How to read this report</div>
+    <p>Sections 1-2 give the results and the ground rules. Sections 3-4 explain the data and how the model is built, with every assumption stated. Section 5 tests the model on history. Sections 6-8 apply it: market structure, fair value against EEX, and the French nuclear scenarios. Section 9 compares it with the earlier toy model, and section 10 lists what is still wrong.</p>
+    <p>Prices are EUR/MWh unless stated. Carbon (EUA) is EUR/t. "Bias" is model minus actual, so a negative bias means the model is too cheap. "Gap" is EEX settlement minus model fair value, so a positive gap means EEX is above the model.</p>
+  </div>
+</section>
+
+<!-- ============================================================ 1 EXEC SUMMARY -->
+<h1 class="sec" id="s1"><span class="n">1</span>Executive summary</h1>
+<p class="lede">I rebuilt a toy German power stack model on real data. It prices every hour of the German (DE-LU) day-ahead market from the bottom up: the real thermal fleet at its fuel and carbon cost, actual wind, solar and demand, must-run plants, cross-border trade and storage. It is calibrated on 2024-25, tested on 2026, and then used to value EEX German power futures under eleven historical weather years.</p>
+
+<h2>What the work found</h2>
+<ol class="findings">
+  <li><strong>The model tracks history, with structured errors.</strong> Hourly mean absolute error (MAE) is 22.7 EUR/MWh over 2024-25 and 26.7 out of sample in 2026, where it is too cheap by 8.1 on average. The errors are not random: evenings are 12-27 EUR/MWh too cheap, middays 9-17 too expensive, and the model makes only a quarter to a half of the actual negative-price hours.</li>
+  <li><strong>The biggest correction from real data was lignite and coal availability in summer.</strong> The first version (v1) took availability from outage reports, which understate the summer outage season. It ran 2-3 GW too much lignite and 1-2 GW too much hard coal in every quarter. That was invisible while gas and lignite cost about the same, and exposed once TTF reached 60-87 in late 2026. Estimating availability from hours when these plants were clearly profitable halved the 2026 bias, from −14.8 to −8.1.</li>
+  <li><strong>EEX trades well above German fundamentals.</strong> Cal-27 base settles at 145.46 against a model fair value of 118.4 (weather range 110.5-127.4). The gap has been positive on all 27 dates tested over the past year, between 10 and 27. But a year ago the market was closer to what happened than the model was, so the gap measures what the model leaves out (evening scarcity, the 2026 under-pricing), not a mispricing.</li>
+  <li><strong>The premium is regional, not German.</strong> The neighbours' own Cal-27 forwards average about 130, or about 142 without the Nordic system price used as a proxy for Norway and Sweden. A version anchored on those forwards (v2_nb) fits 2024-25 best but forecasts 2026 worst, because the neighbour forwards under-forecast 2026 too, by 12 EUR/MWh on average over January-October.</li>
+  <li><strong>Sensitivities are convex in gas.</strong> Cal-27 base moves about 1.1 EUR/MWh per EUR/MWh of TTF at TTF 20-50 and about 1.35 at TTF 60-80, and 0.42-0.45 per EUR/t of carbon. At today's forwards a 55% CCGT only beats a 40% coal plant above EUA 204. The model's solar capture rate falls from 0.65 to 0.28 as average 2027 solar capacity goes from 110 to 190 GW.</li>
+  <li><strong>French nuclear moves the FR-DE spread, not Germany.</strong> Each extra GW of French nuclear unavailable narrows the Q1-27 FR−DE spread by about 1.0 EUR/MWh (standard error 0.8, one year of data). Germany moves by less than 0.1 per GW. EEX prices France 17.2 below Germany for Q1-27; a Q1-26-sized disappointment (+4 GW) would take that to about −13.</li>
+</ol>
+
+<div class="box fix">
+  <div class="tag">Correction to an earlier claim</div>
+  <p>Midway through, I said the 2026 miss was mostly "neighbour coupling". That came from a test that used same-day neighbour prices, which already contain Germany's own outcome through market coupling, so it was leakage. With a monthly neighbour anchor, even one built from realised prices, the 2026 bias stays at −11 to −16. The real cause was the lignite and coal availability in finding 2.</p>
+</div>
+
+<h2>Key numbers</h2>
+<table>
+  <tr><th>Quantity</th><th class="num">Value</th><th>Comment</th></tr>
+  <tr><td>Hourly MAE / bias, 2024-25 (training)</td><td class="num">22.7 / +3.3</td><td>v2_gas; 2024 23.5 / +4.3, 2025 21.8 / +2.4</td></tr>
+  <tr class="hl"><td>Hourly MAE / bias, 2026 YTD (out of sample)</td><td class="num">26.7 / −8.1</td><td>v1: 28.3 / −14.8; v2_nb: 28.4 / −17.3</td></tr>
+  <tr><td>Cal-27 base: EEX / model fair value / gap</td><td class="num">145.46 / 118.4 / +27.1</td><td>weather p10-p90 110.5-127.4</td></tr>
+  <tr><td>Q1-27 base: EEX / model / gap</td><td class="num">190.47 / 144.0 / +46.5</td><td>largest gap of the products tested</td></tr>
+  <tr><td>Q2-27 base: EEX / model / gap</td><td class="num">120.52 / 105.9 / +14.7</td><td>smallest gap</td></tr>
+  <tr><td>Cal-27 neighbour forward index</td><td class="num">≈130 (≈142 ex-Nordic)</td><td>11-zone equal weight, like SMARD's neighbour price</td></tr>
+  <tr><td>dCal-27 / dTTF</td><td class="num">1.07-1.14 · 1.34-1.36</td><td>TTF 20-50 · TTF 60-80</td></tr>
+  <tr><td>dCal-27 / dEUA</td><td class="num">0.42-0.45</td><td>at TTF 30 and TTF 70</td></tr>
+  <tr><td>TTF needed to reach EEX Cal-27 base</td><td class="num">≈88</td><td>at EUA 91; today's TTF Cal-27 is 68.7</td></tr>
+  <tr><td>FR−DE Q1-27 slope on French nuclear out</td><td class="num">+1.05 (s.e. 0.78)</td><td>EUR/MWh per GW unavailable</td></tr>
+</table>
+
+<div class="box read">
+  <div class="tag">What to take away</div>
+  <ul>
+    <li>Use the model for <strong>relative statements</strong>: sensitivities, the shape of the gap across products, what a scenario changes. These are robust to its known biases.</li>
+    <li>Treat its <strong>levels</strong> with care: it under-prices evenings and scarcity, and 2026 out of sample by 8 EUR/MWh. A persistent positive gap to EEX is expected for this reason.</li>
+    <li>Not a trade signal. It has not been tested as one.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ 2 SCOPE -->
+<h1 class="sec" id="s2"><span class="n">2</span>Scope, ground rules and model versions</h1>
+
+<h2><span class="n">2.1</span>The brief</h2>
+<p>The starting point was a toy German stack model built earlier on synthetic weather and rounded fleet numbers. It produced five teaching plots and a set of rules of thumb (for example, "Cal base moves 0.97 per EUR/MWh of TTF"). The brief was to rebuild the same worked examples on real, current data, and to say where the real numbers differ. The tasks were:</p>
+<table class="tight">
+  <tr><th style="width:16%">Task</th><th>Content</th><th style="width:28%">Where in this report</th></tr>
+  <tr><td>Data inventory and checks</td><td>Find every series, check time zones, units and published averages before modelling</td><td>Section 3</td></tr>
+  <tr><td>A. Fleet and stack</td><td>Real fleet, efficiencies, availability, must-run, renewables, imports, storage</td><td>Section 4</td></tr>
+  <tr><td>B. Calibration and backtest</td><td>Hourly 2024-25 calibration, 2026 out of sample, small set of free parameters</td><td>Section 5</td></tr>
+  <tr><td>C. Five figures</td><td>Merit order, price vs residual load, gas and carbon, shape and capture, weather years</td><td>Section 6</td></tr>
+  <tr><td>D. Fair value vs market</td><td>Model value of M+1, Q+1, Q+2, Cal+1 against EEX, gap history, day-on-day attribution</td><td>Section 7</td></tr>
+  <tr><td>E. Desk projects (stretch)</td><td>FR-DE spread vs French nuclear; weekly balance (not done)</td><td>Section 8</td></tr>
+</table>
+
+<h3>Ground rules</h3>
+<ul>
+  <li><strong>Never invent a data point.</strong> If a series is missing, stop that step and say so.</li>
+  <li><strong>Never guess a Bloomberg ticker.</strong> Every one was found with Bloomberg's own instrument search and checked against its exchange, contract size and last trading date (Appendix A).</li>
+  <li><strong>Cache every download</strong> so results reproduce without re-querying (Appendix B).</li>
+  <li><strong>Label every figure</strong> with its data source and as-of date.</li>
+  <li><strong>Do not substitute data sites</strong> without asking. ENTSO-E needs a token that was not available, so it was not used.</li>
+</ul>
+
+<h3>Decisions taken with you (18 Nov 2026)</h3>
+<ol>
+  <li>Daily cross-border flows are acceptable (Bloomberg's hourly flow tickers died in June 2025, and ENTSO-E needs a token).</li>
+  <li>SMARD is the source for neighbour hourly prices.</li>
+  <li>SMARD is the main DE-LU hourly price series, with Bloomberg as a cross-check. On 26 Jun 2024, when the EPEX auction decoupled, SMARD is used.</li>
+  <li>Monthly solar capacity is extrapolated at the observed pace.</li>
+  <li>Weather and temperature are skipped for now, so demand is not temperature-driven.</li>
+</ol>
+
+<h2><span class="n">2.2</span>Three model versions</h2>
+<p>The model went through two rounds. All three versions use the same data, code and train/test split, so their numbers compare directly.</p>
+<table>
+  <tr><th style="width:15%">Version</th><th>What it is</th><th class="num" style="width:17%">2026 MAE / bias</th><th style="width:18%">Status</th></tr>
+  <tr><td>v1</td><td>First build. Lignite and coal availability from peak output × the REMIT seasonal shape. Import curve anchored on German gas cost.</td><td class="num">28.3 / −14.8</td><td>Superseded; kept in <code>data/derived/v1/</code></td></tr>
+  <tr class="hl"><td>v2_gas</td><td>v1 plus lignite and coal availability estimated from hours when those plants were clearly in the money.</td><td class="num">26.7 / −8.1</td><td><span class="pill cur">current model</span></td></tr>
+  <tr><td>v2_nb</td><td>v2_gas, but the import curve is anchored on a forward price index of Germany's 11 neighbouring zones.</td><td class="num">28.4 / −17.3</td><td>Relative-value lens only</td></tr>
+</table>
+
+<h2><span class="n">2.3</span>Out of scope</h2>
+<ul>
+  <li><strong>Temperature-driven demand</strong> (decision 5). Demand is the actual hourly load in the backtest and a historical load shape scaled to today's level in forward runs.</li>
+  <li><strong>A French stack.</strong> Task E uses a two-zone approximation (section 8).</li>
+  <li><strong>The weekly balance and week-ahead value</strong> (Task E, first part). It needs next week's wind, solar and load forecasts, which SMARD does not publish beyond day-ahead.</li>
+  <li><strong>ENTSO-E data</strong> (hourly flows, outage history, installed capacity): no token.</li>
+</ul>
+
+<!-- ============================================================ 3 DATA -->
+<h1 class="sec flow" id="s3"><span class="n">3</span>Data</h1>
+<p class="lede">Data runs from 1 January 2023 (2015 for weather years) to 17 November 2026. Everything is cached in <code>data/raw/</code>, and each series, ticker, field and pull date is listed in <code>data/SOURCES.md</code>.</p>
+
+<h2><span class="n">3.1</span>Sources</h2>
+<table>
+  <tr><th style="width:24%">Need</th><th style="width:30%">Source</th><th>Detail</th></tr>
+  <tr><td>German day-ahead price, hourly and 15-min</td><td>SMARD (main); Bloomberg EPEX tickers (check)</td><td>15-minute market from 1 Oct 2025. Bloomberg agrees with SMARD on 99.9% of hours after the date fix in 3.2.</td></tr>
+  <tr><td>Neighbour day-ahead prices</td><td>SMARD</td><td>AT, FR, NL, BE, CH, PL, CZ, DK1, DK2, NO2, SE4 and SMARD's 11-zone neighbour average</td></tr>
+  <tr><td>Load, generation by type, forecasts</td><td>SMARD</td><td>Region DE-LU from 2023; region DE 2015-2022 for weather years</td></tr>
+  <tr><td>German and French power futures</td><td>Bloomberg (EEX)</td><td>Base and peak: months, quarters, years and weeks, daily settlements</td></tr>
+  <tr><td>Fuels and carbon</td><td>Bloomberg</td><td>TTF month and year (ICE Endex), API2 coal (ICE), EUA December (ICE Endex), gasoil (ICE), EURUSD</td></tr>
+  <tr><td>Neighbour power forwards</td><td>Bloomberg (EEX, PXE)</td><td>NL, AT, CH, CZ, DK1, Nordic system, plus FR</td></tr>
+  <tr><td>Thermal plant list</td><td>Bundesnetzagentur Kraftwerksliste</td><td>Market master data register, as of 5 Nov 2026; plus the expected additions and closures list</td></tr>
+  <tr><td>Renewable capacity</td><td>SMARD (annual, 1 January); Bundesnetzagentur EE-Statistik</td><td>Monthly additions for the last 13 months only (Oct 2025 - Oct 2026)</td></tr>
+  <tr><td>Plant outages (REMIT)</td><td>Bloomberg BSRCH, German and French plants</td><td>Rolling one-year history plus about two years of planned outages; vintages for recent days only</td></tr>
+  <tr><td>Cross-border flows</td><td>Bloomberg</td><td>Daily average net flows for 10 borders (hourly tickers stopped in June 2025)</td></tr>
+  <tr><td>French nuclear output</td><td>Bloomberg (RTE)</td><td>Daily MW from Dec 2022</td></tr>
+</table>
+
+<h2><span class="n">3.2</span>Conventions and units</h2>
+<div class="cols2">
+<div>
+<h3>Time</h3>
+<ul>
+  <li>Everything is stored in <strong>UTC</strong> and converted to Berlin time only for hour-of-day statistics and product definitions.</li>
+  <li>Daylight-saving days have 23 or 25 hours (92 or 100 quarter-hours). Tested in <code>tests/test_units_dst.py</code>; 13 tests pass.</li>
+  <li><strong>Bloomberg dates EPEX hourly prices by the auction day</strong>, the day before delivery. Unshifted, only 0.1% of hours matched SMARD; shifted by one day, 99.9% do.</li>
+  <li>Peak is Monday-Friday 08:00-20:00 local, the EEX Phelix DE definition.</li>
+</ul>
+</div>
+<div>
+<h3>Units</h3>
+<ul>
+  <li>Power and gas in EUR/MWh; carbon in EUR/t.</li>
+  <li><strong>TTF is quoted on a higher-heating-value (HHV) basis; plant efficiencies are on a lower-heating-value (LHV) basis.</strong> A gas price per MWh LHV is the HHV price divided by 0.9.</li>
+  <li>Emission factors are per MWh of fuel (LHV).</li>
+</ul>
+</div>
+</div>
+<div class="eq">
+API2 coal: 6,000 kcal/kg × 4.1868 kJ/kcal ÷ 3,600 = <b>6.978 MWh<sub>th</sub>/t</b><br>
+coal (EUR/MWh<sub>th</sub>) = API2 (USD/t) ÷ EURUSD ÷ 6.978<br>
+Gas: price<sub>LHV</sub> = price<sub>HHV</sub> ÷ 0.9 &nbsp;&nbsp;·&nbsp;&nbsp; Gasoil: 11.86 MWh<sub>th</sub>/t
+</div>
+
+<h2><span class="n">3.3</span>Checks before modelling</h2>
+<div class="cols2">
+<div>
+<p class="tcap">Published averages reproduced (SMARD DE-LU)</p>
+<table class="tight">
+  <tr><th>Year</th><th class="num">Mean price</th><th class="num">Negative hours</th><th class="num">Published</th></tr>
+  <tr><td>2023</td><td class="num">95.18</td><td class="num">301</td><td></td></tr>
+  <tr><td>2024</td><td class="num">78.51</td><td class="num">457</td><td></td></tr>
+  <tr class="hl"><td>2025</td><td class="num">89.32</td><td class="num">573</td><td class="num">89.3 / 573</td></tr>
+  <tr><td>2026 YTD</td><td class="num">121.04</td><td class="num">462</td><td></td></tr>
+</table>
+</div>
+<div>
+<p class="tcap">Balance: generation − net exports vs grid load</p>
+<table class="tight">
+  <tr><th>Year</th><th class="num">Gap (TWh)</th><th class="num">Share of load</th></tr>
+  <tr><td>2023</td><td class="num">+2.8</td><td class="num">+0.6%</td></tr>
+  <tr><td>2024</td><td class="num">−2.4</td><td class="num">−0.5%</td></tr>
+  <tr><td>2025</td><td class="num">−11.1</td><td class="num">−2.4%</td></tr>
+  <tr><td>2026 YTD</td><td class="num">−7.6</td><td class="num">−1.8%</td></tr>
+</table>
+</div>
+</div>
+<p>The price check matches SMARD's published 2025 figures exactly. The balance check is looser: generation by type minus Bloomberg's daily net exports falls short of SMARD's grid load by up to 2.4% a year, and by as much as 11.9 GW on single days (for example 28 Aug 2025). SMARD looks internally consistent on those days, while the daily flow aggregate swings by several GW, so the gap most likely sits in the flows. Only ENTSO-E hourly flows could settle it. Note that SMARD's grid load excludes pumped-storage pumping.</p>
+
+<h2><span class="n">3.4</span>Data traps found on the way</h2>
+<table>
+  <tr><th style="width:30%">Trap</th><th>What happens</th><th style="width:28%">Fix</th></tr>
+  <tr><td>EPEX dates on Bloomberg</td><td>Hourly and 15-min tickers are dated by auction day, one day before delivery.</td><td>Shift by +1 day; tested</td></tr>
+  <tr><td>ICE Endex vs EEX German power</td><td>Bloomberg's search lists the ICE Endex copies first (FPA, FWC and others), with thin open interest. The <code>FPA2</code> generic used elsewhere in this repository is one of them.</td><td>Use EEX roots DET/JXT/JXY (base) and KLE/KQE/KYE (peak); check the exchange field</td></tr>
+  <tr><td>Danish month root collides with an equity future</td><td>RAR plus March/June/September/December codes resolves to an equity index future priced around 12,000.</td><td>Require a power-sized contract (≥ 600 delivery hours) and a consistent name</td></tr>
+  <tr><td>Bloomberg outage search window</td><td>Returns an empty table if the start date is more than one year back.</td><td>Start at today − 1 year + 1 day</td></tr>
+  <tr><td>SMARD series 258</td><td>Public API docs call it Poland; SMARD's own label says Sweden 4.</td><td>Labels taken from SMARD's CSV export</td></tr>
+  <tr><td>Repeated autumn hour</td><td>Bloomberg has a separate ticker for the repeated hour, and only one of the four repeated quarter-hours.</td><td>Mapped explicitly; tested</td></tr>
+</table>
+
+<!-- ============================================================ 4 CONSTRUCTION -->
+<h1 class="sec" id="s4"><span class="n">4</span>Model construction</h1>
+<p class="lede">The model is a merit-order stack: for each hour it builds a supply curve from every source of power at the price it would offer, and finds the lowest price at which supply covers demand. This section explains each piece and every assumption behind it.</p>
+
+<h2 id="s41"><span class="n">4.1</span>Overview</h2>
+<figure class="keep">
+<svg viewBox="0 0 760 420" width="100%" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#52514e"/></marker>
+  </defs>
+  <text x="0" y="14" font-size="11" font-weight="600" fill="#1c1b19">Inputs, per hour or day</text>
+  <text x="262" y="14" font-size="11" font-weight="600" fill="#1c1b19">Supply curve S(p), on a price grid</text>
+  <text x="545" y="14" font-size="11" font-weight="600" fill="#1c1b19">Clearing</text>
+  <!-- inputs -->
+  <g font-size="9.6" fill="#1c1b19">
+    <rect x="0" y="24" width="226" height="42" fill="#f5f4f0" stroke="#dedcd5"/>
+    <text x="8" y="40" font-weight="600">Demand</text><text x="8" y="55" fill="#52514e">actual load, or weather-year shape × today's level</text>
+    <rect x="0" y="72" width="226" height="42" fill="#f5f4f0" stroke="#dedcd5"/>
+    <text x="8" y="88" font-weight="600">Wind and solar</text><text x="8" y="103" fill="#52514e">actual, or capacity × weather-year load factor</text>
+    <rect x="0" y="120" width="226" height="42" fill="#f5f4f0" stroke="#dedcd5"/>
+    <text x="8" y="136" font-weight="600">Fuel and carbon prices</text><text x="8" y="151" fill="#52514e">TTF, API2, EUA, gasoil settlements</text>
+    <rect x="0" y="168" width="226" height="42" fill="#f5f4f0" stroke="#dedcd5"/>
+    <text x="8" y="184" font-weight="600">Thermal fleet</text><text x="8" y="199" fill="#52514e">plant list, efficiency by vintage, availability</text>
+    <rect x="0" y="216" width="226" height="42" fill="#f5f4f0" stroke="#dedcd5"/>
+    <text x="8" y="232" font-weight="600">Must-run</text><text x="8" y="247" fill="#52514e">biomass, hydro, other; thermal minimum output</text>
+    <rect x="0" y="264" width="226" height="42" fill="#f5f4f0" stroke="#dedcd5"/>
+    <text x="8" y="280" font-weight="600">Import anchor</text><text x="8" y="295" fill="#52514e">German CCGT cost, or neighbour forward index</text>
+    <rect x="0" y="312" width="226" height="42" fill="#f5f4f0" stroke="#dedcd5"/>
+    <text x="8" y="328" font-weight="600">Storage</text><text x="8" y="343" fill="#52514e">pumped hydro and batteries, power and energy</text>
+  </g>
+  <!-- supply layers -->
+  <g font-size="9.6" fill="#1c1b19">
+    <rect x="262" y="24" width="248" height="54" fill="#eaf2fc" stroke="#2a78d6"/>
+    <text x="270" y="40" font-weight="600">Renewables, split by how they bid</text>
+    <text x="270" y="55" fill="#52514e">non-curtailable at −500 · supported at b ≈ −1</text>
+    <text x="270" y="69" fill="#52514e">merchant at 0</text>
+    <rect x="262" y="84" width="248" height="42" fill="#eaf2fc" stroke="#2a78d6"/>
+    <text x="270" y="100" font-weight="600">Must-run</text><text x="270" y="115" fill="#52514e">other must-run at −500 · thermal minimum at −50</text>
+    <rect x="262" y="132" width="248" height="54" fill="#eaf2fc" stroke="#2a78d6"/>
+    <text x="270" y="148" font-weight="600">Thermal units, sorted by marginal cost</text>
+    <text x="270" y="163" fill="#52514e">~1,000 units × monthly availability</text>
+    <text x="270" y="177" fill="#52514e">offered at fuel + carbon + variable cost</text>
+    <rect x="262" y="192" width="248" height="54" fill="#eaf2fc" stroke="#2a78d6"/>
+    <text x="270" y="208" font-weight="600">Net imports NI(p)</text>
+    <text x="270" y="223" fill="#52514e">continuous in price around the anchor;</text>
+    <text x="270" y="237" fill="#52514e">negative = Germany exports</text>
+    <rect x="262" y="252" width="248" height="42" fill="#eaf2fc" stroke="#2a78d6"/>
+    <text x="270" y="268" font-weight="600">Demand response</text><text x="270" y="283" fill="#52514e">1.5 GW at 300 · 1.5 GW at 1,000</text>
+    <text x="262" y="316" fill="#52514e" font-size="9">Grid from −500 to 4,000 EUR/MWh,</text>
+    <text x="262" y="329" fill="#52514e" font-size="9">0.5 EUR steps between −150 and 600</text>
+  </g>
+  <!-- clearing -->
+  <g font-size="9.6" fill="#1c1b19">
+    <rect x="545" y="24" width="215" height="54" fill="#fff" stroke="#1c1b19"/>
+    <text x="553" y="40" font-weight="600">1. Clear</text>
+    <text x="553" y="55" fill="#52514e">lowest grid price p where</text>
+    <text x="553" y="69" fill="#52514e">S(p) ≥ demand</text>
+    <rect x="545" y="96" width="215" height="54" fill="#fff" stroke="#1c1b19"/>
+    <text x="553" y="112" font-weight="600">2. Storage, then re-clear</text>
+    <text x="553" y="127" fill="#52514e">daily arbitrage: charge cheapest,</text>
+    <text x="553" y="141" fill="#52514e">discharge dearest hours</text>
+    <rect x="545" y="168" width="215" height="54" fill="#fff" stroke="#1c1b19"/>
+    <text x="553" y="184" font-weight="600">3. Scarcity mark-up</text>
+    <text x="553" y="199" fill="#52514e">A · max(0, m₀ − spare margin)²</text>
+    <text x="553" y="213" fill="#52514e">added when the price is positive</text>
+    <rect x="545" y="240" width="215" height="40" fill="#2a78d6" stroke="#2a78d6"/>
+    <text x="652" y="265" font-weight="600" fill="#fff" text-anchor="middle" font-size="11">Hourly price</text>
+  </g>
+  <!-- arrows -->
+  <g stroke="#52514e" stroke-width="1.3" fill="none">
+    <path d="M226,190 L258,190" marker-end="url(#ar)"/>
+    <path d="M510,150 L541,150" marker-end="url(#ar)"/>
+    <path d="M652,78 L652,92" marker-end="url(#ar)"/>
+    <path d="M652,150 L652,164" marker-end="url(#ar)"/>
+    <path d="M652,222 L652,236" marker-end="url(#ar)"/>
+    <path d="M600,280 L600,368 L420,368 L420,380" marker-end="url(#ar)"/>
+    <path d="M700,280 L700,380" marker-end="url(#ar)"/>
+  </g>
+  <!-- outputs -->
+  <g font-size="9.6" fill="#1c1b19">
+    <rect x="262" y="384" width="278" height="34" fill="#e8f5ef" stroke="#1b7f5a"/>
+    <text x="270" y="398" font-weight="600">Backtest</text><text x="270" y="412" fill="#52514e">compare with SMARD hourly prices, 2024-2026</text>
+    <rect x="555" y="384" width="205" height="34" fill="#e8f5ef" stroke="#1b7f5a"/>
+    <text x="563" y="398" font-weight="600">Forward fair value</text><text x="563" y="412" fill="#52514e">11 weather years × today's forwards</text>
+  </g>
+</svg>
+<figcaption><b>Figure 4.1. How one hour is priced.</b> Inputs (left) build a supply curve of five layers (middle). The clearing step finds the price where supply meets demand, lets storage shift energy within the day and re-clears, then adds a scarcity mark-up when spare capacity is thin. The same engine runs the backtest and the forward fair values.</figcaption>
+</figure>
+<p>The supply curve is computed on a fixed price grid, so each hour's clearing is a vectorised search rather than a unit-by-unit loop. One day's thermal curve is shared by its 24 hours, because fuel prices and availability are daily or monthly. Renewables, must-run and demand change every hour.</p>
+
+<h2 id="s42"><span class="n">4.2</span>Thermal fleet</h2>
+<p>The fleet comes from the Bundesnetzagentur plant list (market master data register, 5 Nov 2026). Each unit is classified by fuel and technology. Gas is split into five technologies, because they have very different efficiencies: of 26.6 GW of gas, only 10.6 GW are combined-cycle plants (CCGTs).</p>
+<div class="box assume" style="break-inside: auto">
+  <div class="tag">Rules for "in the market"</div>
+  <ul>
+    <li>A unit counts if its status is operating, or if it closed after the year being modelled.</li>
+    <li>Units in the grid reserve, capacity reserve, special grid equipment or the coal-exit stand-by are excluded. Today that removes 7.4 GW of hard coal.</li>
+    <li>Exception: reserve coal, lignite and oil units count as in the market until 31 Mar 2024, when the emergency market-return law (EKBG) expired. Without this, hard-coal output in Q1 2024 (11.4 GW peak) would exceed the fleet. The January 2024 fleet is 60.6 GW.</li>
+    <li>For Cal-27, the Bundesnetzagentur's expected additions are added (gas +1.8 GW, modelled as new CCGTs; batteries +2.6 GW) and expected closures of units operating today are removed. Coal-exit closures start in 2028. Hard coal falls to 6.2 GW.</li>
+  </ul>
+</div>
+<figure>
+<img src="../figures/report/r1_fleet_capacity.png" alt="Thermal fleet by technology and renewable capacity by month">
+<figcaption><b>Figure 4.2.</b> Left: the 50.2 GW thermal fleet in the market today, with the efficiency range assigned to each technology. Right: wind and solar capacity by month. Dashed lines are extrapolated beyond October 2026 at the pace of the last 12 months (decision 4).</figcaption>
+</figure>
+
+<h2><span class="n">4.3</span>Costs: what each unit offers at</h2>
+<p>Each thermal unit offers its available capacity at its short-run marginal cost (SRMC): fuel and carbon per MWh of electricity, plus a variable operating cost.</p>
+<div class="eq">
+SRMC<sub>i</sub> = <span class="m">P</span><sub>fuel</sub> / η<sub>i</sub> + (EF<sub>fuel</sub> / η<sub>i</sub>) × <span class="m">P</span><sub>EUA</sub> + VOM<sub>i</sub>
+<span class="where">η<sub>i</sub>: LHV efficiency of unit <i>i</i>. EF: tonnes of CO<sub>2</sub> per MWh of fuel. For gas, <i>P</i><sub>fuel</sub> = (TTF + 2) / 0.9, i.e. a 2 EUR/MWh plant-gate adder on the HHV price, converted to LHV. Coal = API2 converted (3.2) + 1 EUR/MWh<sub>th</sub> transport. Lignite = 3 EUR/MWh<sub>th</sub> (mine-mouth cost, assumption). Oil = gasoil front month ÷ 11.86 MWh/t.</span>
+</div>
+<table>
+  <tr><th>Technology</th><th class="num">GW</th><th class="num">Efficiency (min-mean-max)</th><th class="num">VOM (EUR/MWh<sub>el</sub>)</th><th class="num">Emission factor (t/MWh<sub>th</sub>)</th></tr>
+  <tr><td>Lignite</td><td class="num">14.2</td><td class="num">0.31-0.38-0.43</td><td class="num">3.5</td><td class="num">0.400</td></tr>
+  <tr><td>Hard coal</td><td class="num">7.6</td><td class="num">0.33-0.41-0.46</td><td class="num">3.5</td><td class="num">0.338</td></tr>
+  <tr><td>CCGT</td><td class="num">10.6</td><td class="num">0.42-0.54-0.60</td><td class="num">2.5</td><td class="num">0.202</td></tr>
+  <tr><td>Gas CHP turbine (with heat-recovery boiler)</td><td class="num">6.6</td><td class="num">0.30-0.35-0.39</td><td class="num">3.5</td><td class="num">0.202</td></tr>
+  <tr><td>Gas steam</td><td class="num">6.4</td><td class="num">0.32-0.37-0.40</td><td class="num">3.0</td><td class="num">0.202</td></tr>
+  <tr><td>Gas engine</td><td class="num">2.1</td><td class="num">0.38-0.41-0.43</td><td class="num">6.0</td><td class="num">0.202</td></tr>
+  <tr><td>OCGT</td><td class="num">0.8</td><td class="num">0.28-0.31-0.40</td><td class="num">4.0</td><td class="num">0.202</td></tr>
+  <tr><td>Oil</td><td class="num">1.8</td><td class="num">0.28-0.35-0.38</td><td class="num">5.0</td><td class="num">0.267</td></tr>
+</table>
+<div class="box assume">
+  <div class="tag">Assumptions</div>
+  <p><strong>Efficiency</strong> rises linearly with commissioning year within each technology and is clipped to a range typical of the German fleet (DIW Data Documentation 68; OPSD efficiency estimates). The plant list has no efficiencies, so these are assumptions, not plant data. <strong>Emission factors</strong> are from the German Environment Agency (UBA, Climate Change 29/2022). <strong>VOM</strong> values are typical literature values.</p>
+</div>
+
+<h2 id="s44"><span class="n">4.4</span>Availability: the largest correction</h2>
+<p>Not every plant is available every month: maintenance is concentrated in summer, and some units are on forced outage. Each fuel gets a monthly availability factor that scales its capacity.</p>
+<figure>
+<img src="../figures/report/r2_availability_mustrun.png" alt="Availability by month for lignite and coal, v1 vs v2, and thermal must-run by month">
+<figcaption><b>Figure 4.3.</b> Left and middle: lignite and hard-coal availability by calendar month, first version (dashed) against the current one. Right: the thermal must-run estimated from low-price hours (section 4.5).</figcaption>
+</figure>
+<h3>Why the outage reports were not enough</h3>
+<ul>
+  <li>Bloomberg's REMIT outage data <strong>includes reserve units</strong>. In summer 2026, reported coal outages (3.8 GW) plus actual peak coal output (5.6 GW) exceed the 7.6 GW market fleet, so outages cannot simply be subtracted from the fleet.</li>
+  <li>REMIT history on Bloomberg only starts on 18 Nov 2025, so it covers none of the 2024-25 training period.</li>
+  <li>My very first attempt took availability from observed peak output by month. That confuses "not needed" with "not available": it put gas at 36% available in July.</li>
+</ul>
+<h3>Version 1</h3>
+<p>Availability = level × seasonal shape. The level is the peak hourly output in 2024-25 divided by fleet capacity; the seasonal shape is REMIT unavailability normalised by market plus reserve capacity. Result: lignite 0.89-0.95, hard coal 0.84-0.95, gas 0.65-0.74 (the gas level includes industrial units that do not feed the grid), oil 0.9 (assumed).</p>
+<h3>Version 2 (current) for lignite and hard coal</h3>
+<p>Comparing model dispatch with actual generation showed v1 running 2-3 GW too much lignite and 1-2 GW too much coal in <strong>every</strong> quarter of 2025 and 2026. The REMIT shape understated the summer outage season by 20-40 percentage points. Version 2 estimates availability directly from hours when the plants should clearly be running:</p>
+<div class="eq">
+avail<sub>fuel, month</sub> = p90 of hourly output in hours with price ≥ fleet-average SRMC + 25 &nbsp;÷&nbsp; fleet capacity
+<span class="where">Estimated on 2024-25 only. Months with fewer than 20 qualifying hours keep the v1 value. Gas is unchanged.</span>
+</div>
+<table class="tight">
+  <tr><th>Fuel</th><th class="num">Summer (Apr-Sep)</th><th class="num">Winter</th><th>Dispatch error after the fix</th></tr>
+  <tr><td>Lignite</td><td class="num">0.68-0.76</td><td class="num">0.85-0.93</td><td>+0.5 to +1.6 GW (v1: +2 to +3)</td></tr>
+  <tr><td>Hard coal</td><td class="num">0.41-0.78</td><td class="num">0.68-0.95</td><td>+0.3 to +1.0 GW (v1: +1 to +2)</td></tr>
+</table>
+<div class="box read">
+  <div class="tag">Why this error stayed hidden</div>
+  <p>In 2024-25, gas and lignite cost about the same, so it barely mattered which one set the price. In the second half of 2026, TTF at 60-87 opened a step of about 60 EUR/MWh between lignite and coal (about 100-115) and gas (about 165-210). The surplus lignite then let the model clear on the cheap step, hours that in reality cleared on gas. Some over-dispatch remains by construction, because the data itself is 1-2 GW short of load (section 3.3).</p>
+</div>
+
+<h2><span class="n">4.5</span>Must-run</h2>
+<p>Some plants run whatever the price. Biomass, hydro, other renewables and other conventional generation come straight from actual hourly SMARD output. Thermal must-run (heat-led combined heat and power, minimum output of lignite and coal units) is estimated by month as the <strong>median output in hours when the price was below 0.6 × the cost of a 50%-efficient CCGT</strong> (4,818 such hours in 2024-25), when these plants would not run for power alone.</p>
+<table class="tight">
+  <tr><th>Fuel</th><th class="num">Summer (MW)</th><th class="num">Winter (MW)</th></tr>
+  <tr><td>Lignite</td><td class="num">3,300-4,300</td><td class="num">4,200-5,800</td></tr>
+  <tr><td>Hard coal</td><td class="num">700-900</td><td class="num">2,500-3,200</td></tr>
+  <tr><td>Gas (heat-led CHP)</td><td class="num">2,300-2,600</td><td class="num">5,300-5,900</td></tr>
+</table>
+<p>Thermal must-run offers at −50 EUR/MWh (assumption). The gas part is scaled by a calibrated factor κ. κ landed at the top of the grid tried in both rounds (1.3 in v1, 1.6 in v2), which points to more gas inflexibility than the median suggests.</p>
+
+<h2 id="s46"><span class="n">4.6</span>Renewables and how they bid</h2>
+<p>In the backtest, wind and solar are actual hourly output. In forward runs they are monthly installed capacity × hourly load factors from a historical weather year (section 4.10).</p>
+<p>How renewables bid decides how deep and how often prices go negative. The model splits wind and solar output three ways:</p>
+<div class="eq">
+non-curtailable = φ<sub>s</sub>·<span class="m">s</span><sub>t</sub>·solar + φ<sub>w</sub>·wind &nbsp;at −500 &nbsp;&nbsp;·&nbsp;&nbsp; merchant = φ<sub>m</sub>·(solar + wind) &nbsp;at 0 &nbsp;&nbsp;·&nbsp;&nbsp; supported = the rest &nbsp;at <span class="m">b</span>
+<span class="where">Non-curtailable: fixed feed-in tariffs and small rooftop PV that never stop. Supported: plants under the market premium, which stop when the price falls below minus their premium. Merchant: plants without support, which stop below zero. φ<sub>s</sub>, φ<sub>w</sub>, φ<sub>m</sub> and <i>b</i> are calibrated (section 5). <i>s</i><sub>t</sub> = 1 in the backtest.</span>
+</div>
+<div class="box fix">
+  <div class="tag">A failed first forward run, and the fix</div>
+  <p>Calibration puts 90% of solar as non-curtailable (at the bound). Applied to all future solar, that dumped so much output at −500 that the model's solar capture rate went to −0.75 at +40 GW. But new PV loses support at negative prices (EEG 2023 §51; the 2025 Solarspitzengesetz). So the non-curtailable stock is <strong>frozen at its 2024-25 average capacity (87.6 GW)</strong>: <span class="m">s</span><sub>t</sub> = min(1, 87.6 GW / solar capacity<sub>t</sub>), and all solar beyond it bids like supported renewables. In Cal-27 about 60-68% of solar output is then non-curtailable instead of 90%.</p>
+</div>
+<p><strong>Capacity path.</strong> SMARD gives capacity only on 1 January, so it is interpolated monthly. From 2026 the Bundesnetzagentur's monthly net additions are used, and beyond October 2026 capacity is extrapolated at the trailing-12-month pace (decision 4). Solar is 116 GW in October 2026 and about 130 GW on average over 2027.</p>
+<p><strong>Weather-year rescaling.</strong> Grid-fed load factors break after 2022: solar falls from 0.104 to 0.091 (self-consumption, curtailment at negative prices) and offshore wind from 0.40 to 0.33 (curtailment, wake losses). The 2015-22 weather years are rescaled to the 2023-25 level, so old years contribute weather variation, not the old feed-in level (assumption).</p>
+
+<h2><span class="n">4.7</span>Imports and exports</h2>
+<p>The toy model had discrete import and export steps. Its first import tranche entered at 0.75 × the reference CCGT cost; at TTF 30 and EUA 85 that is exactly 72 EUR/MWh, which created an artificial price step at 72. It is removed and replaced by one continuous net-import curve:</p>
+<div class="eq">
+NI(<span class="m">p</span>) = clip( <span class="m">n</span><sub>0</sub> + <span class="m">k</span> × (<span class="m">p</span> − anchor), −12.4 GW, +13.9 GW )
+<span class="where">Positive = Germany imports. At prices above the anchor Germany pulls in power; below it Germany exports, which the clearing treats as extra demand. The bounds are the largest daily net import and export observed in 2024-25.</span>
+</div>
+<table class="tight">
+  <tr><th style="width:16%">Version</th><th style="width:34%">Anchor</th><th class="num">n<sub>0</sub> (MW)</th><th class="num">k (MW per EUR/MWh)</th><th>Fitted on</th></tr>
+  <tr><td>v1, v2_gas</td><td>Cost of a 50%-efficient CCGT that day</td><td class="num">5,346</td><td class="num">84</td><td>OLS on 718 days of daily net flows, R² 0.34</td></tr>
+  <tr><td>v2_nb</td><td>Neighbour forward index for the delivery month</td><td class="num">4,561</td><td class="num">145</td><td>Calibrated on prices; flows only validate</td></tr>
+</table>
+<p>For reference, the empirical daily relation to the price spread is steeper: German net imports rise by 285 MW per EUR/MWh of (German price − neighbour average).</p>
+<h3>The neighbour index (v2_nb)</h3>
+<ul>
+  <li>It mirrors SMARD's "DE/LU neighbours" price, which is an equal-weight mean of 11 zones (checked to 0.01 EUR/MWh).</li>
+  <li>Zones with Bloomberg forwards: France, Netherlands (month only), Austria, Switzerland, Czechia, Denmark West and the Nordic system price. Each uses its month contract, else quarter, else year.</li>
+  <li>Proxies (stated): Belgium = mean of France and Netherlands; Poland = Czechia; Denmark East = Denmark West; Norway-2 and Sweden-4 = Nordic system price. No live Belgian or Polish futures were found.</li>
+  <li>Backtest: the index as settled the day <em>before</em> each delivery month, so no outcome leaks in. Fair value: the index on the pricing date.</li>
+  <li>Against the realised neighbour average over 2024-26 the ex-ante index has correlation 0.96, MAE 12.3 and bias −9.2: forwards came in below outturn (Figure 7.1).</li>
+</ul>
+
+<h2><span class="n">4.8</span>Storage</h2>
+<ul>
+  <li><strong>Pumped hydro:</strong> 9.9 GW is listed, but the most it ever produced is 5.9 GW (99.5th percentile), so 5.9 GW is used. Energy uses the brief's 40 GWh; SMARD cannot verify it, because daily pumping reaches 66 GWh, which is several cycles, not reservoir size. Round trip 0.75.</li>
+  <li><strong>Large batteries</strong> (≥ 10 MW, from the plant list): 1.3 GW (2024) → 2.0 GW (2025) → 3.4 GW (2026) → 6.0 GW (Cal-27). Duration 1.5 h and round trip 0.88 are assumed.</li>
+  <li><strong>Dispatch:</strong> each day, the cheapest remaining hour is paired with the dearest while the dearest price × efficiency exceeds the cheapest by more than 2 EUR/MWh, within power and energy limits. Pumped hydro goes first, then batteries. Charging adds to demand, discharging reduces it, and the market is cleared again.</li>
+</ul>
+
+<h2 id="s49"><span class="n">4.9</span>Clearing, demand response and scarcity</h2>
+<div class="eq">
+<span class="m">p</span><sub>0</sub> = min { <span class="m">p</span> on the grid : S(<span class="m">p</span>) ≥ D } &nbsp;&nbsp;&nbsp;&nbsp; <span class="m">p</span> = <span class="m">p</span><sub>0</sub> + A × max(0, <span class="m">m</span><sub>0</sub> − margin)² &nbsp; if <span class="m">p</span><sub>0</sub> &gt; 0
+<span class="where">S(<i>p</i>) is the sum of the five layers in Figure 4.1. margin = (supply available below 300 EUR/MWh − D) / D. The price is capped at 4,000 and floored at −500. Demand response: 1.5 GW at 300 and 1.5 GW at 1,000 (kept from the toy, assumption).</span>
+</div>
+<p>The scarcity mark-up is the toy's device for spikes: as spare capacity shrinks below the threshold <span class="m">m</span><sub>0</sub>, the price rises above the marginal unit's cost. On real data the calibration switches it off (<span class="m">m</span><sub>0</sub> ≈ 0.4%, so it almost never binds). This is one reason evenings are under-priced (section 5).</p>
+
+<h2><span class="n">4.10</span>Forward runs: how fair value is computed</h2>
+<p>For a pricing date and a delivery period, the model is run once per weather year 2015-2025 and the results are averaged. Each run combines:</p>
+<table>
+  <tr><th style="width:20%">Input</th><th>How it is set</th></tr>
+  <tr><td>Fuels and carbon</td><td>Settlement on the pricing date of the contract covering each delivery month. TTF and API2: month contract if listed, else the calendar year. EUA: December contract of the delivery year. Gasoil: front month.</td></tr>
+  <tr><td>Fleet</td><td>Units in the market at delivery, plus expected additions and closures (4.2).</td></tr>
+  <tr><td>Weather</td><td>Hourly wind and solar load factors, load shape and hydro from the weather year. Dates are shifted by whole days so weekdays line up; public holidays are not aligned.</td></tr>
+  <tr><td>Capacity</td><td>Monthly wind and solar capacity at the delivery month (4.6).</td></tr>
+  <tr><td>Demand</td><td>The weather-year load scaled so its annual mean equals the trailing-12-month mean German load on the pricing date. Shape is kept; economic level differences between years are removed.</td></tr>
+  <tr><td>Other must-run</td><td>Biomass, other renewables and other conventional: 2025 average by month, weekday/weekend and hour.</td></tr>
+  <tr><td>Everything else</td><td>Availability, thermal must-run, import curve, storage and bid parameters from the calibration.</td></tr>
+</table>
+<p>Products: M+1 = December 2026, Q+1 = Q1-27, Q+2 = Q2-27, Cal+1 = 2027, each as base and peak. Fair value is the mean across weather years; p10 and p90 are taken across the same eleven runs.</p>
+
+<h2><span class="n">4.11</span>Assumptions register</h2>
+<p>Every number that is not data. "Effect" says what would move if the assumption is wrong.</p>
+<table class="tight brk">
+  <tr><th style="width:21%">Area</th><th style="width:31%">Assumption</th><th style="width:22%">Basis</th><th>Effect if wrong</th></tr>
+  <tr><td>Efficiency</td><td>Linear in commissioning year, clipped per technology</td><td>DIW DD 68; OPSD</td><td>Order of units within a technology; level of gas SRMC</td></tr>
+  <tr><td>Emission factors</td><td>0.202 / 0.338 / 0.400 / 0.267 t per MWh<sub>th</sub></td><td>UBA 29/2022</td><td>Carbon pass-through, switching levels</td></tr>
+  <tr><td>Variable cost</td><td>2.5-6 EUR/MWh<sub>el</sub></td><td>Typical values</td><td>Small level shifts</td></tr>
+  <tr><td>Fuel adders</td><td>Gas +2 (HHV); coal transport +1; lignite fuel 3 EUR/MWh<sub>th</sub></td><td>Assumption</td><td>Gas adds ~4 EUR/MWh<sub>el</sub> at 50% efficiency</td></tr>
+  <tr><td>Gas and oil availability</td><td>Gas: peak level × REMIT shape (0.65-0.74). Oil 0.9</td><td>Data plus assumption</td><td>Winter peak prices</td></tr>
+  <tr><td>Thermal must-run bid</td><td>−50 EUR/MWh</td><td>Assumption</td><td>Depth of negative prices</td></tr>
+  <tr><td>Demand response</td><td>1.5 GW at 300; 1.5 GW at 1,000</td><td>Toy model</td><td>Spike heights</td></tr>
+  <tr><td>Pumped hydro</td><td>5.9 GW, 40 GWh, round trip 0.75</td><td>SMARD output; brief</td><td>Peak-offpeak spread</td></tr>
+  <tr><td>Batteries</td><td>1.5 h, round trip 0.88</td><td>Assumption</td><td>Evening prices from 2027</td></tr>
+  <tr><td>Non-curtailable solar</td><td>Frozen at 87.6 GW in forward runs</td><td>EEG 2023 §51; Solarspitzengesetz</td><td>Capture rates, negative hours</td></tr>
+  <tr><td>Weather years</td><td>2015-22 solar and offshore load factors rescaled to 2023-25</td><td>Structural break in data</td><td>Renewable output level in old years</td></tr>
+  <tr><td>Demand</td><td>Trailing-12-month level; holidays not aligned</td><td>No temperature model</td><td>No demand weather risk beyond the load shape</td></tr>
+  <tr><td>New gas, closures</td><td>New gas = CCGT of delivery vintage; listed closures all by 2027</td><td>BNetzA list has no per-unit year</td><td>Cal-27 fleet by ±1-2 GW</td></tr>
+  <tr><td>Solar growth</td><td>Trailing-12-month pace beyond Oct 2026</td><td>Decision 4</td><td>Capture rate, midday prices</td></tr>
+  <tr><td>Neighbour proxies</td><td>BE, PL, DK2, NO2, SE4 proxied</td><td>No live futures found</td><td>Neighbour index level by ~12</td></tr>
+</table>
+
+<!-- ============================================================ 5 CALIBRATION -->
+<h1 class="sec" id="s5"><span class="n">5</span>Calibration and backtest</h1>
+<p class="lede">The model is calibrated on hourly German day-ahead prices in 2024-25 and then run, unchanged, on 1 January - 16 November 2026, which it has never seen.</p>
+
+<h2><span class="n">5.1</span>Method</h2>
+<ul>
+  <li><strong>Inputs are actuals:</strong> actual load, wind, solar and must-run; daily fuel and carbon settlements known the day before; the fleet and availability of section 4.</li>
+  <li><strong>Free parameters (7 in v2_gas):</strong> the three renewable shares φ<sub>s</sub>, φ<sub>w</sub>, φ<sub>m</sub>, the supported-renewable bid <i>b</i>, the scarcity mark-up A and <i>m</i><sub>0</sub>, and the CHP must-run scale κ. The import curve's two parameters are fitted on daily flows, not on prices (in v2_nb they are calibrated on prices, so it has 9).</li>
+  <li><strong>Objective:</strong> hourly mean absolute error, minimised by Nelder-Mead on every second day of 2024-25, inside an outer grid over κ ∈ {1.0, 1.3, 1.6} (κ changes the thermal curves, so it is gridded rather than optimised).</li>
+  <li><strong>Model selection uses the out-of-sample year.</strong> v2_nb fits training best, but v2_gas forecasts 2026 best, so v2_gas is the current model.</li>
+</ul>
+
+<h2><span class="n">5.2</span>Results</h2>
+<table>
+  <tr><th>Version</th><th class="num">2024 MAE / bias</th><th class="num">2025 MAE / bias</th><th class="num">2026 YTD MAE / bias</th><th class="num">2026 from May, bias</th><th class="num">Negative hours 2025 (actual 573)</th></tr>
+  <tr><td>v1</td><td class="num">21.7 / +1.6</td><td class="num">20.9 / −0.1</td><td class="num">28.3 / −14.8</td><td class="num">−22.1</td><td class="num">94</td></tr>
+  <tr class="hl"><td>v2_gas (current)</td><td class="num">23.5 / +4.3</td><td class="num">21.8 / +2.4</td><td class="num">26.7 / −8.1</td><td class="num">−12.1</td><td class="num">155</td></tr>
+  <tr><td>v2_nb</td><td class="num">19.2 / −0.9</td><td class="num">19.9 / −3.3</td><td class="num">28.4 / −17.3</td><td class="num">−25.5</td><td class="num">9</td></tr>
+</table>
+<p class="tnote">Hourly EUR/MWh against SMARD DE-LU. Bias = model − actual. 2026 runs to 16 Nov.</p>
+<p>The ranking flips between training and test. v2_gas is slightly worse than v1 in training (MAE 22.7 against 21.3), because v1's parameters had been compensating for the wrong availability; it is clearly better out of sample. The neighbour anchor fits history best and forecasts worst: it borrows the neighbour forwards' own under-forecast of 2026.</p>
+
+<h2><span class="n">5.3</span>Calibrated parameters</h2>
+<table>
+  <tr><th>Parameter</th><th class="num">v2_gas</th><th class="num">v2_nb</th><th class="num">v1</th><th>Note</th></tr>
+  <tr><td>Share of solar that cannot be curtailed, φ<sub>s</sub></td><td class="num">0.90</td><td class="num">0.00</td><td class="num">0.90</td><td>at the bound in v2_gas and v1</td></tr>
+  <tr><td>Share of wind that cannot be curtailed, φ<sub>w</sub></td><td class="num">0.20</td><td class="num">0.16</td><td class="num">0.20</td><td></td></tr>
+  <tr><td>Bid of supported renewables, <i>b</i> (EUR/MWh)</td><td class="num">−0.85</td><td class="num">−0.92</td><td class="num">−0.84</td><td></td></tr>
+  <tr><td>Share of merchant renewables, φ<sub>m</sub></td><td class="num">0.19</td><td class="num">0.22</td><td class="num">0.19</td><td></td></tr>
+  <tr><td>Scarcity mark-up A / threshold <i>m</i><sub>0</sub></td><td class="num">3,061 / 0.004</td><td class="num">3,253 / 0.003</td><td class="num">3,072 / 0.004</td><td>effectively off in all three</td></tr>
+  <tr><td>CHP must-run scale κ</td><td class="num">1.6</td><td class="num">1.0</td><td class="num">1.3</td><td>v2_gas at the top of the grid</td></tr>
+  <tr><td>Import curve <i>n</i><sub>0</sub> / <i>k</i></td><td class="num">5,346 / 84</td><td class="num">4,561 / 145</td><td class="num">5,346 / 84</td><td>flows (gas) or prices (nb)</td></tr>
+</table>
+<div class="box caveat">
+  <div class="tag">Identification caveat</div>
+  <p>The renewable-bid parameters are <strong>weakly identified</strong>. In v2_nb, κ = 1.0, 1.3 and 1.6 give training MAE 19.69, 19.75 and 19.78, while the non-curtailable solar share swings from 0.0 to 0.85 to 0.9. Many combinations fit equally well. Do not read these parameters as estimates of market structure.</p>
+</div>
+
+<h2><span class="n">5.4</span>Model against actual</h2>
+<figure>
+<img src="../figures/0_model_vs_actual.png" alt="Model vs actual hourly scatter and monthly means">
+<figcaption><b>Figure 5.1.</b> Left: every hour, model against actual (blue: training, orange: 2026). Right: monthly means. The model follows the 2024-25 seasonal pattern and the 2026 rise, but falls behind from May 2026.</figcaption>
+</figure>
+<p>Two features of the scatter recur through this report. The horizontal band at about 0 is the model parking hours at its renewable bids (0 and about −1) when actual prices went negative. The cloud at actual prices above 250 sits below the diagonal: the model misses spikes.</p>
+
+<h2><span class="n">5.5</span>Where the errors sit</h2>
+<figure>
+<img src="../figures/report/r3_backtest_errors.png" alt="Bias by hour of day and by month for three versions">
+<figcaption><b>Figure 5.2.</b> Left: average bias by local hour across all days 2024 - Nov 2026. Right: bias by month. The shaded area is out of sample.</figcaption>
+</figure>
+<table class="tight">
+  <tr><th style="width:26%">Where</th><th class="num" style="width:18%">v2_gas</th><th class="num" style="width:14%">v1</th><th>Likely reason</th></tr>
+  <tr><td>Evenings, 17:00-21:00 local</td><td class="num">−12 to −27</td><td class="num">−16 to −35</td><td>No start-up or ramping costs; scarcity mark-up calibrates to zero</td></tr>
+  <tr><td>Midday, 11:00-15:00 local</td><td class="num">+9 to +17</td><td class="num"></td><td>Real negative prices are deeper and more frequent</td></tr>
+  <tr><td>Residual load &gt; 50 GW</td><td class="num">MAE 70, bias −17</td><td class="num">bias −35</td><td>Missing scarcity pricing</td></tr>
+  <tr><td>Residual load 40-50 GW</td><td class="num">bias +0.6</td><td class="num">bias −7.5</td><td>Fixed by the availability correction</td></tr>
+  <tr><td>Residual load &lt; −10 GW</td><td class="num">33% negative</td><td class="num"></td><td>79% negative in reality: one bid level is too simple</td></tr>
+  <tr><td>Zero prices</td><td class="num">~9% of hours</td><td class="num"></td><td>Actual &lt; 1%: merchant renewables all bid exactly 0</td></tr>
+</table>
+<figure>
+<img src="../figures/report/r4_residual_buckets.png" alt="Bias and negative-hour share by residual load bucket">
+<figcaption><b>Figure 5.3.</b> v2_gas errors by residual load (load minus wind, solar and other must-run). Left: bias. Right: share of hours with a negative price, actual against model.</figcaption>
+</figure>
+
+<h2><span class="n">5.6</span>What explains 2026</h2>
+<div class="box fix">
+  <div class="tag">Corrected diagnosis</div>
+  <ul>
+    <li>My first diagnostic anchored the import curve on the <em>same-day</em> actual neighbour average. That cut the 2026 bias to −2.8, but same-day neighbour prices contain Germany's own outcome through market coupling. It was leakage, not an explanation.</li>
+    <li>With a <strong>monthly</strong> neighbour anchor, even from <em>realised</em> prices, the 2026 bias stays at −11 to −16.</li>
+    <li>The dispatch comparison found the real error: lignite and coal over-available in summer (4.4). Fixing it removes about 7 EUR/MWh of the 2026 bias.</li>
+    <li>The remaining −8 is concentrated in evenings, in Q4 2026 (coal still over-dispatched by about 2 GW), and in months when the neighbours were tight.</li>
+  </ul>
+</div>
+
+<!-- ============================================================ 6 MARKET STRUCTURE -->
+<h1 class="sec" id="s6"><span class="n">6</span>Market structure on real data</h1>
+<p class="lede">The five worked examples of the toy model, rebuilt on real data with the current model (v2_gas). Each shows one mechanism a power fundamentals desk relies on.</p>
+
+<h2 id="s61"><span class="n">6.1</span>The merit order in two real hours</h2>
+<figure>
+<img src="../figures/1_merit_order.png" alt="Merit order on 11 April 2026 noon and 15 January 2025 evening">
+<figcaption><b>Figure 6.1.</b> The model's supply stack in two real hours, with that day's fuel prices and availability. The vertical line is demand; dashed and dotted horizontal lines are the model and actual price.</figcaption>
+</figure>
+<div class="cols2">
+<div>
+<h3>Saturday 11 April 2026, 12:00</h3>
+<p>Load 48 GW, wind and solar 61 GW. Renewables alone exceed demand, so Germany exports and the price clears on renewable bids: model −0.5, actual −40. The model clears at its supported-renewable bid (about −1); the real market went deeper because many renewables bid well below zero, which one bid level cannot represent.</p>
+</div>
+<div>
+<h3>Wednesday 15 January 2025, 18:00</h3>
+<p>A still winter evening: wind and solar 2 GW, load 71 GW. The stack runs through lignite, coal, all CCGTs and into the older gas units and imports: model 239, actual 325 (v1: 224). The missing 86 EUR/MWh is the scarcity premium the model does not capture.</p>
+</div>
+</div>
+<p class="small">How to read the stack: blue slices are net imports. Because the import curve is continuous in price, each price step brings a little more import, so imports appear as thin slices spread through the stack rather than one block.</p>
+
+<h2><span class="n">6.2</span>Price against residual load</h2>
+<figure class="narrow">
+<img src="../figures/2_price_vs_residual_load.png" alt="2025 hourly price vs residual load with model and actual medians">
+<figcaption><b>Figure 6.2.</b> Every hour of 2025: actual price against residual load, coloured by season, with the model's and the actual median by bin.</figcaption>
+</figure>
+<ul>
+  <li>Residual load is the demand left for thermal plants and imports after wind, solar and other must-run. It is the single best predictor of the German price.</li>
+  <li>From 8 to 36 GW the model's median follows the actual median within about 5 EUR/MWh: the thermal stack is right in its middle.</li>
+  <li>Above 36 GW the model's <em>median</em> runs 10-26 EUR/MWh high while its <em>mean</em> is low: it is too smooth, missing both cheap tight hours and the spikes.</li>
+  <li>Below about 4 GW the model sits at 0 while actual prices go negative. Almost all of 2025's 573 negative hours had residual load below 5 GW.</li>
+</ul>
+
+<h2 id="s63"><span class="n">6.3</span>Gas and carbon sensitivity</h2>
+<figure>
+<img src="../figures/3_gas_carbon_sensitivity.png" alt="Cal-27 base vs TTF for three EUA levels, and fuel switching">
+<figcaption><b>Figure 6.3.</b> Left: model Cal-27 base under 11 weather years as TTF moves, for three carbon prices (the forward curve's monthly TTF shape is kept and its level shifted; coal at today's API2 Cal-27). Right: marginal cost of four plant types against the carbon price at today's fuel forwards.</figcaption>
+</figure>
+<table class="tight">
+  <tr><th>Model Cal-27 base</th><th class="num">EUA 70</th><th class="num">EUA 90.68 (Dec-27 today)</th><th class="num">EUA 110</th></tr>
+  <tr><td>TTF 20</td><td class="num">53.6</td><td class="num">61.5</td><td class="num">68.7</td></tr>
+  <tr><td>TTF 30</td><td class="num">63.8</td><td class="num">72.4</td><td class="num">80.4</td></tr>
+  <tr><td>TTF 50</td><td class="num">85.7</td><td class="num">94.6</td><td class="num">103.2</td></tr>
+  <tr><td>TTF 70</td><td class="num">110.9</td><td class="num">120.1</td><td class="num">128.8</td></tr>
+  <tr><td>TTF 90</td><td class="num">139.2</td><td class="num">148.4</td><td class="num">157.2</td></tr>
+</table>
+<ul>
+  <li><strong>dCal/dTTF</strong> is 1.07-1.14 over TTF 20-50 and <strong>1.34-1.36 over TTF 60-80</strong> (v1: 0.95-1.06 and 1.21). The response is convex: at today's gas price gas sets the price in more hours, and a 50% CCGT passes on 2.2 EUR/MWh<sub>el</sub> per EUR/MWh of TTF (1 / (0.9 × 0.5)). Version 2 is steeper because less lignite and coal is available in summer, so gas is marginal more often.</li>
+  <li><strong>dCal/dEUA</strong> is 0.42 per EUR/t at TTF 30 and 0.45 at TTF 70.</li>
+  <li><strong>Fuel switching</strong> at today's forwards (TTF Cal-27 68.7; API2 Cal-27 = 17.7 EUR/MWh<sub>th</sub> with transport): a 55% CCGT only beats a 40% coal plant above EUA <strong>204</strong>, and a 38% lignite plant above <strong>195</strong>. At EUA 91, coal and lignite are firmly ahead of gas in the merit order, so carbon cannot switch them in 2027.</li>
+  <li>The model needs <strong>TTF ≈ 88</strong> at EUA 91 to reach the EEX Cal-27 base of 145.5, against 68.7 today.</li>
+</ul>
+
+<h2 id="s64"><span class="n">6.4</span>Shape and capture</h2>
+<figure>
+<img src="../figures/4_shape_and_capture.png" alt="15-minute price shape, actual capture rates and model capture vs solar capacity">
+<figcaption><b>Figure 6.4.</b> Left: average weekday 15-minute price profile in winter and summer. Middle: monthly solar and wind capture rates (the output-weighted price divided by the baseload price). Right: the model's Cal-27 solar capture rate as installed solar grows.</figcaption>
+</figure>
+<div class="cols2">
+<div>
+<ul>
+  <li><strong>Shape.</strong> The 15-minute market starts on 1 Oct 2025, so there is no 15-minute summer 2025; winter Dec 25 - Feb 26 and summer Jun-Aug 26 are used. A summer 2026 weekday: 51 EUR/MWh at 12:00, 131 at 02:00 and 190 at 19:00. Winter: 98, 78 and 119. Summer now has its price peak in the evening and its trough at noon.</li>
+  <li><strong>Actual capture.</strong> Solar captured 83% of baseload in 2023 and 64% in 2026 so far. Wind is stable at 0.84-0.89.</li>
+</ul>
+</div>
+<div>
+<p class="tcap">Actual capture rates (mean of monthly rates)</p>
+<table class="tight">
+  <tr><th>Year</th><th class="num">Solar</th><th class="num">Wind</th></tr>
+  <tr><td>2023</td><td class="num">0.83</td><td class="num">0.86</td></tr>
+  <tr><td>2024</td><td class="num">0.73</td><td class="num">0.84</td></tr>
+  <tr><td>2025</td><td class="num">0.66</td><td class="num">0.89</td></tr>
+  <tr><td>2026 YTD</td><td class="num">0.64</td><td class="num">0.89</td></tr>
+</table>
+<p class="tcap">Model Cal-27 solar capture (v2_gas, 11 weather years)</p>
+<table class="tight">
+  <tr><th>Average 2027 solar (GW)</th><th class="num">110</th><th class="num">130*</th><th class="num">150</th><th class="num">170</th><th class="num">190</th></tr>
+  <tr><td>Capture rate</td><td class="num">0.65</td><td class="num">0.52</td><td class="num">0.41</td><td class="num">0.34</td><td class="num">0.28</td></tr>
+  <tr><td>Negative hours</td><td class="num">366</td><td class="num">562</td><td class="num">819</td><td class="num">1,102</td><td class="num">1,356</td></tr>
+</table>
+<p class="tnote">* base case. These depend on the frozen non-curtailable stock (4.6).</p>
+</div>
+</div>
+
+<h2><span class="n">6.5</span>Weather-year uncertainty</h2>
+<figure>
+<img src="../figures/5_weather_years.png" alt="Cal-27 monthly fair value across 11 weather years with EEX settlements">
+<figcaption><b>Figure 6.5.</b> Cal-27 monthly fair value across 11 historical weather years (2015-2025): median and p10-p90 band, with EEX month (squares) and quarter (dashed) settlements on 17 Nov 2026.</figcaption>
+</figure>
+<ul>
+  <li>Cal-27 base fair value: mean 118.4, p10-p90 <strong>110.5-127.4</strong>. July: 89-118.</li>
+  <li>Winter months are by far the most weather-sensitive: February runs from 72 to 175 between p10 and p90, because a windless cold month and a windy mild one need very different amounts of gas.</li>
+  <li>EEX month settlements sit above the model median in all 12 months, and above p90 in 8. The exceptions are March, May, June and October.</li>
+  <li>Weather risk is about four times wider than in the toy model (Cal p10-p90 80-84), because real weather years differ much more than the toy's synthetic ones.</li>
+</ul>
+
+<!-- ============================================================ 7 FAIR VALUE -->
+<h1 class="sec" id="s7"><span class="n">7</span>Fair value against EEX</h1>
+<p class="lede">The desk deliverable: model fair value for the front month, the next two quarters and the next calendar year, base and peak, against the latest EEX settlement; the history of the gap; and what moved the fair value from one day to the next.</p>
+
+<h2><span class="n">7.1</span>Fair value on 17 November 2026</h2>
+<table>
+  <tr><th>Product</th><th>Load</th><th class="num">EEX</th><th class="num">v2_gas FV (p10-p90)</th><th class="num">Gap</th><th class="num">v2_nb FV</th><th class="num">Gap</th><th class="num">v2_nb ex-Nordic</th><th class="num">v1 FV</th></tr>
+  <tr><td>Dec-26 (M+1)</td><td>base</td><td class="num">205.04</td><td class="num"><b>165.1</b> (110.6-201.3)</td><td class="num"><b>+39.9</b></td><td class="num">178.9</td><td class="num">+26.1</td><td class="num">184.6</td><td class="num">158.2</td></tr>
+  <tr class="sub"><td></td><td>peak</td><td class="num">249.12</td><td class="num">214.5 (141.1-311.6)</td><td class="num">+34.6</td><td class="num">225.1</td><td class="num">+24.0</td><td class="num">230.9</td><td class="num">194.2</td></tr>
+  <tr><td>Q1-27 (Q+1)</td><td>base</td><td class="num">190.47</td><td class="num"><b>144.0</b> (121.2-172.6)</td><td class="num"><b>+46.5</b></td><td class="num">149.6</td><td class="num">+40.9</td><td class="num">154.6</td><td class="num">143.2</td></tr>
+  <tr class="sub"><td></td><td>peak</td><td class="num">215.02</td><td class="num">162.8 (135.0-196.3)</td><td class="num">+52.2</td><td class="num">166.1</td><td class="num">+48.9</td><td class="num">171.1</td><td class="num">159.7</td></tr>
+  <tr><td>Q2-27 (Q+2)</td><td>base</td><td class="num">120.52</td><td class="num"><b>105.9</b> (99.4-113.8)</td><td class="num"><b>+14.7</b></td><td class="num">84.5</td><td class="num">+36.0</td><td class="num">88.5</td><td class="num">96.9</td></tr>
+  <tr class="sub"><td></td><td>peak</td><td class="num">99.82</td><td class="num">80.0 (67.6-91.4)</td><td class="num">+19.8</td><td class="num">64.4</td><td class="num">+35.5</td><td class="num">68.2</td><td class="num">75.2</td></tr>
+  <tr class="hl"><td>Cal-27</td><td>base</td><td class="num">145.46</td><td class="num">118.4 (110.5-127.4)</td><td class="num">+27.1</td><td class="num">109.3</td><td class="num">+36.1</td><td class="num">115.3</td><td class="num">112.8</td></tr>
+  <tr class="sub"><td></td><td>peak</td><td class="num">152.92</td><td class="num">116.0 (107.5-125.1)</td><td class="num">+36.9</td><td class="num">108.5</td><td class="num">+44.5</td><td class="num">114.4</td><td class="num">110.8</td></tr>
+</table>
+<p class="tnote">EUR/MWh. FV = mean of 11 weather-year runs. Gap = EEX settlement − FV. Peak = Mon-Fri 08:00-20:00 local. "ex-Nordic" drops the Nordic system price used for NO2 and SE4 from the neighbour index.</p>
+
+<h2><span class="n">7.2</span>How to read it</h2>
+<ul>
+  <li><strong>v2_gas is the German-fundamentals value.</strong> Every settlement is above its weather p90 except Dec-26 peak.</li>
+  <li><strong>The gap pattern matches the model's known weaknesses.</strong> It is largest in winter and smallest in Q2: the missing evening and scarcity premium, winter tightness, and the residual 2026 under-pricing (−8 out of sample) all concentrate in winter.</li>
+  <li><strong>The model's peak is below its base</strong> in Q2 and Cal-27, because solar depresses the 08:00-20:00 block. EEX prices peak above base in every product, another sign that the model's evening premium is too low.</li>
+  <li><strong>v2_nb is the German value given neighbours' forwards.</strong> It is <em>lower</em> than v2_gas in Q2-27, because the Nordic and French forwards are cheap in summer (Nordic system 43-65, France 57-92).</li>
+</ul>
+
+<h2><span class="n">7.3</span>Is the premium German?</h2>
+<figure>
+<img src="../figures/report/r5_neighbour_index.png" alt="Neighbour forward index vs realised neighbour average">
+<figcaption><b>Figure 7.1.</b> Left: the neighbour forward index as settled the day before each month, against the realised neighbour average and the realised German price. Right: the forward index's average error by year.</figcaption>
+</figure>
+<p>The Cal-27 neighbour forward index is about 130, or about 142 without the Nordic proxy, against German EEX at 145.5. Neighbours price Cal-27 about as high as Germany, so the premium over German fundamentals is <strong>regional, not German-specific</strong>: the whole region's forwards sit well above what German fundamentals give at today's fuel forwards.</p>
+<p>The same chart explains why v2_nb fails out of sample. The neighbour forwards came in below outturn by 5.7 EUR/MWh on average in 2024, 9.7 in 2025 and 12.2 in January-October 2026. Anchoring Germany's imports on them imports that under-forecast.</p>
+
+<h2><span class="n">7.4</span>Gap history over the last year</h2>
+<figure>
+<img src="../figures/6_gap_history.png" alt="Gap between EEX and model fair value over the last 12 months">
+<figcaption><b>Figure 7.2.</b> EEX settlement minus v2_gas fair value, re-run every 14 days (27 dates) with the forward curves settled on that date, the fleet in place at delivery and the trailing load level known then. Products roll: Cal+1 switches from Cal-26 to Cal-27 on 13 Jan 2026.</figcaption>
+</figure>
+<table class="tight">
+  <tr><th>Gap (settle − FV)</th><th class="num">v2_gas mean</th><th class="num">v2_gas min / max</th><th class="num">v2_gas latest</th><th class="num">v2_nb mean</th><th class="num">v2_nb latest</th></tr>
+  <tr class="hl"><td>Cal+1 base</td><td class="num">20.0</td><td class="num">10.4 / 27.1</td><td class="num">27.1</td><td class="num">22.9</td><td class="num">36.1</td></tr>
+  <tr><td>Cal+1 peak</td><td class="num">26.9</td><td class="num">10.5 / 37.6</td><td class="num">36.9</td><td class="num">29.3</td><td class="num">44.5</td></tr>
+  <tr><td>M+1 base</td><td class="num">13.6</td><td class="num">−8.6 / 40.0</td><td class="num">39.9</td><td class="num">17.1</td><td class="num">26.1</td></tr>
+  <tr><td>Q+1 base</td><td class="num">14.6</td><td class="num">−2.9 / 46.5</td><td class="num">46.5</td><td class="num">18.1</td><td class="num">40.9</td></tr>
+  <tr><td>Q+2 base</td><td class="num">14.9</td><td class="num">−0.6 / 35.7</td><td class="num">14.7</td><td class="num">19.3</td><td class="num">36.0</td></tr>
+</table>
+<ul>
+  <li><strong>Cal+1 base:</strong> EEX was above model fair value on every date in both versions. The v2_gas gap was about 10-13 in Nov-Dec 2025, 18-23 in H1 2026, and 22-27 since July.</li>
+  <li><strong>Front products swing both ways.</strong> In spring 2026 the M+1 and Q+1 base gaps went negative (to −8.6): the market priced late spring 2026 below the model.</li>
+  <li><strong>Ex-post check.</strong> On 18 Nov 2025 the model valued Cal-26 base at 76.9 (v1: 74.4) and EEX settled 90.4. 2026 has so far averaged 121.0. Both were too low and the market was much closer. Part of that is fuels rising after the date (TTF reached 60-87 in H2 2026), which neither could know.</li>
+</ul>
+<div class="box caveat">
+  <div class="tag">Look-ahead in the gap history</div>
+  <p>The calibration (2024-25) and capacity data are today's, which is a look-ahead for dates before January 2026. The gap history shows how the model would have read the market, not what a trader would have seen in real time.</p>
+</div>
+<div class="box read">
+  <div class="tag">Interpretation</div>
+  <p>A persistent positive Cal+1 gap measures what the model leaves out: scarcity and evening pricing, winter tightness, and whatever risk premium the market charges for holding German power through a winter. It is not evidence of mispricing. The useful signals are <em>changes</em> in the gap and differences across products.</p>
+</div>
+
+<h2><span class="n">7.5</span>Day-on-day attribution, 16 → 17 November 2026</h2>
+<p>Each input group that changed between the two dates is switched from its old to its new value, and the change in fair value is averaged over every order of switching (a Shapley decomposition), so the parts add up to the total regardless of order.</p>
+<ul class="small">
+  <li>Fuels: TTF +0.61 EUR/MWh on average along the Dec-26 - Dec-27 curve; API2 coal +0.10 EUR/MWh<sub>th</sub>; gasoil −2.6 EUR/MWh<sub>th</sub>. Carbon: EUA +0.05 EUR/t.</li>
+  <li>Outages: REMIT plans as of 16 and 17 Nov (Bloomberg vintages); unchanged for these months. Demand: trailing-12-month load rolled one day. Weather and renewables: unchanged, so zero by construction.</li>
+</ul>
+<table>
+  <tr><th>Product</th><th>Model</th><th class="num">Fuels</th><th class="num">Carbon</th><th class="num">Outages</th><th class="num">Demand</th><th class="num">Neighbours</th><th class="num">Model change</th><th class="num">EEX change</th></tr>
+  <tr><td>Dec-26 base</td><td>v2_gas</td><td class="num">+0.97</td><td class="num">+0.03</td><td class="num">0.00</td><td class="num">−0.04</td><td class="num">–</td><td class="num"><b>+0.96</b></td><td class="num">+0.34</td></tr>
+  <tr class="sub"><td></td><td>v2_nb</td><td class="num">+0.30</td><td class="num">+0.02</td><td class="num">0.00</td><td class="num">−0.05</td><td class="num">+0.43</td><td class="num"><b>+0.71</b></td><td class="num"></td></tr>
+  <tr><td>Q1-27 base</td><td>v2_gas</td><td class="num">+1.10</td><td class="num">+0.02</td><td class="num">0.00</td><td class="num">−0.03</td><td class="num">–</td><td class="num"><b>+1.09</b></td><td class="num">+3.41</td></tr>
+  <tr class="sub"><td></td><td>v2_nb</td><td class="num">+0.32</td><td class="num">+0.01</td><td class="num">0.00</td><td class="num">−0.03</td><td class="num">+1.05</td><td class="num"><b>+1.35</b></td><td class="num"></td></tr>
+  <tr><td>Q2-27 base</td><td>v2_gas</td><td class="num">+1.06</td><td class="num">+0.02</td><td class="num">0.00</td><td class="num">−0.03</td><td class="num">–</td><td class="num"><b>+1.05</b></td><td class="num">+1.36</td></tr>
+  <tr class="sub"><td></td><td>v2_nb</td><td class="num">+0.15</td><td class="num">+0.02</td><td class="num">0.00</td><td class="num">−0.02</td><td class="num">+0.61</td><td class="num"><b>+0.75</b></td><td class="num"></td></tr>
+  <tr><td>Cal-27 base</td><td>v2_gas</td><td class="num">+0.82</td><td class="num">+0.02</td><td class="num">0.00</td><td class="num">−0.03</td><td class="num">–</td><td class="num"><b>+0.81</b></td><td class="num">+1.65</td></tr>
+  <tr class="sub"><td></td><td>v2_nb</td><td class="num">+0.18</td><td class="num">+0.01</td><td class="num">0.00</td><td class="num">−0.02</td><td class="num">+0.55</td><td class="num"><b>+0.73</b></td><td class="num"></td></tr>
+  <tr><td>Cal-27 peak</td><td>v2_gas</td><td class="num">+0.77</td><td class="num">+0.02</td><td class="num">0.00</td><td class="num">−0.03</td><td class="num">–</td><td class="num"><b>+0.75</b></td><td class="num">+0.77</td></tr>
+</table>
+<ul>
+  <li>In the fundamentals model, fuels explain the whole move.</li>
+  <li>In the neighbour model, most of the move arrives through the neighbour forwards. Those forwards react to the same gas move, so "fuels" and "neighbours" overlap in v2_nb.</li>
+  <li>Neither model explains EEX Q1-27's +3.4: most of that day's market move was not driven by fuels.</li>
+</ul>
+
+<!-- ============================================================ 8 FR-DE -->
+<h1 class="sec" id="s8"><span class="n">8</span>FR-DE spread and French nuclear availability</h1>
+<p class="lede">How much does the Q1-27 France-Germany spread move if French nuclear availability disappoints? France is not modelled as a full stack (that needs French load, hydro, renewables and the nuclear fleet), so this is a two-zone approximation, stated as such.</p>
+
+<h2><span class="n">8.1</span>Method</h2>
+<ol>
+  <li><strong>Spread sensitivity.</strong> Regress the daily FR − DE day-ahead spread on French nuclear <em>unavailability</em> (Bloomberg REMIT, all French nuclear units), with year-month fixed effects so that only within-month variation counts. Data: 19 Nov 2025 - 16 Nov 2026, 360 days. Result: <strong>+1.05 EUR/MWh per GW unavailable, robust standard error 0.78</strong>.</li>
+  <li><strong>Germany's response.</strong> A French price change moves the neighbour index by 1.5/11 of the change (France itself plus half of the Belgian proxy). In the neighbour-anchored model that shifts Germany's import curve. The German change and the spread change are solved together by fixed-point iteration, because the French change is the German change plus the spread change.</li>
+  <li><strong>Scenarios</strong> around the REMIT plan as of 18 Nov 2026: 7.1 GW unavailable on average in Q1-27. For comparison, Q1-26 turned out at 11.3 GW.</li>
+</ol>
+<div class="box assume">
+  <div class="tag">Why outages, not output</div>
+  <p>French nuclear <em>output</em> (RTE, 2023-26) gives the wrong sign within months, because French nuclear modulates down when prices are low: low prices cause low output, not the reverse. Unavailability from REMIT is decided in advance and is a cleaner shock. The cost is a short history: only one year, which makes the slope imprecise.</p>
+</div>
+
+<h2><span class="n">8.2</span>Results</h2>
+<table>
+  <tr><th>Scenario</th><th class="num">French nuclear out (GW)</th><th class="num">FR − DE Q1-27</th><th class="num">±1 s.e.</th><th class="num">Germany Δ</th><th class="num">France Δ</th></tr>
+  <tr><td>Plan −2 GW</td><td class="num">5.1</td><td class="num">−19.3</td><td class="num">−20.9 to −17.8</td><td class="num">−0.15</td><td class="num">−2.2</td></tr>
+  <tr class="hl"><td>REMIT plan (EEX today)</td><td class="num">7.1</td><td class="num">−17.2</td><td class="num"></td><td class="num">0</td><td class="num">0</td></tr>
+  <tr><td>Plan +4 GW (like Q1-26 vs its plan)</td><td class="num">11.1</td><td class="num">−13.0</td><td class="num">−16.1 to −9.9</td><td class="num">+0.30</td><td class="num">+4.5</td></tr>
+  <tr><td>Plan +8 GW</td><td class="num">15.1</td><td class="num">−8.9</td><td class="num">−15.1 to −2.6</td><td class="num">+0.59</td><td class="num">+9.0</td></tr>
+</table>
+<p class="tnote">EUR/MWh. EEX Q1-27 base on 17 Nov 2026: France 173.25, Germany 190.47, spread −17.22.</p>
+<figure>
+<img src="../figures/7_fr_de_nuclear_scenarios.png" alt="FR-DE spread vs French nuclear unavailable, and decomposition of the French price change">
+<figcaption><b>Figure 8.1.</b> Left: the Q1-27 spread implied by each scenario, with the ±1 standard-error band of the slope. Right: the French price change split into the German change and the spread change.</figcaption>
+</figure>
+
+<h2><span class="n">8.3</span>Interpretation</h2>
+<ul>
+  <li>EEX prices France 17 EUR/MWh under Germany for Q1-27. The spread only reaches zero with roughly 17-24 GW of French nuclear out: 24 at the point estimate, 17 at +1 standard error.</li>
+  <li>A French shock barely reaches Germany in this model: +0.07 EUR/MWh per GW, against a direct REMIT estimate of +0.4 per GW (standard error 1.4). The direct estimate is too noisy to reject either.</li>
+  <li>If French nuclear disappoints the way Q1-26 did, the spread narrows by about 4 EUR/MWh.</li>
+  <li>The slope rests on one year of REMIT history. An ENTSO-E token would give several years and a much tighter estimate.</li>
+</ul>
+
+<h2><span class="n">8.4</span>Weekly balance: not done</h2>
+<p>The other half of Task E (next week's residual load against this week and normal, mapped to price and compared with the front-week future) needs the latest wind, solar and load forecasts for the coming week. SMARD only publishes day-ahead forecasts, and weather data was skipped (decision 5), so this part was stopped rather than built on substitute data.</p>
+
+<!-- ============================================================ 9 TOY -->
+<h1 class="sec flow" id="s9"><span class="n">9</span>The toy model against real data</h1>
+
+<h2><span class="n">9.1</span>Numbers</h2>
+<table>
+  <tr><th style="width:25%">Quantity</th><th style="width:14%">Toy</th><th style="width:31%">Real (v2_gas; v1 in brackets)</th><th>Note</th></tr>
+  <tr><td>Cal base at TTF 30, EUA 85</td><td>~81-83</td><td><b>70.0</b> (69.5)</td><td>Cal-27; EUA 85 interpolated; coal at today's forward</td></tr>
+  <tr><td>dCal base / dTTF at EUA 85</td><td>~0.97</td><td><b>~1.1</b> at TTF 20-50; <b>1.35</b> at 60-80 (0.98 / 1.21)</td><td>Convex: steeper at today's gas price</td></tr>
+  <tr><td>dCal base / dEUA</td><td>~0.5</td><td><b>0.42</b> (TTF 30), <b>0.45</b> (TTF 70)</td><td></td></tr>
+  <tr><td>Coal-gas switch, 55% CCGT vs 40% coal</td><td>~61 EUR/t at TTF 30, coal 11</td><td><b>76</b> at the same inputs; <b>204</b> today</td><td>The toy put an HHV gas price into an LHV efficiency; ÷0.9 raises the switch</td></tr>
+  <tr><td>Gas-lignite switch</td><td>~90 EUR/t</td><td><b>81</b> at TTF 30; <b>195</b> today</td><td>Lignite EF 0.40, coal 0.338</td></tr>
+  <tr><td>Solar capture at ~118 GW</td><td>0.60</td><td>Model <b>0.60</b>; actual 2025 <b>0.66</b>, 2026 YTD <b>0.64</b> at 87-116 GW</td><td>Model value interpolated, Cal-27</td></tr>
+  <tr><td>Capture at +40 GW solar</td><td>~0.41</td><td>Model <b>0.38</b></td><td>Depends on the frozen non-curtailable stock</td></tr>
+  <tr><td>Negative hours per year</td><td>150-230</td><td>Actual <b>301 / 457 / 573</b> (2023-25), 2026 YTD 462; backtest model 230 / 155 (2024 / 25); Cal-27 model 562</td><td>The model still makes too few</td></tr>
+  <tr><td>Summer weekday, 12:00 vs night</td><td>~27 vs ~93</td><td>2025: <b>32</b> vs <b>87</b> (153 at 20:00); 2026 (15-min): 51 vs 131 (190 at 19:00)</td><td></td></tr>
+  <tr><td>Cal p10-p90 across weather years</td><td>80-84</td><td><b>110.5-127.4</b></td><td>Four times wider than the toy</td></tr>
+  <tr><td>July p10-p90</td><td>59-75</td><td><b>89-118</b></td><td></td></tr>
+</table>
+
+<h2><span class="n">9.2</span>Where the real data contradict the toy design</h2>
+<ol>
+  <li><strong>Imports.</strong> The discrete import and export steps created the 72 EUR/MWh artefact. They are replaced by a continuous curve fitted on data. A neighbour-anchored version (v2_nb) fits history better but forecasts 2026 worse.</li>
+  <li><strong>Too few spikes.</strong> Evenings are under-priced by 12-27 EUR/MWh and hours above 50 GW of residual load by 17 on average (v1: 16-35 and 35). The toy's scarcity mark-up calibrates to zero on real data. Start-up costs, ramping limits and minimum down-times are missing.</li>
+  <li><strong>Negative prices.</strong> The toy's fixed −25 / −15 / 0 renewable bids give too few and too shallow negative hours. Real 2025 had 573; the calibrated model makes 155 (v1: 94) and parks about 9% of hours at 0.</li>
+  <li><strong>Must-run.</strong> The toy's flat 7.5 GW plus a 3-5.5 GW CHP band understates thermal inflexibility. Lignite, coal and gas together run 6-15 GW even when prices are below gas cost.</li>
+  <li><strong>Availability.</strong> REMIT on Bloomberg includes reserve units and only starts in Nov 2025. Peak output by month confuses economics with availability. A REMIT seasonal shape understated the lignite and coal summer outage season by 20-40 percentage points: the largest single error in v1, invisible while gas and lignite cost the same.</li>
+  <li><strong>Fleet.</strong> 7.4 GW of hard coal sits in reserve today and was in the market until March 2024. Gas is 26.6 GW across five technologies, of which only 10.6 GW are CCGTs (the toy had 18 GW of CCGT).</li>
+  <li><strong>Storage.</strong> Pumped hydro delivers 5.9 GW, not the listed 9.9. Batteries quadruple between 2024 and Cal-27.</li>
+  <li><strong>Weather years.</strong> Grid-fed solar and offshore load factors break after 2022, so old weather years need rescaling.</li>
+  <li><strong>Data.</strong> Bloomberg dates EPEX hourly prices by auction day, and its first "German Base Power" search hits are ICE Endex contracts, not EEX.</li>
+</ol>
+
+<!-- ============================================================ 10 LIMITS -->
+<h1 class="sec" id="s10"><span class="n">10</span>Limitations and next steps</h1>
+
+<h2><span class="n">10.1</span>Known weaknesses</h2>
+<table>
+  <tr><th style="width:28%">Weakness</th><th style="width:30%">Size</th><th>Consequence</th></tr>
+  <tr><td>Evening and scarcity pricing missing</td><td>Evenings −12 to −27; residual load &gt; 50 GW −17</td><td>Fair value too low, most in winter and in peak products</td></tr>
+  <tr><td>Too few negative prices; ~9% of hours at 0</td><td>155 of 573 negative hours in 2025</td><td>Midday too expensive; capture rates sensitive to assumptions</td></tr>
+  <tr><td>2026 under-pricing out of sample</td><td>Bias −8.1 (−12.1 from May)</td><td>Level of all fair values; part of the EEX gap</td></tr>
+  <tr><td>Weakly identified renewable-bid parameters</td><td>Training MAE flat across very different values</td><td>Parameters are not market-structure estimates</td></tr>
+  <tr><td>CHP scale κ at the top of the grid</td><td>κ = 1.6 = upper end tried</td><td>More gas inflexibility than the data part suggests</td></tr>
+  <tr><td>Daily, not hourly, flows</td><td>Balance gap up to 2.4% of load</td><td>Import curve fitted with noise; R² 0.34</td></tr>
+  <tr><td>No temperature-driven demand</td><td>—</td><td>Weather risk understated in winter</td></tr>
+  <tr><td>FR-DE slope from one year</td><td>s.e. 0.78 on a slope of 1.05</td><td>Scenario bands wide</td></tr>
+  <tr><td>Gap history look-ahead</td><td>Calibration and capacity are today's</td><td>Earlier gap dates are not real-time readings</td></tr>
+</table>
+
+<h2><span class="n">10.2</span>Next steps, in order of value</h2>
+<ol>
+  <li><strong>Evening and scarcity block.</strong> Start-up costs, or a ramp premium as a function of the net-load ramp. Evenings are the largest remaining error.</li>
+  <li><strong>Renewable bid curve.</strong> A distribution of negative bids rather than one level. The model still makes a quarter to a half of the actual negative hours and parks about 9% of hours at 0.</li>
+  <li><strong>Nordic area prices for NO2 and SE4</strong> (Nasdaq/EEX area-price differentials) instead of the Nordic system proxy. It moves the Cal-27 neighbour index by about 12 EUR/MWh (130 → 142).</li>
+  <li><strong>ENTSO-E token.</strong> Hourly flows, outage history and installed capacity. This would fix the balance gap and give several years of REMIT for the French nuclear slope.</li>
+  <li><strong>A real French stack</strong> (load, nuclear, hydro, renewables) to replace the two-zone approximation.</li>
+  <li><strong>Temperature-driven demand,</strong> which needs a weather source (skipped by decision 5), and then the weekly balance.</li>
+</ol>
+
+<h2><span class="n">10.3</span>What would change the conclusions</h2>
+<ul>
+  <li>If an evening and scarcity block closes most of the evening bias, the Cal-27 gap to EEX should shrink, most in Q1-27 and in peak products. If it does not, the gap points more towards a risk premium.</li>
+  <li>If Nordic area prices replace the system price, the neighbour index rises to about 142 and v2_nb's Cal-27 value to about 115, which strengthens the "regional premium" reading.</li>
+  <li>If French nuclear availability data extends to several years, the FR-DE slope could move materially: one standard error is three-quarters of the estimate.</li>
+</ul>
+
+<!-- ============================================================ APPENDICES -->
+<h1 class="sec" id="sA"><span class="n">A</span>Appendix: tickers and series</h1>
+<p>Every Bloomberg root was found with the <code>//blp/instruments</code> search, not guessed, and every contract was checked with a reference request (name, exchange, currency, last trading date, contract size). Specific contracts are used everywhere; generic rolling tickers are not, because they jump at rolls. Pull date: 17-18 Nov 2026.</p>
+<table class="tight">
+  <tr><th style="width:30%">Series</th><th style="width:30%">Root / ticker</th><th style="width:9%">Field</th><th>Unit · exchange</th></tr>
+  <tr><td>DE base month / quarter / year</td><td>DET / JXT / JXY</td><td>PX_SETTLE</td><td>EUR/MWh · EEX</td></tr>
+  <tr><td>DE peak month / quarter / year</td><td>KLE / KQE / KYE</td><td>PX_SETTLE</td><td>EUR/MWh · EEX</td></tr>
+  <tr><td>DE base / peak week</td><td>GER&lt;ww&gt;W&lt;yy&gt; / GEP&lt;ww&gt;W&lt;yy&gt;</td><td>PX_SETTLE</td><td>EUR/MWh · EEX</td></tr>
+  <tr><td>FR base month / quarter / year</td><td>FAC / FAB / FAA</td><td>PX_SETTLE</td><td>EUR/MWh · EEX</td></tr>
+  <tr><td>FR peak month / quarter / year</td><td>FIC / FIB / FIA</td><td>PX_SETTLE</td><td>EUR/MWh · EEX</td></tr>
+  <tr><td>FR base / peak week</td><td>FIB&lt;ww&gt;W&lt;yy&gt; / FIP&lt;ww&gt;W&lt;yy&gt;</td><td>PX_SETTLE</td><td>EUR/MWh · EEX</td></tr>
+  <tr><td>TTF month / year</td><td>TZT / QTT</td><td>PX_SETTLE</td><td>EUR/MWh HHV · ICE Endex</td></tr>
+  <tr><td>TTF day-ahead</td><td>EGSITFAD Index (EEDATTF1 check)</td><td>PX_LAST</td><td>EUR/MWh · EEX EGSI</td></tr>
+  <tr><td>EUA December</td><td>MOZ&lt;yy&gt;</td><td>PX_SETTLE</td><td>EUR/t · ICE Endex</td></tr>
+  <tr><td>API2 coal month / year</td><td>XA / TM</td><td>PX_SETTLE</td><td>USD/t · ICE Futures Europe</td></tr>
+  <tr><td>Low-sulphur gasoil month</td><td>QS</td><td>PX_SETTLE</td><td>USD/t · ICE</td></tr>
+  <tr><td>EURUSD</td><td>EUR Curncy</td><td>PX_LAST</td><td>USD per EUR</td></tr>
+  <tr><td>DE-LU day-ahead, hourly</td><td>LPXBHR01-24, LPXBHR25 (repeated hour)</td><td>PX_LAST</td><td>EUR/MWh · EPEX, dated D−1</td></tr>
+  <tr><td>DE-LU day-ahead, 15-min</td><td>DEDAQH01-96, DEDAQ100 (repeated)</td><td>PX_LAST</td><td>EUR/MWh · EPEX, from 30 Sep 2025</td></tr>
+  <tr><td>Net flows, 10 borders</td><td>BF1C16AV … BF1C92AV Index</td><td>PX_LAST</td><td>MW daily average, + = export</td></tr>
+  <tr><td>Outages DE / FR (REMIT)</td><td>BSRCH ASSET_OUTAGE:POWER_PLANT</td><td>fuel columns</td><td>MW unavailable, daily</td></tr>
+  <tr><td>French nuclear output</td><td>RTEGNUCT Index</td><td>PX_LAST</td><td>MW daily average · RTE</td></tr>
+  <tr><td>Neighbour forwards (base)</td><td>NL DFP; AT UTD/UTE/UTI; CH JUY/JUT/JUW; CZ PCB..M/Q/Y; DK1 RAR/RUE/RUL; Nordic JIY/JIT/JIW</td><td>PX_SETTLE</td><td>EUR/MWh · EEX, PXE</td></tr>
+</table>
+<p class="tcap">SMARD series (region DE-LU; DE for 2015-2022)</p>
+<table class="tight">
+  <tr><th style="width:24%">Group</th><th>Filter IDs</th></tr>
+  <tr><td>Day-ahead prices</td><td>4169 DE-LU, 4170 AT, 254 FR, 256 NL, 4996 BE, 259 CH, 257 PL, 261 CZ, 252 DK1, 253 DK2, 4997 NO2, 258 SE4, 5078 neighbour average</td></tr>
+  <tr><td>Actual generation</td><td>1223 lignite, 4069 hard coal, 4071 gas, 1227 other conventional, 1224 nuclear, 4066 biomass, 1226 hydro, 1228 other renewable, 4067 wind onshore, 1225 wind offshore, 4068 solar, 4070 pumped storage</td></tr>
+  <tr><td>Consumption</td><td>410 grid load, 4359 residual load, 4387 pumped-storage consumption</td></tr>
+  <tr><td>Day-ahead forecasts</td><td>411 grid load, 4362 residual load, 123 wind onshore, 3791 wind offshore, 125 solar, 715 other, 122 total</td></tr>
+  <tr><td>Installed capacity (annual)</td><td>Download-centre modules 3000186-3004076 (wind, solar, biomass, gas, lignite, nuclear, pumped storage, hard coal, offshore)</td></tr>
+</table>
+<p class="small">Not used, and why: generic tickers (jump at rolls); ICE Endex German and French power roots (FPA/FPR/FPY, FWC/FWD/FWE, FWT, KGW: not EEX, thin open interest); Bloomberg hourly flow tickers (stopped June 2025); Nasdaq German weeklies (not EEX); RWP (a weekend product).</p>
+
+<h1 class="sec" id="sB"><span class="n">B</span>Appendix: reproducing the results</h1>
+<p>All code is in <code>PowerFundamentalsModels/power_stack/</code>. Run from that folder with the repository's Python environment. Raw downloads are cached in <code>data/raw/</code>, so nothing needs Bloomberg again unless a refresh is wanted.</p>
+<table class="tight cmd">
+  <tr><th style="width:27%">Step</th><th>Command</th><th style="width:27%">Output</th></tr>
+  <tr><td>Data inventory</td><td><code>python -m scripts.inventory</code></td><td><code>data/inventory.csv</code></td></tr>
+  <tr><td>Unit and DST tests</td><td><code>pytest tests</code></td><td>13 tests</td></tr>
+  <tr><td>Calibrate and backtest (10-15 min)</td><td><code>python -m scripts.run_backtest gas v2_gas</code><br><code>python -m scripts.run_backtest nb v2_nb</code></td><td><code>data/derived/</code> calibration and backtest files</td></tr>
+  <tr><td>Forward fair values, sensitivities, capture, gap history, attribution</td><td><code>python -m scripts.run_forward all v2_gas</code></td><td><code>data/derived/v2_gas/</code></td></tr>
+  <tr><td>FR-DE scenarios</td><td><code>python -m scripts.run_fr_de v2_nb</code></td><td><code>data/derived/v2_nb/fr_de_*</code></td></tr>
+  <tr><td>Figures 0-7</td><td><code>python -m src.figures</code></td><td><code>figures/*.png</code></td></tr>
+  <tr><td>Report figures and this PDF</td><td><code>python -m scripts.report_figures</code><br><code>python -m scripts.build_report_pdf</code></td><td><code>figures/report/</code><br><code>REPORT.pdf</code></td></tr>
+</table>
+<table class="tight">
+  <tr><th style="width:30%">Module</th><th>Role</th></tr>
+  <tr><td><code>src/data_smard.py</code>, <code>src/data_bloomberg.py</code>, <code>src/data_plants.py</code></td><td>One loader per source; tidy frames in UTC with explicit units</td></tr>
+  <tr><td><code>src/bbg_search.py</code></td><td>Bloomberg instrument search and contract checks</td></tr>
+  <tr><td><code>src/units.py</code></td><td>Conversions and DST helpers (tested)</td></tr>
+  <tr><td><code>src/fleet.py</code>, <code>src/capacity.py</code>, <code>src/fuels.py</code></td><td>Fleet table, monthly capacity, daily fuel prices</td></tr>
+  <tr><td><code>src/stack.py</code></td><td>Supply curve, clearing, storage, scarcity mark-up</td></tr>
+  <tr><td><code>src/calibrate.py</code></td><td>Data-derived parts, import fit, calibration, metrics</td></tr>
+  <tr><td><code>src/forward.py</code>, <code>src/neighbours.py</code></td><td>Weather-year forward runs; neighbour index</td></tr>
+  <tr><td><code>src/figures.py</code>, <code>scripts/report_figures.py</code></td><td>All figures</td></tr>
+</table>
+<p class="small">Results by version: v1 in <code>data/derived/v1/</code> and <code>figures/v1/</code>; v2_gas and v2_nb in <code>data/derived/v2_gas/</code> and <code>data/derived/v2_nb/</code>. The files directly in <code>data/derived/</code> are the current model (v2_gas).</p>
+
+<h1 class="sec" id="sC"><span class="n">C</span>Appendix: glossary</h1>
+<table class="tight">
+  <tr><th style="width:24%">Term</th><th>Meaning here</th></tr>
+  <tr><td>Bias</td><td>Mean of model − actual. Negative = model too cheap.</td></tr>
+  <tr><td>Capture rate</td><td>Output-weighted average price of a technology divided by the baseload price over the same period.</td></tr>
+  <tr><td>CCGT, OCGT</td><td>Combined-cycle and open-cycle gas turbines.</td></tr>
+  <tr><td>CHP, heat-led</td><td>Combined heat and power plants that run to supply heat, whatever the power price.</td></tr>
+  <tr><td>c<sub>ref</sub></td><td>Marginal cost of a reference 50%-efficient CCGT: the anchor of the gas-anchored import curve.</td></tr>
+  <tr><td>EKBG, KVBG</td><td>German laws: the 2022-24 emergency market return of reserve coal units, and the coal exit (closures from 2028 in the model's data).</td></tr>
+  <tr><td>Fair value (FV)</td><td>Mean model price over a delivery period across 11 weather years, using fuel forwards on the pricing date.</td></tr>
+  <tr><td>Gap</td><td>EEX settlement − model fair value.</td></tr>
+  <tr><td>HHV, LHV</td><td>Higher and lower heating value. TTF is HHV; efficiencies are LHV; LHV price = HHV price ÷ 0.9.</td></tr>
+  <tr><td>MAE</td><td>Mean absolute error of hourly prices.</td></tr>
+  <tr><td>Merit order</td><td>Supply offers sorted by price; the price is set where cumulative supply meets demand.</td></tr>
+  <tr><td>Must-run</td><td>Output that does not respond to the power price: biomass, hydro, heat-led CHP, minimum output of large thermal units.</td></tr>
+  <tr><td>REMIT</td><td>EU regulation requiring plant outages to be published; the source of the outage data via Bloomberg.</td></tr>
+  <tr><td>Residual load</td><td>Load minus wind, solar and other must-run: what thermal plants and imports must cover.</td></tr>
+  <tr><td>Shapley attribution</td><td>Splitting a change among inputs by averaging each input's effect over every order of switching inputs.</td></tr>
+  <tr><td>SRMC</td><td>Short-run marginal cost: fuel plus carbon plus variable cost per MWh of electricity.</td></tr>
+  <tr><td>Weather year</td><td>A historical year (2015-2025) of hourly wind, solar, load shape and hydro, applied to today's capacity and fleet.</td></tr>
+  <tr><td>v1, v2_gas, v2_nb</td><td>Model versions: first build; availability fix (current); availability fix with neighbour-anchored imports.</td></tr>
+</table>
+
+</body>
+</html>
