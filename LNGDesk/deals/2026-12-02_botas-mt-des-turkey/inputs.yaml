@@ -45,6 +45,13 @@ costs:
   target_margin_musd: 0.0           # DEFAULT: breakeven; type a margin per cargo in the workbook
   offer_x: null                     # null = open on the rounded quantity-weighted breakeven x
 
+# Insurance in favour of BOTAS (trader, 08-Dec-26): 100 M USD cover at 3.5% a year, paid from deal signing
+# until the last cargo. Total premium = amount x rate x years, spread evenly over the cargoes.
+insurance:
+  amount_musd: 100.0
+  rate_pa: 0.035
+  signing_date: 2027-01-01          # DEFAULT: signing date not given; yellow input in the workbook
+
 # Turkish discharge ports. Distances from Sabine Pass; charges are the port's own (before the cap).
 nwe_port: Gate
 ports:

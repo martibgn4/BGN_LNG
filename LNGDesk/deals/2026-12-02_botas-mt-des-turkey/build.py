@@ -4,7 +4,8 @@ CP = TTF(Month M) - x. The cargo is bought at the fair FOB Sabine (its NWE netba
 the breakeven DES Turkey price is the equivalent DES NWE plus the extra shipping to Turkey:
 
     fair FOB      = (DES_NWE x Q_unload_NWE - NWE charter - fuel - ports - EUA) / Q_load
-    breakeven DES = (fair FOB x Q_load + TR charter + fuel + ports (capped) + straits) / Q_unload_TR
+    breakeven DES = (fair FOB x Q_load + TR charter + fuel + ports (capped) + straits + insurance) / Q_unload_TR
+    insurance     = BOTAS cover x rate x years (signing to last cargo arrival) / number of cargoes
     breakeven x   = TTF(M) - breakeven DES
     P&L at offer  = (TTF(M) - x) x Q_unload_TR - TR costs - fair FOB x Q_load
 
@@ -134,6 +135,14 @@ def _mstart(ts: pd.Timestamp) -> pd.Timestamp:
     return pd.Timestamp(ts.year, ts.month, 1)
 
 
+def insurance(ins: dict, last_arrival: pd.Timestamp, n: int) -> dict:
+    """BOTAS insurance (trader, 08-Dec-26): amount x rate x years from signing to the last cargo,
+    spread evenly over the n cargoes (M$)."""
+    years = (pd.Timestamp(last_arrival) - pd.Timestamp(ins["signing_date"])).days / 365
+    total = ins["amount_musd"] * ins["rate_pa"] * years
+    return {"years": years, "total": total, "per_cargo": total / n, "end": pd.Timestamp(last_arrival)}
+
+
 def model(inp: dict, market: pd.DataFrame, fuel: float, offer_x: float, base_port: str, worst_port: str
           ) -> pd.DataFrame:
     c, k, ports, ts = inp["cargo"], inp["costs"], inp["ports"], inp["termsheet"]
@@ -155,8 +164,10 @@ def model(inp: dict, market: pd.DataFrame, fuel: float, offer_x: float, base_por
             chg = min(chg, cap * esc)
         return rt, unload, charter * rt / 1e6, fuel * c["fo_consumption_t_per_day"] * rt / 1e6, chg
 
+    sched = schedule(ts)
+    ins = insurance(inp["insurance"], sched[-1]["start"] + pd.Timedelta(days=c["arrival_day_in_window"]), len(sched))
     out = []
-    for i, w in enumerate(schedule(ts), 1):
+    for i, w in enumerate(sched, 1):
         arrival = w["start"] + pd.Timedelta(days=c["arrival_day_in_window"])
         mm = _mstart(w["start"])
         load = arrival - pd.Timedelta(days=sea(base_port))
@@ -170,10 +181,12 @@ def model(inp: dict, market: pd.DataFrame, fuel: float, offer_x: float, base_por
         nwe_ports = k["sabine_port_charges_musd"] * esc + chg + k["gate_eua_musd"] * esc + nwe["straits_musd"]
         fob = (des_nwe * un - ch - fu - nwe_ports) / q
         row = {"n": i, "cy": w["cy"], "label": w["label"], "month_m": mm, "load_month": lm, "nwe_month": nwe_m,
-               "ttf_m": ttf_m, "des_nwe": des_nwe, "charter": charter, "fair_fob": fob, "nwe_unload": un}
+               "ttf_m": ttf_m, "des_nwe": des_nwe, "charter": charter, "fair_fob": fob, "nwe_unload": un,
+               "insurance": ins["per_cargo"]}
         for tag, port in (("base", base_port), ("worst", worst_port)):
             rt, un, ch, fu, chg = leg(port, charter, esc, capped=True)
-            cost = ch + fu + k["sabine_port_charges_musd"] * esc + chg + k["turkey_eua_musd"] * esc + ports[port]["straits_musd"]
+            cost = ch + fu + k["sabine_port_charges_musd"] * esc + chg + k["turkey_eua_musd"] * esc + ports[port]["straits_musd"] \
+                + ins["per_cargo"]
             f = k["payment_days"] / 365 * k["finance_rate"]   # finance cost = sale price x days/365 x rate
             be = (fob * q + cost) / un / (1 - f)
             row |= {f"{tag}_unload": un, f"{tag}_be_price": be, f"{tag}_be_x": ttf_m - be,
@@ -241,10 +254,10 @@ CARGO_COLS = [
     ("base_ports", "AE", "TR base ports (capped)+straits M$", MUSD,
      "=sabine_chg*S{r}+MIN(INDEX(port_chg,MATCH(base_port,port_names,0)),cap)*S{r}+tr_eua*S{r}"
      "+INDEX(port_straits,MATCH(base_port,port_names,0))"),
-    ("base_be_price", "AF", "TR base BREAKEVEN DES $/MMBtu (incl. finance)", PX, "=(Y{r}*qty+AC{r}+AD{r}+AE{r})/AB{r}/(1-pay_days/365*fin_rate)"),
+    ("base_be_price", "AF", "TR base BREAKEVEN DES $/MMBtu (incl. finance & insurance)", PX, "=(Y{r}*qty+AC{r}+AD{r}+AE{r}+ins_cargo)/AB{r}/(1-pay_days/365*fin_rate)"),
     ("base_be_x", "AG", "TR base BREAKEVEN x", PX, "=N{r}-AF{r}"),
-    ("base_x_margin", "AH", "TR base x for target margin", PX, "=N{r}-(Y{r}*qty+AC{r}+AD{r}+AE{r}+margin)/AB{r}/(1-pay_days/365*fin_rate)"),
-    ("base_pnl", "AI", "TR base P&L at offer x M$", MUSD, "=(N{r}-offer_x)*(1-pay_days/365*fin_rate)*AB{r}-AC{r}-AD{r}-AE{r}-Y{r}*qty"),
+    ("base_x_margin", "AH", "TR base x for target margin", PX, "=N{r}-(Y{r}*qty+AC{r}+AD{r}+AE{r}+ins_cargo+margin)/AB{r}/(1-pay_days/365*fin_rate)"),
+    ("base_pnl", "AI", "TR base P&L at offer x M$", MUSD, "=(N{r}-offer_x)*(1-pay_days/365*fin_rate)*AB{r}-AC{r}-AD{r}-AE{r}-ins_cargo-Y{r}*qty"),
     ("base_qcheck", "AJ", "Unload in 3.5-3.8?", None, '=IF(AND(AB{r}>=unl_min,AB{r}<=unl_max),"OK","OUT")'),
     # Turkey worst port
     ("worst_sea", "AK", "Sea days TR worst", N2, "=INDEX(port_dist,MATCH(worst_port,port_names,0))/speed/24"),
@@ -255,10 +268,10 @@ CARGO_COLS = [
     ("worst_ports", "AP", "TR worst ports (capped)+straits M$", MUSD,
      "=sabine_chg*S{r}+MIN(INDEX(port_chg,MATCH(worst_port,port_names,0)),cap)*S{r}+tr_eua*S{r}"
      "+INDEX(port_straits,MATCH(worst_port,port_names,0))"),
-    ("worst_be_price", "AQ", "TR worst BREAKEVEN DES $/MMBtu (incl. finance)", PX, "=(Y{r}*qty+AN{r}+AO{r}+AP{r})/AM{r}/(1-pay_days/365*fin_rate)"),
+    ("worst_be_price", "AQ", "TR worst BREAKEVEN DES $/MMBtu (incl. finance & insurance)", PX, "=(Y{r}*qty+AN{r}+AO{r}+AP{r}+ins_cargo)/AM{r}/(1-pay_days/365*fin_rate)"),
     ("worst_be_x", "AR", "TR worst BREAKEVEN x", PX, "=N{r}-AQ{r}"),
-    ("worst_x_margin", "AS", "TR worst x for target margin", PX, "=N{r}-(Y{r}*qty+AN{r}+AO{r}+AP{r}+margin)/AM{r}/(1-pay_days/365*fin_rate)"),
-    ("worst_pnl", "AT", "TR worst P&L at offer x M$", MUSD, "=(N{r}-offer_x)*(1-pay_days/365*fin_rate)*AM{r}-AN{r}-AO{r}-AP{r}-Y{r}*qty"),
+    ("worst_x_margin", "AS", "TR worst x for target margin", PX, "=N{r}-(Y{r}*qty+AN{r}+AO{r}+AP{r}+ins_cargo+margin)/AM{r}/(1-pay_days/365*fin_rate)"),
+    ("worst_pnl", "AT", "TR worst P&L at offer x M$", MUSD, "=(N{r}-offer_x)*(1-pay_days/365*fin_rate)*AM{r}-AN{r}-AO{r}-AP{r}-ins_cargo-Y{r}*qty"),
 ]
 COL = {k: col for k, col, *_ in CARGO_COLS}
 FIRST = 6
@@ -340,8 +353,30 @@ def write_workbook(path: Path, inp: dict, market: pd.DataFrame, meta: dict, offe
     for i, (label, v, unit, name, fmt, note) in enumerate(rows):
         inp_row(27 + i, label, v, unit, name, fmt, note)
 
+    # BOTAS insurance (trader, 08-Dec-26)
+    ins = inp["insurance"]
+    _cell(ws, "B38", "BOTAS INSURANCE", F_HEAD, fill=NAVY)
+    for col in "CDEF":
+        ws[f"{col}38"].fill = NAVY
+    arr = f"Cargoes!$F${FIRST}:$F${last}"
+    rows = [
+        ("Insurance amount (cover to BOTAS)", ins["amount_musd"], "M$", "ins_amt", "#,##0.0", "trader 08-Dec-26", YELLOW),
+        ("Insurance cost", ins["rate_pa"], "p.a.", "ins_rate", "0.00%", "trader 08-Dec-26", YELLOW),
+        ("Deal signing date", pd.Timestamp(ins["signing_date"]).to_pydatetime(), "", "ins_sign", DATE,
+         "DEFAULT: type the signing date", YELLOW),
+        ("Cover ends (last cargo arrival)", f"=MAX({arr})", "", "ins_end", DATE, "until the last cargo", GREY),
+        ("Years covered", "=(ins_end-ins_sign)/365", "years", "ins_years", N2, None, GREY),
+        ("Total insurance premium", "=ins_amt*ins_rate*ins_years", "M$", "ins_total", MUSD, None, GREY),
+        ("Insurance per cargo (even split)", f"=ins_total/COUNT(Cargoes!$A${FIRST}:$A${last})", "M$", "ins_cargo",
+         MUSD, "added to every Türkiye cargo's cost", GREY),
+        ("Insurance per MMBtu delivered (base port)", f"=ins_total/SUM(Cargoes!$AB${FIRST}:$AB${last})", "$/MMBtu",
+         None, PX, "for reference", GREY),
+    ]
+    for i, (label, v, unit, name, fmt, note, fill) in enumerate(rows):
+        inp_row(39 + i, label, v, unit, name, fmt, note, fill)
+
     # Ports table
-    pr0 = 37
+    pr0 = 48
     _cell(ws, f"B{pr0}", "PORTS (from Sabine Pass)", F_HEAD, fill=NAVY)
     for col in "CDEF":
         ws[f"{col}{pr0}"].fill = NAVY
@@ -459,7 +494,8 @@ def write_workbook(path: Path, inp: dict, market: pd.DataFrame, meta: dict, offe
         ("Charter cost", f"={pick('nwe_charter')}", f"={pick('base_charter')}", f"={pick('worst_charter')}", "M$", MUSD),
         ("Fuel (FO) cost", f"={pick('nwe_fuel')}", f"={pick('base_fuel')}", f"={pick('worst_fuel')}", "M$", MUSD),
         ("Port + EUA + straits", f"={pick('nwe_ports')}", f"={pick('base_ports')}", f"={pick('worst_ports')}", "M$", MUSD),
-        ("Freight Cost (total)", "=SUM(I{c}:I{d})", "=SUM(J{c}:J{d})", "=SUM(K{c}:K{d})", "M$", MUSD),
+        ("BOTAS insurance", "=0", "=ins_cargo", "=ins_cargo", "M$", MUSD),
+        ("Freight + insurance (total)", "=SUM(I{c}:I{d})", "=SUM(J{c}:J{d})", "=SUM(K{c}:K{d})", "M$", MUSD),
         ("Revenue net of finance", "=(I{s}+I{f})*I{u}", "=(J{s}+J{f})*J{u}", "=(K{s}+K{f})*K{u}", "M$", MUSD),
         ("Purchase cost", "=I{p}*I{q}", "=J{p}*J{q}", "=K{p}*K{q}", "M$", MUSD),
         ("Margin (P&L)", "=I{rv}-I{pc}-I{fc}", "=J{rv}-J{pc}-J{fc}", "=K{rv}-K{pc}-K{fc}", "M$", MUSD),
@@ -468,9 +504,9 @@ def write_workbook(path: Path, inp: dict, market: pd.DataFrame, meta: dict, offe
     base = s0 + 3
     idx = {label: base + i for i, (label, *_) in enumerate(blk)}
     refs = dict(a=idx["Index Price (TTF)"], b=idx["Premium (+)/discount (-)"], c=idx["Charter cost"],
-                d=idx["Port + EUA + straits"], s=idx["Selling Price"], u=idx["Unload Qty"], f=idx["Finance Costs (-)"],
+                d=idx["BOTAS insurance"], s=idx["Selling Price"], u=idx["Unload Qty"], f=idx["Finance Costs (-)"],
                 p=idx["Purchase Price (fair FOB)"], q=idx["Load Qty"], rv=idx["Revenue net of finance"],
-                pc=idx["Purchase cost"], fc=idx["Freight Cost (total)"])
+                pc=idx["Purchase cost"], fc=idx["Freight + insurance (total)"])
     for label, fi, fj, fk, unit, fmt in blk:
         r = idx[label]
         hot = label in ("Margin (P&L)", "Breakeven x")
@@ -554,6 +590,9 @@ def write_workbook(path: Path, inp: dict, market: pd.DataFrame, meta: dict, offe
         ("Same load date for both legs: load = assumed Türkiye arrival - sea days to the base port; NWE arrival = load + Gate sea days.", False),
         ("Boil-off, charter, fuel and port days follow the FOB US workbook (desk 23-Nov-26 / 01-Dec-26).", False),
         ("Finance: BOTAS sale price x payment days/365 x financing rate, per MMBtu sold (Main, COSTS); the breakeven DES price is grossed up by 1/(1 - days/365 x rate). No discounting, no separate credit charge for BOTAS's open credit; no rounding of CP to 2 dp.", False),
+        ("BOTAS insurance (trader, 08-Dec-26): 100 M$ cover at 3.5% a year from deal signing to the last cargo's "
+         "arrival; the total premium is spread evenly over the cargoes as a Türkiye-leg cost (Main, BOTAS INSURANCE), "
+         "so it moves the breakeven DES, the x and the P&L. Not discounted; not on the NWE leg.", False),
         ("", False),
         ("ASSUMPTIONS TO CONFIRM (Marti, 02-Dec-26)", True),
         ("M1  Arrival = window start + 7 days (8th / 23rd). Moves the load month and so the charter rate on some cargoes.", False),
@@ -564,6 +603,8 @@ def write_workbook(path: Path, inp: dict, market: pd.DataFrame, meta: dict, offe
         ("M6  Long-dated curves: Platts NWE strips to 2029, then -0.50 flat (desk); freight Spark30FFA to Dec-28, "
          "then the owned vessel at 84,000 $/d; TTF Bloomberg settlements for every month.", False),
         ("M7  Dardanelles transit for Marmara Ereglisi = 0 (open question T1).", False),
+        ("M8  Insurance from a signing date of 01-Jan-27 (not given; Main C41) to the last arrival; premium split evenly "
+         "per cargo, paid without discounting (Marti, 08-Dec-26).", False),
         ("", False),
         ("TERMS NOT PRICED", True),
         ("Volume tolerance +/-5% and the seller's nomination of unload qty 30 days ahead; BOTAS port switch is costed "
@@ -603,9 +644,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-excel", action="store_true")
     ap.add_argument("--market-csv", type=Path, help="reuse a market CSV saved by a previous run")
+    ap.add_argument("--valuation", type=date.fromisoformat, help="market data date (default today)")
     a = ap.parse_args(argv)
     inp = yaml.safe_load((HERE / "inputs.yaml").read_text(encoding="utf-8"))
-    valuation = date.today()
+    valuation = a.valuation or date.today()
     if a.market_csv:
         market, meta = load_market_csv(a.market_csv)
     else:
@@ -617,8 +659,9 @@ def main(argv=None) -> int:
         v += 1
         out = OUT_DIR / f"{stem}_v{v}.xlsx"
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    market.reset_index().to_csv(OUT_DIR / f"{stem}_market.csv", index=False)
-    (OUT_DIR / f"{stem}_market.yaml").write_text(yaml.safe_dump(meta, allow_unicode=True), encoding="utf-8")
+    if not a.market_csv:
+        market.reset_index().to_csv(OUT_DIR / f"{stem}_market.csv", index=False)
+        (OUT_DIR / f"{stem}_market.yaml").write_text(yaml.safe_dump(meta, allow_unicode=True), encoding="utf-8")
 
     base, worst = inp["termsheet"]["base_port"], inp["worst_port"]
     probe = model(inp, market, meta["fuel"], 0.0, base, worst)
@@ -641,6 +684,7 @@ def main(argv=None) -> int:
         print("  CHECK", "OK" if worst_diff < 1e-6 else "FAILED")
 
     w = py["base_unload"]
+    print(f"Insurance per cargo {py['insurance'].iloc[0]:.4f} M$, total {py['insurance'].sum():.3f} M$")
     print(f"\nOffer x in the workbook: {offer_x:.2f}")
     print(f"Flat breakeven x  base {base}: {(py['base_be_x'] * w).sum() / w.sum():.3f}   "
           f"worst {worst}: {(py['worst_be_x'] * py['worst_unload']).sum() / py['worst_unload'].sum():.3f}")

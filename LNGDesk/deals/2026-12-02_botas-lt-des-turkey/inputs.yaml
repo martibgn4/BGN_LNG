@@ -40,6 +40,13 @@ hedging:
   funding_rate: 0.04                # DEFAULT: same as the finance rate
   hedge_months_before_delivery: 24  # trader, 02-Dec-26: rolling hedge 24 months ahead
 
+# Insurance in favour of BOTAS (trader, 08-Dec-26): 100 M USD cover at 3.5% a year, paid from deal signing
+# until the last cargo. Total premium = amount x rate x years, spread evenly over the cargoes.
+insurance:
+  amount_musd: 100.0
+  rate_pa: 0.035
+  signing_date: 2027-01-01          # DEFAULT: signing date not given; yellow input in the workbook
+
 market:
   months: {first: 2031-10, last: 2041-12}
   sp_global_file: "C:/Users/marti.fernandezreal/BAYEGAN DIS TIC. A.S/LNG Team - 01. Miscellaneous/14. BGN Tools/LT_curves/SP_Global_LNG_and_Gas_Prices_2026_11_06.xlsx"

@@ -64,7 +64,7 @@ def _run_products(dry_run):
 def _run_report(dry_run):
     from Data.lng_report import report
 
-    report.main(sending_to=  report.DEFAULT_RECIPIENTS,
+    report.main(sending_to= report.DEFAULT_RECIPIENTS,
                  send=not dry_run)
 
 

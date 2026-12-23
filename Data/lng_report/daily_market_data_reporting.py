@@ -14,6 +14,10 @@ Each source settles on its own clock, so the "as of" date is shown per column
 rather than assumed to be today. The Spark curves only run about 16 months out,
 so their cells are blank beyond that -- that is the market, not a data failure.
 
+Above the strip, the mail opens with the TTF front month: latest settlement,
+average since it became front and projected average at expiry (``ttf_front``).
+The workbook carries the same block on its own tab.
+
 Run as a script to build and email today's snapshot:
     python -m Data.lng_report.daily_market_data_reporting
 Add ``--dry-run`` to build the table without sending anything.
@@ -39,6 +43,7 @@ from Data.lng_report.bloomberg import BloombergExtractor
 from Data.lng_report.config import ONLINE_DIR, REPO_ROOT
 from Data.lng_report.emailer import send_email
 from Data.lng_report.spark import SPARK_CREDENTIALS_PATH
+from Data.lng_report.ttf_front import ttf_front_month
 
 # --- What the table covers ---------------------------------------------------
 
@@ -514,6 +519,18 @@ def build_market_table(today=None):
     return table, as_of
 
 
+def build_ttf_front(today=None):
+    """The TTF front-month block, or None when it cannot be built.
+
+    Like any column, a failure here is flagged in the mail and holds nothing up.
+    """
+    try:
+        return ttf_front_month(today)
+    except Exception as exc:
+        print(f"TTF front month skipped: {exc!r}")
+        return None
+
+
 # --- Rendering ---------------------------------------------------------------
 
 _BG = "#0D1117"
@@ -522,6 +539,7 @@ _BORDER = "#30363D"
 _ALT_ROW = "#161B22"
 _MUTED = "#8B949E"
 _ALERT = "#F85149"
+_POSITIVE = "#3FB950"
 
 
 def _format_value(value, decimals):
@@ -553,8 +571,113 @@ def _publication_rows_html(as_of):
     return "\n        ".join(lines)
 
 
-def render_market_table_html(table, as_of, report_date):
-    """Render the table as inline-styled HTML that survives Outlook."""
+def _ttf_front_rows(front):
+    """``(label, period, (EUR/MWh, $/MMBtu), sessions)`` for each row of the block."""
+    day = "%d-%b-%y"
+    since = f"{front.start.strftime(day)} \u2192"
+    return [
+        ("Latest settlement", front.as_of.strftime(day), front.latest, "1"),
+        ("Average since front", f"{since} {front.as_of.strftime(day)}",
+         front.average, str(front.sessions)),
+        ("Latest \u2212 average since front", "", front.difference, ""),
+        ("Projected Average", f"{since} {front.expiry.strftime(day)}",
+         front.projected, f"{front.sessions} + {front.sessions_left}"),
+    ]
+
+
+def _ttf_front_notes(front):
+    """``(what the projection means, sources and method)`` as plain text."""
+    day = "%d-%b-%y"
+    name, expiry = front.month.strftime("%b-%y"), front.expiry.strftime(day)
+    if front.sessions_left:
+        plural = "s" if front.sessions_left > 1 else ""
+        projection = (
+            f"the average {name} would end on at expiry ({expiry}) if the "
+            f"{front.sessions_left} session{plural} left settled at the latest settlement "
+            f"({front.latest[0]:.2f} EUR/MWh) and the latest 16:30 fix.")
+    else:
+        projection = (f"{name} expired on {expiry}, so this is its final average. "
+                      f"The next contract appears here after its first settlement as front.")
+    source = (
+        f"ICE Endex TTF settlements ({front.ticker}, Bloomberg PX_SETTLE). Front since "
+        f"{front.previous_month.strftime('%b-%y')} expired on "
+        f"{front.previous_expiry.strftime(day)}; {name} last trading day {expiry}. "
+        f"$/MMBtu = EUR/MWh \u00d7 EURUSD / 3.412142, each day at that day's 16:30 BGN fix "
+        f"(EUR F163 Curncy: {front.fx_latest:.5f} latest, {front.fx_average:.5f} window average).")
+    return projection, source
+
+
+def _ttf_front_missing(front):
+    """Warning text when Bloomberg lacks a settlement inside the window, else ''."""
+    if not front.missing:
+        return ""
+    return (f"{front.missing} session(s) since {front.start.strftime('%d-%b-%y')} have no "
+            f"settlement on Bloomberg and are left out of the averages.")
+
+
+def _ttf_front_html(front):
+    """The TTF front-month block that opens the mail."""
+    if front is None:
+        return (f'<div style="text-align:center; font-size:12px; color:{_ALERT}; '
+                f'margin:4px 0 12px 0;">TTF front month: unavailable</div>')
+
+    name = front.month.strftime("%b-%y")
+    cell = f"border:1px solid {_BORDER}; padding:4px 10px; white-space:nowrap;"
+
+    rows = []
+    for i, (label, period, prices, sessions) in enumerate(_ttf_front_rows(front)):
+        is_difference = label.startswith("Latest \u2212")
+        price_cells = ""
+        for price in prices:
+            style = "font-weight:bold;"
+            if is_difference:
+                style = f"color:{_ALERT if price < 0 else _POSITIVE};"
+            shown = f"{price:+,.2f}" if is_difference else f"{price:,.2f}"
+            shown = shown.replace("-", "\u2212")
+            price_cells += f'<td style="{cell} text-align:right; {style}">{shown}</td>'
+        rows.append(
+            f'<tr style="background-color:{_ALT_ROW if i % 2 else _BG};">'
+            f'<td style="{cell} text-align:left; font-weight:bold;">{label}</td>'
+            f'<td style="{cell} text-align:left; color:{_MUTED};">{period}</td>'
+            f'{price_cells}'
+            f'<td style="{cell} text-align:center; color:{_MUTED};">{sessions}</td></tr>'
+        )
+    body = "\n".join(rows)
+
+    projection, source = _ttf_front_notes(front)
+    missing = _ttf_front_missing(front)
+    if missing:
+        missing = f'<div style="color:{_ALERT}; margin-top:4px;">{missing}</div>'
+
+    return f"""<h2 style="text-align:center; font-size:15px; margin:10px 0 8px 0;">
+        TTF front month ({name}): latest settlement vs average since it became front
+    </h2>
+    <table align="center" cellpadding="0" cellspacing="0" border="0"
+           style="border-collapse:collapse; font-size:13px; margin:0 auto; color:{_FG};">
+        <tr style="background-color:{_ALT_ROW};">
+            <th rowspan="2" style="{cell} text-align:left;">TTF {name}</th>
+            <th rowspan="2" style="{cell} text-align:left;">Period</th>
+            <th colspan="2" style="{cell} text-align:center;">Price</th>
+            <th rowspan="2" style="{cell} text-align:center;">Sessions</th>
+        </tr>
+        <tr style="background-color:{_ALT_ROW};">
+            <th style="{cell} text-align:right;">EUR/MWh</th>
+            <th style="{cell} text-align:right;">$/MMBtu</th>
+        </tr>
+{body}
+    </table>
+    <div style="text-align:center; font-size:11px; margin:6px 0 18px 0;">
+        <div><b>Projected Average</b>: {projection}</div>
+        <div style="color:{_MUTED}; margin-top:4px;">{source}</div>
+        {missing}
+    </div>"""
+
+
+def render_market_table_html(table, as_of, report_date, ttf_front=None):
+    """Render the mail as inline-styled HTML that survives Outlook.
+
+    `ttf_front` is the block from `build_ttf_front`; None shows as unavailable.
+    """
     published = _publication_rows_html(as_of)
 
     header_cells = "".join(
@@ -587,6 +710,7 @@ def render_market_table_html(table, as_of, report_date):
     <h1 style="text-align:center; font-size:20px; margin:8px 0;">
         BGN LNG Desk: Settlements as of {report_date.strftime('%d-%b-%Y')}
     </h1>
+    {_ttf_front_html(ttf_front)}
     <div style="text-align:center; font-size:12px; color:{_FG}; margin:4px 0 12px 0;">
         {published}
     </div>
@@ -625,7 +749,47 @@ _XL_HEADER_FILL = "FF161B22"
 _XL_HEADER_FONT = "FFFFFFFF"
 
 
-def write_market_table_xlsx(table, as_of, report_date, xlsx_path):
+def _write_ttf_front_sheet(workbook, front):
+    """Add the TTF front-month block as a second tab.
+
+    It gets its own tab so the curves keep their rows on the first one, for
+    anything that already links to them.
+    """
+    from openpyxl.styles import Alignment, Font, PatternFill
+
+    sheet = workbook.create_sheet("TTF front month")
+    name = front.month.strftime("%b-%y")
+    sheet["A1"] = (f"TTF front month ({name}): latest settlement vs average since it "
+                   f"became front")
+    sheet["A1"].font = Font(bold=True, size=13)
+
+    headers = [f"TTF {name}", "Period", "EUR/MWh", "$/MMBtu", "Sessions"]
+    for column, header in enumerate(headers, start=1):
+        cell = sheet.cell(row=3, column=column, value=header)
+        cell.font = Font(bold=True, color=_XL_HEADER_FONT)
+        cell.fill = PatternFill("solid", fgColor=_XL_HEADER_FILL)
+        cell.alignment = Alignment(horizontal="center")
+
+    rows = _ttf_front_rows(front)
+    for row, (label, period, prices, sessions) in enumerate(rows, start=4):
+        sheet.cell(row=row, column=1, value=label).font = Font(bold=True)
+        sheet.cell(row=row, column=2, value=period or None)
+        for column, price in enumerate(prices, start=3):
+            sheet.cell(row=row, column=column, value=price).number_format = "#,##0.00"
+        cell = sheet.cell(row=row, column=5,
+                          value=int(sessions) if sessions.isdigit() else sessions or None)
+        cell.alignment = Alignment(horizontal="center")
+
+    projection, source = _ttf_front_notes(front)
+    notes = [f"Projected Average: {projection}", source, _ttf_front_missing(front)]
+    for row, note in enumerate(filter(None, notes), start=5 + len(rows)):
+        sheet.cell(row=row, column=1, value=note).font = Font(italic=True, size=9)
+
+    for column, width in zip("ABCDE", (30, 26, 12, 12, 12)):
+        sheet.column_dimensions[column].width = width
+
+
+def write_market_table_xlsx(table, as_of, report_date, xlsx_path, ttf_front=None):
     """Write the settlement table to `xlsx_path` as a formatted worksheet.
 
     Values are written as real numbers and delivery months as real dates, so
@@ -688,6 +852,9 @@ def write_market_table_xlsx(table, as_of, report_date, xlsx_path):
     for column in range(2, len(COLUMNS) + 2):
         sheet.column_dimensions[get_column_letter(column)].width = 13
 
+    if ttf_front is not None:
+        _write_ttf_front_sheet(workbook, ttf_front)
+
     Path(xlsx_path).parent.mkdir(parents=True, exist_ok=True)
     workbook.save(xlsx_path)
     print(f"Settlement workbook written to {xlsx_path}")
@@ -722,7 +889,8 @@ def main(sending_to=DEFAULT_RECIPIENTS, dry_run=False, out_path=None,
         xlsx_path = online_xlsx_path(report_date)
 
     table, as_of = build_market_table(report_date)
-    html = render_market_table_html(table, as_of, report_date)
+    ttf_front = build_ttf_front(report_date)
+    html = render_market_table_html(table, as_of, report_date, ttf_front)
 
     if out_path:
         # The published copy is a convenience, not the deliverable -- the table
@@ -739,13 +907,15 @@ def main(sending_to=DEFAULT_RECIPIENTS, dry_run=False, out_path=None,
     attachment = None
     if xlsx_path:
         try:
-            attachment = write_market_table_xlsx(table, as_of, report_date, xlsx_path)
+            attachment = write_market_table_xlsx(table, as_of, report_date, xlsx_path,
+                                                 ttf_front)
         except Exception as exc:
             # A workbook that fails to write must not hold up the mail -- the
             # table is in the body either way.
             print(f"Settlement workbook skipped: {exc!r}")
 
     if dry_run:
+        print(ttf_front)
         print(table.to_string())
         return table
 

@@ -10,7 +10,13 @@ Per quarter (one cargo, delivery month unknown, so the quarter's three months):
     fair slope  = (JKM - constant) / Brent(formula)           the slope at which the deal = JKM
     P&L         = BGN margin x delivered TBtu                 M$ per cargo, undiscounted. BGN margin
                                                               = JKM - deal price when BGN buys (side:
-                                                              buy), deal price - JKM when it sells
+                                                              buy), deal price - JKM when it sells,
+                                                              less the finance and hedging costs
+    costs       = (JKM + deal price) x days/365 x finance rate  finance, sale and purchase sides
+                + fee per leg x legs                            hedging fees (Brent and JKM legs)
+                + (deal price + JKM) x IM % x funding x months/12   IM on both legs
+    net fair slope = the slope at which the P&L after costs is 0
+Finance and hedging follow the Turkey LT deal (trader, 04-Dec-26); "Finance & Hedging" blocks under the deal.
 Brent for calendar month M is the ICE Brent futures contract M+2 (the front month during M).
 
 The workbook is laid out like the desk's FOB template (same styles). Two tabs, same layout:
@@ -55,6 +61,10 @@ ASIA_ROWS = {   # what each Platts LT Asia row is (Platts file, "Forecast prices
     "Asia Spot": "S&P Global Energy Asia spot price, the JKM",
 }
 FIRST_ROW = 7
+# Net fair slope (K17): the deal price at which the margin after costs is 0, as a slope of Brent.
+# f = C21/365*C22 (finance), g = C28 (IM rate per leg), h = C23*C24 (fees); G18 = JKM, C14 constant, C17 Brent.
+FAIR_NET_BUY = "=((G18*(1-C21/365*C22-C28)-C23*C24)/(1+C21/365*C22+C28)-C14)/C17"
+FAIR_NET_SELL = "=((G18*(1+C21/365*C22+C28)+C23*C24)/(1-C21/365*C22-C28)-C14)/C17"
 TOLERANCE = 1e-9
 THIN = Side(style="thin")
 
@@ -83,12 +93,14 @@ TABLE = [
     ("AD", "JKM", "USD/MMBTU", "=G18", "jkm_q"),
     ("AE", "DEAL - JKM", "USD/MMBTU", "=K14", "gap"),
     ("AF", "FAIR SLOPE", "% BRENT", "=K12", "fair_slope"),
-    ("AG", "P&L / cargo", "MUSD", "=K18", "pnl"),
+    ("AG", "FIN + HEDGE", "USD/MMBTU", "=G28", "costs"),
+    ("AH", "NET FAIR SLOPE", "% BRENT", "=K17", "fair_slope_net"),
+    ("AI", "P&L / cargo", "MUSD", "=K18", "pnl"),
 ]
 WIDTHS = {"A": 2, "B": 18, "C": 10.5, "D": 8.5, "E": 3, "F": 18, "G": 10.5, "H": 8.5, "I": 3, "J": 16,
           "K": 10.5, "L": 8.5, "M": 3, "N": 16, "O": 5, "P": 3, "Q": 10, "R": 10, "S": 11, "T": 12,
           "U": 10, "V": 34, "W": 3, "X": 3, "Y": 3, "Z": 11, "AA": 10.5, "AB": 9, "AC": 10, "AD": 9,
-          "AE": 10, "AF": 10, "AG": 10}
+          "AE": 10, "AF": 10, "AG": 10, "AH": 10, "AI": 10}
 
 
 # --- Data -----------------------------------------------------------------------------
@@ -226,11 +238,28 @@ def lt_market(annual: pd.DataFrame, months: list[pd.Timestamp], asia_row: str, t
 # --- Valuation ------------------------------------------------------------------------
 
 
-def value_quarters(market: pd.DataFrame, deal: dict) -> pd.DataFrame:
+def cost_rates(costs: dict) -> tuple[float, float, float]:
+    """(f, g, h): finance share of each side's price, IM share of each leg's price, hedging fees $/MMBtu."""
+    f = costs["payment_days"] / 365 * costs["finance_rate"]
+    g = costs["im_pct_of_notional"] * costs["funding_rate"] * costs["hedge_months_before_delivery"] / 12
+    h = costs["fee_per_leg_usd_mmbtu"] * costs["legs"]
+    return f, g, h
+
+
+def net_fair_slope(jkm: float, brent: float, const: float, costs: dict, buy: bool) -> float:
+    """Slope at which the margin after finance and hedging costs is zero."""
+    f, g, h = cost_rates(costs)
+    price = (jkm * (1 - f - g) - h) / (1 + f + g) if buy else (jkm * (1 + f + g) + h) / (1 - f - g)
+    return (price - const) / brent
+
+
+def value_quarters(market: pd.DataFrame, deal: dict, costs: dict) -> pd.DataFrame:
     n, lag = int(deal["brent_averaging_months"]), int(deal["brent_lag_months"])
     slope, const = float(deal["slope_of_brent"]), float(deal["constant_usd_mmbtu"])
     vol, prem = float(deal["cargo_tbtu_delivered"]), float(deal["jkm_premium_usd_mmbtu"])
-    sign = 1 if deal.get("side", "sell") == "buy" else -1     # BGN margin = sign x (JKM - deal price)
+    buy = deal.get("side", "sell") == "buy"
+    sign = 1 if buy else -1                                   # BGN margin = sign x (JKM - deal price)
+    f, g, h = cost_rates(costs)
 
     def brent_formula(m):
         window = [_shift(m, -lag - k) for k in range(n)]
@@ -244,9 +273,12 @@ def value_quarters(market: pd.DataFrame, deal: dict) -> pd.DataFrame:
         jkm_q = sum(market.at[m, "jkm"] for m in months) / 3 + prem
         deal_price = slope * brent_q + const
         margin = sign * (jkm_q - deal_price)
+        cost = (deal_price + jkm_q) * (f + g) + h   # finance on both sides, IM on both legs, fees
         rows.append(dict(quarter_start=q, quarter=f"Q{(q.month - 1) // 3 + 1}-{q.year % 100:02d}",
                          brent_q=brent_q, deal_price=deal_price, jkm_q=jkm_q, gap=margin,
-                         fair_slope=(jkm_q - const) / brent_q, pnl=margin * vol))
+                         fair_slope=(jkm_q - const) / brent_q, costs=cost,
+                         fair_slope_net=net_fair_slope(jkm_q, brent_q, const, costs, buy),
+                         pnl_gross=margin * vol, pnl=(margin - cost) * vol))
     return pd.DataFrame(rows).set_index("quarter_start")
 
 
@@ -266,14 +298,14 @@ def _put(ws, ref, value, style, *, fmt=None, bottom=False, align=None):
         cell.alignment = Alignment(horizontal=align, vertical=cell.alignment.vertical)
 
 
-def _block(ws, st, cols, title, rows, bar):
-    """A template block: header bar, label/value/unit rows, a closing green bar."""
+def _block(ws, st, cols, title, rows, bar, top=10):
+    """A template block: header bar (row ``top``), seven label/value/unit rows, a closing green bar."""
     lab, val, unit = cols
-    _put(ws, f"{lab}10", title, st["hdr"])
-    _put(ws, f"{val}10", None, st["hdr_mid"])
-    _put(ws, f"{unit}10", None, st["hdr_end"])
-    ws.merge_cells(f"{lab}10:{val}10")  # as in the template (B10:C10)
-    for r in range(11, 18):
+    _put(ws, f"{lab}{top}", title, st["hdr"])
+    _put(ws, f"{val}{top}", None, st["hdr_mid"])
+    _put(ws, f"{unit}{top}", None, st["hdr_end"])
+    ws.merge_cells(f"{lab}{top}:{val}{top}")  # as in the template (B10:C10)
+    for r in range(top + 1, top + 8):
         label, value, u, kind = rows.get(r, (None, None, None, "value"))
         _put(ws, f"{lab}{r}", label, st["label"])
         style = {"input": st["input"], "pct": st["pct_input"], "text": st["input_text"]}.get(kind, st["value"])
@@ -285,9 +317,9 @@ def _block(ws, st, cols, title, rows, bar):
             ws[f"{val}{r}"]._style = copy(st["input"])
             ws[f"{val}{r}"].number_format = "0"
     label, value, u, fmt = bar
-    _put(ws, f"{lab}18", label, st["bar_label"])
-    _put(ws, f"{val}18", value, st["bar_value"], fmt=fmt)
-    _put(ws, f"{unit}18", u, st["bar_unit"])
+    _put(ws, f"{lab}{top + 8}", label, st["bar_label"])
+    _put(ws, f"{val}{top + 8}", value, st["bar_value"], fmt=fmt)
+    _put(ws, f"{unit}{top + 8}", u, st["bar_unit"])
 
 
 def _write_picker(ws, st, label_ref: str, label: str, value_ref: str, value: str) -> None:
@@ -377,12 +409,12 @@ def _write_tab(ws, st, cfg: dict, tab: dict) -> None:
          align="right")
     for (lab, val, unit), label, formula in ((("B", "C", "D"), "Cost" if buy else "Revenue", "=C18*C11"),
                                              (("F", "G", "H"), named("Value at ") if buy else "Revenue", "=G18*G11"),
-                                             (("J", "K", "L"), "P&L", "=G5-C5" if buy else "=C5-G5")):
+                                             (("J", "K", "L"), "P&L (net)", "=K18")):
         _put(ws, f"{lab}5", label, st["pnl_label"])
         _put(ws, f"{val}5", formula, st["pnl_value"])
         _put(ws, f"{unit}5", "M$", st["pnl_unit"])
-    _put(ws, "J7", "Fair Slope", st["kpi_label"])
-    _put(ws, "K7", "=K12", st["kpi_value"], fmt="0.00%")
+    _put(ws, "J7", "Fair Slope (net)", st["kpi_label"])
+    _put(ws, "K7", "=K17", st["kpi_value"], fmt="0.00%")
     _put(ws, "L7", "Brent", st["kpi_unit"])
 
     # The three blocks (rows 10-18)
@@ -408,7 +440,31 @@ def _write_tab(ws, st, cfg: dict, tab: dict) -> None:
         else ("Deal - Fair Slope", "=K11-K12", "of Brent", "pct_value"),
         14: (named(after=" - Deal"), "=G18-C18", "$/MMBtu", "value") if buy
         else (named("Deal - "), "=C18-G18", "$/MMBtu", "value"),
-    }, ("P&L / cargo", "=K14*C11", "M$", None))
+        15: ("Finance & Hedging (-)", "=-G28", "$/MMBtu", "value"),
+        16: ("Net Margin", "=K14+K15", "$/MMBtu", "value"),
+        17: ("Fair Slope (net)", FAIR_NET_BUY if buy else FAIR_NET_SELL, "of Brent", "pct_value"),
+    }, ("P&L / cargo", "=K16*C11", "M$", None))
+
+    # Finance & hedging (rows 20-28): inputs under the deal, costs per MMBtu under the market leg
+    costs = cfg["costs"]
+    _block(ws, st, ("B", "C", "D"), "Finance & Hedging", {
+        21: ("Payment Days", costs["payment_days"], "days", "int"),
+        22: ("Finance Rate", costs["finance_rate"], "p.a.", "pct"),
+        23: ("Hedge Fee per Leg", costs["fee_per_leg_usd_mmbtu"], "$/MMBtu", "input"),
+        24: ("Hedge Legs", costs["legs"], "legs", "int"),
+        25: ("IM per Leg", costs["im_pct_of_notional"], "of notional", "pct"),
+        26: ("IM Funding Rate", costs["funding_rate"], "p.a.", "pct"),
+        27: ("Hedge Months Ahead", costs["hedge_months_before_delivery"], "months", "int"),
+    }, ("IM Cost Rate", "=C25*C26*C27/12", "of price", "0.00%"), top=20)
+    _block(ws, st, ("F", "G", "H"), "Finance & Hedging Costs", {
+        21: (named("Finance (sale @ ", ")") if buy else "Finance (sale @ deal)",
+             f"={'G18' if buy else 'C18'}*C21/365*C22", "$/MMBtu", "value"),
+        22: ("Finance (buy from IRH)" if buy else named("Finance (buy @ ", ")"),
+             f"={'C18' if buy else 'G18'}*C21/365*C22", "$/MMBtu", "value"),
+        23: ("Hedging Fees", "=C23*C24", "$/MMBtu", "value"),
+        24: ("IM, Brent Leg", "=C18*C28", "$/MMBtu", "value"),
+        25: (named("IM, ", " Leg"), "=G18*C28", "$/MMBtu", "value"),
+    }, ("Total Costs", "=SUM(G21:G25)", "$/MMBtu", None), top=20)
 
     # Yearly P&L boxes (column N), as in the template
     years = sorted({q.year for q in q_list})
@@ -416,7 +472,7 @@ def _write_tab(ws, st, cfg: dict, tab: dict) -> None:
     for i, year in enumerate(years):
         rows = [FIRST_ROW + j for j, q in enumerate(q_list) if q.year == year]
         _put(ws, f"N{7 + 3 * i}", f"{year} P&L ({len(rows)} cargoes)", st["box_label"])
-        _put(ws, f"N{8 + 3 * i}", "=" + "+".join(f"AG{r}" for r in rows), st["box_value"])
+        _put(ws, f"N{8 + 3 * i}", "=" + "+".join(f"AI{r}" for r in rows), st["box_value"])
         _put(ws, f"O{8 + 3 * i}", "M$", st["box_unit"])
         used.append(f"N{8 + 3 * i}")
     total_row = 8 + 3 * len(years)
@@ -457,8 +513,13 @@ def _write_tab(ws, st, cfg: dict, tab: dict) -> None:
                  f"{deal['brent_averaging_months']} month(s), lag {deal['brent_lag_months']}; one cargo per "
                  f"quarter {quarters['quarter'].iloc[0]}..{quarters['quarter'].iloc[-1]}, "
                  f"{deal['cargo_tbtu_delivered']:g} TBtu delivered; BGN {'buys' if buy else 'sells'} (trader, 23-Nov-26)"),
-        ("Valuation", "Quarter average of both legs (delivery month not fixed); P&L undiscounted, > 0 = BGN "
-                      + ("buys below" if buy else "sells above") + f" {tab['vs']}"),
+        ("Valuation", "Quarter average of both legs (delivery month not fixed); P&L undiscounted, after finance "
+                      "and hedging costs, > 0 = BGN " + ("buys below" if buy else "sells above") + f" {tab['vs']}"),
+        ("Costs", f"As the Turkey LT deal (trader, 04-Dec-26): finance = (JKM + deal price) x "
+                  f"{cfg['costs']['payment_days']} days/365 x {cfg['costs']['finance_rate']:.1%}; hedging "
+                  f"{cfg['costs']['fee_per_leg_usd_mmbtu']:.2f} $/MMBtu x {cfg['costs']['legs']} legs (Brent, JKM); IM "
+                  f"{cfg['costs']['im_pct_of_notional']:.0%} of each leg funded at {cfg['costs']['funding_rate']:.1%} for "
+                  f"{cfg['costs']['hedge_months_before_delivery']} months. Fee, IM % and days are defaults to confirm"),
     ] + [("Note", w) for w in tab["notes"]]
     top = (annual["last"] if annual is not None else m_last) + 3
     _put(ws, f"Q{top}", "Sources", st["mkt_title"])
@@ -487,17 +548,20 @@ def _write_tab(ws, st, cfg: dict, tab: dict) -> None:
         _put(ws, f"Z{r}", q.to_pydatetime(), st["tbl_month"], bottom=line)
         for col, *_rest, key in TABLE:
             style = st["tbl_first"] if col == "AA" else st["tbl_value"]
-            fmt = "General" if key == "quarter" else "0.00%" if key == "fair_slope" else "0.00"
+            fmt = "General" if key == "quarter" else "0.00%" if key.startswith("fair_slope") else "0.00"
             _put(ws, f"{col}{r}", None, style, fmt=fmt, bottom=line, align="center" if key == "quarter" else None)
     ws["AA7"] = DataTableFormula(ref=f"AA{FIRST_ROW}:{TABLE[-1][0]}{t_last}", r1="D3")
     tot = t_last + 1
     rng = lambda c: f"{c}{FIRST_ROW}:{c}{t_last}"  # noqa: E731
     totals = {"Z": "Total", "AA": f"{len(q_list)} cargoes", "AB": f"=AVERAGE({rng('AB')})",
               "AC": f"=AVERAGE({rng('AC')})", "AD": f"=AVERAGE({rng('AD')})", "AE": f"=AVERAGE({rng('AE')})",
-              "AF": f"=(AVERAGE({rng('AD')})-$C$14)/AVERAGE({rng('AB')})", "AG": f"=SUM({rng('AG')})"}
+              "AF": f"=(AVERAGE({rng('AD')})-$C$14)/AVERAGE({rng('AB')})", "AG": f"=AVERAGE({rng('AG')})",
+              "AH": ((FAIR_NET_BUY if buy else FAIR_NET_SELL).replace("G18", f"AVERAGE({rng('AD')})")
+                     .replace("C17", f"AVERAGE({rng('AB')})")),
+              "AI": f"=SUM({rng('AI')})"}
     for col, value in totals.items():
         style = st["bar_label"] if col in ("Z", "AA") else st["bar_value"]
-        _put(ws, f"{col}{tot}", value, style, fmt="0.00%" if col == "AF" else None)
+        _put(ws, f"{col}{tot}", value, style, fmt="0.00%" if col in ("AF", "AH") else None)
 
     # D3 picks the quarter; the data table feeds it each quarter start
     ws.data_validations = DataValidationList()
@@ -587,14 +651,18 @@ def _output_path(stem: str, settled: date) -> Path:
     return path
 
 
-def _summary(title: str, quarters: pd.DataFrame, deal: dict, vs: str = "JKM") -> None:
+def _summary(title: str, quarters: pd.DataFrame, deal: dict, costs: dict, vs: str = "JKM") -> None:
     fair = (quarters["jkm_q"].mean() - deal["constant_usd_mmbtu"]) / quarters["brent_q"].mean()
-    table = quarters.set_index("quarter")[["brent_q", "deal_price", "jkm_q", "gap", "fair_slope", "pnl"]]
+    fair_net = net_fair_slope(quarters["jkm_q"].mean(), quarters["brent_q"].mean(), deal["constant_usd_mmbtu"],
+                              costs, deal.get("side", "sell") == "buy")
+    table = quarters.set_index("quarter")[["brent_q", "deal_price", "jkm_q", "gap", "fair_slope", "costs",
+                                           "fair_slope_net", "pnl_gross", "pnl"]]
     with pd.option_context("display.width", 140, "display.float_format", lambda v: f"{v:,.3f}"):
         print(f"\n{title}: {len(quarters)} cargoes x {deal['cargo_tbtu_delivered']:g} TBtu, P&L in M$ (undiscounted)\n")
         print(table.to_string())
-    print(f"Whole deal: fair slope {fair:.2%} of Brent vs deal {deal['slope_of_brent']:.2%}; average BGN margin vs "
-          f"{vs} {quarters['gap'].mean():+.3f} $/MMBtu; total P&L {quarters['pnl'].sum():+,.1f} M$ "
+    print(f"Whole deal: fair slope {fair:.2%} gross, {fair_net:.2%} net of costs, vs deal {deal['slope_of_brent']:.2%}; "
+          f"average BGN margin vs {vs} {quarters['gap'].mean():+.3f} $/MMBtu, costs {quarters['costs'].mean():.3f}; "
+          f"total P&L {quarters['pnl_gross'].sum():+,.1f} M$ gross, {quarters['pnl'].sum():+,.1f} M$ net "
           f"({'BGN buys' if deal.get('side', 'sell') == 'buy' else 'BGN sells'}; > 0 = good for BGN)")
 
 
@@ -608,13 +676,13 @@ def main(argv=None) -> int:
     cfg = yaml.safe_load((HERE / "inputs.yaml").read_text(encoding="utf-8"))
     deal = cfg["deal"]
     market, sources, warnings = pull_market(cfg)
-    quarters = value_quarters(market, deal)
+    quarters = value_quarters(market, deal, cfg["costs"])
     lt_annual, lt = pull_platts_lt(cfg, list(market.index))
     lt_tag = f"{lt['file_date']:%d-%b-%y}" if lt["file_date"] else lt["path"].name
     default = lt["default"]
     asia_rows = [default] + [row for row in lt["asia_rows"] if row != default]   # default first
     lt_markets = {row: lt_market(lt_annual, list(market.index), row, lt_tag) for row in asia_rows}
-    lt_q = {row: value_quarters(lt_markets[row], deal) for row in asia_rows}
+    lt_q = {row: value_quarters(lt_markets[row], deal, cfg["costs"]) for row in asia_rows}
 
     brent, jkm = sources["brent"], sources["jkm"]
     fwd_lines = [
@@ -676,10 +744,10 @@ def main(argv=None) -> int:
         source=lt_markets[default]["source"])
     write_csv(lt_market_out, path.with_name(path.stem + "_market_platts_lt.csv"), index_label="month")
 
-    _summary(f"{deal['name']} - forward settlements", quarters, deal)
+    _summary(f"{deal['name']} - forward settlements", quarters, deal, cfg["costs"])
     for row in asia_rows:
         _summary(f"{deal['name']} - Platts LT {row} ({lt['path'].name})"
-                 + (" [tab default]" if row == default else ""), lt_q[row], deal, vs=row)
+                 + (" [tab default]" if row == default else ""), lt_q[row], deal, cfg["costs"], vs=row)
     print(f"\nSources:\n  Forward tab: Brent Bloomberg {brent.identifier} {brent.field} settled {brent.as_of:%d-%b-%y}; "
           f"JKM settlement master {jkm.as_of:%d-%b-%y}, quoted to {sources['last_quoted']:%b-%y}, "
           f"{sources['repeat_span'] or 'no months'} repeated"

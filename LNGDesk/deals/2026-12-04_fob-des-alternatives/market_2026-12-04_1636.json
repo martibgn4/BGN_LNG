@@ -1,0 +1,1520 @@
+{
+ "pulled_at": "2026-12-04 16:36:12",
+ "valuation_date": "2026-12-04",
+ "items": [
+  {
+   "key": "ttf_eur_2027-01",
+   "value": 80.47999999999999,
+   "unit": "EUR/MWh",
+   "system": "Bloomberg",
+   "identifier": "TZTF27 Comdty",
+   "field": "PX_BID/PX_ASK mid",
+   "as_of": "2026-12-04 16:36:11",
+   "kind": "live",
+   "notes": "TTF NAT GAS F     Jan27; bid 80.445 / ask 80.515",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "ttf_usd_tmr_2027-01",
+   "value": 26.046,
+   "unit": "USD/MMBtu",
+   "system": "Bloomberg",
+   "identifier": "TMRF27 Comdty",
+   "field": "PX_SETTLE",
+   "as_of": "2026-12-03",
+   "kind": "settlement",
+   "notes": "TTF Gas 1st Line MJan27; no usable live quote today: last settlement",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "ttf_usd_settle_2027-01",
+   "value": 26.046,
+   "unit": "USD/MMBtu",
+   "system": "Bloomberg",
+   "identifier": "TMRF27 Comdty",
+   "field": "PX_SETTLE",
+   "as_of": "2026-12-03",
+   "kind": "settlement",
+   "notes": "TTF Gas 1st Line MJan27",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "nbp_2027-01",
+   "value": 199.825,
+   "unit": "GBp/th",
+   "system": "Bloomberg",
+   "identifier": "FNF27 Comdty",
+   "field": "PX_BID/PX_ASK mid",
+   "as_of": "2026-12-04 16:35:12",
+   "kind": "live",
+   "notes": "UK Natural Gas FutJan27; bid 199.75 / ask 199.9",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "the_2027-01",
+   "value": 81.03,
+   "unit": "EUR/MWh",
+   "system": "Bloomberg",
+   "identifier": "NCGF7M Comdty",
+   "field": "PX_BID/PX_ASK mid",
+   "as_of": "2026-12-04 16:21:13",
+   "kind": "live",
+   "notes": "THE Nat Gas M     Jan27; bid 80.81 / ask 81.25",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "psv_eex_2027-01",
+   "value": 81.0,
+   "unit": "EUR/MWh",
+   "system": "Bloomberg",
+   "identifier": "PSRF7M Comdty",
+   "field": "PX_LAST",
+   "as_of": "2026-12-04 16:21:11",
+   "kind": "live",
+   "notes": "PSV Nat Gas M     Jan27; last trade/tick today",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "blng2_2027-01",
+   "value": 25000.0,
+   "unit": "USD/day",
+   "system": "Bloomberg",
+   "identifier": "IKDF27 Comdty",
+   "field": "PX_SETTLE",
+   "as_of": "2026-12-03",
+   "kind": "settlement",
+   "notes": "LNG Freight BLNG2 Jan27; no usable live quote today: last settlement",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "ttf_eur_2027-02",
+   "value": 79.955,
+   "unit": "EUR/MWh",
+   "system": "Bloomberg",
+   "identifier": "TZTG27 Comdty",
+   "field": "PX_BID/PX_ASK mid",
+   "as_of": "2026-12-04 16:36:10",
+   "kind": "live",
+   "notes": "TTF NAT GAS F     Feb27; bid 79.91 / ask 80",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "ttf_usd_tmr_2027-02",
+   "value": 25.4035,
+   "unit": "USD/MMBtu",
+   "system": "Bloomberg",
+   "identifier": "TMRG27 Comdty",
+   "field": "PX_BID/PX_ASK mid",
+   "as_of": "2026-12-04 09:53:35",
+   "kind": "live",
+   "notes": "TTF Gas 1st Line MFeb27; bid 25.296 / ask 25.511",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "ttf_usd_settle_2027-02",
+   "value": 25.722,
+   "unit": "USD/MMBtu",
+   "system": "Bloomberg",
+   "identifier": "TMRG27 Comdty",
+   "field": "PX_SETTLE",
+   "as_of": "2026-12-03",
+   "kind": "settlement",
+   "notes": "TTF Gas 1st Line MFeb27",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "nbp_2027-02",
+   "value": 197.88,
+   "unit": "GBp/th",
+   "system": "Bloomberg",
+   "identifier": "FNG27 Comdty",
+   "field": "PX_BID/PX_ASK mid",
+   "as_of": "2026-12-04 16:36:09",
+   "kind": "live",
+   "notes": "UK Natural Gas FutFeb27; bid 197.8 / ask 197.96",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "the_2027-02",
+   "value": 80.645,
+   "unit": "EUR/MWh",
+   "system": "Bloomberg",
+   "identifier": "NCGG7M Comdty",
+   "field": "PX_BID/PX_ASK mid",
+   "as_of": "2026-12-04 16:21:11",
+   "kind": "live",
+   "notes": "THE Nat Gas M     Feb27; bid 80.24 / ask 81.05",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "psv_eex_2027-02",
+   "value": 79.61,
+   "unit": "EUR/MWh",
+   "system": "Bloomberg",
+   "identifier": "PSRG7M Comdty",
+   "field": "PX_LAST",
+   "as_of": "2026-12-04 11:07:00",
+   "kind": "live",
+   "notes": "PSV Nat Gas M     Feb27; last trade/tick today",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "blng2_2027-02",
+   "value": 26625.0,
+   "unit": "USD/day",
+   "system": "Bloomberg",
+   "identifier": "IKDG27 Comdty",
+   "field": "PX_SETTLE",
+   "as_of": "2026-12-03",
+   "kind": "settlement",
+   "notes": "LNG Freight BLNG2 Feb27; no usable live quote today: last settlement",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "ttf_eur_2027-03",
+   "value": 77.2925,
+   "unit": "EUR/MWh",
+   "system": "Bloomberg",
+   "identifier": "TZTH27 Comdty",
+   "field": "PX_BID/PX_ASK mid",
+   "as_of": "2026-12-04 16:36:11",
+   "kind": "live",
+   "notes": "TTF NAT GAS F     Mar27; bid 77.245 / ask 77.34",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "ttf_usd_tmr_2027-03",
+   "value": 24.866,
+   "unit": "USD/MMBtu",
+   "system": "Bloomberg",
+   "identifier": "TMRH27 Comdty",
+   "field": "PX_SETTLE",
+   "as_of": "2026-12-03",
+   "kind": "settlement",
+   "notes": "TTF Gas 1st Line MMar27; no usable live quote today: last settlement",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "ttf_usd_settle_2027-03",
+   "value": 24.866,
+   "unit": "USD/MMBtu",
+   "system": "Bloomberg",
+   "identifier": "TMRH27 Comdty",
+   "field": "PX_SETTLE",
+   "as_of": "2026-12-03",
+   "kind": "settlement",
+   "notes": "TTF Gas 1st Line MMar27",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "nbp_2027-03",
+   "value": 187.445,
+   "unit": "GBp/th",
+   "system": "Bloomberg",
+   "identifier": "FNH27 Comdty",
+   "field": "PX_BID/PX_ASK mid",
+   "as_of": "2026-12-04 16:33:04",
+   "kind": "live",
+   "notes": "UK Natural Gas FutMar27; bid 187.25 / ask 187.64",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "the_2027-03",
+   "value": 76.885,
+   "unit": "EUR/MWh",
+   "system": "Bloomberg",
+   "identifier": "NCGH7M Comdty",
+   "field": "PX_LAST",
+   "as_of": "2026-12-04 16:21:11",
+   "kind": "live",
+   "notes": "THE Nat Gas M     Mar27; last trade/tick today",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "psv_eex_2027-03",
+   "value": 78.61,
+   "unit": "EUR/MWh",
+   "system": "Bloomberg",
+   "identifier": "PSRH7M Comdty",
+   "field": "PX_SETTLE",
+   "as_of": "2026-12-03",
+   "kind": "settlement",
+   "notes": "PSV Nat Gas M     Mar27; no usable live quote today: last settlement",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "blng2_2027-03",
+   "value": 25125.0,
+   "unit": "USD/day",
+   "system": "Bloomberg",
+   "identifier": "IKDH27 Comdty",
+   "field": "PX_SETTLE",
+   "as_of": "2026-12-03",
+   "kind": "settlement",
+   "notes": "LNG Freight BLNG2 Mar27; no usable live quote today: last settlement",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "eurusd_spot",
+   "value": 1.0829,
+   "unit": "USD per EUR",
+   "system": "Bloomberg",
+   "identifier": "EUR Curncy",
+   "field": "PX_BID/PX_ASK mid",
+   "as_of": "2026-12-04 16:36:13",
+   "kind": "live",
+   "notes": "Euro Spot; bid 1.0829 / ask 1.0829",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "gbpusd_spot",
+   "value": 1.2988499999999998,
+   "unit": "USD per GBP",
+   "system": "Bloomberg",
+   "identifier": "GBP Curncy",
+   "field": "PX_BID/PX_ASK mid",
+   "as_of": "2026-12-04 16:36:13",
+   "kind": "live",
+   "notes": "British Pound Spot; bid 1.2988 / ask 1.2989",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "fuel_oil",
+   "value": 768.0,
+   "unit": "USD/t",
+   "system": "Bloomberg",
+   "identifier": "GMP02176 Index",
+   "field": "PX_LAST",
+   "as_of": "2026-12-03 12/03/2026",
+   "kind": "last (not today)",
+   "notes": "GX Very Low Sulphur Fuel Oil B; last update 2026-12-03",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "eurusd_fwd_2027-01",
+   "value": 1.0850477433264887,
+   "unit": "USD per EUR",
+   "system": "Bloomberg",
+   "identifier": "EUR BGN Curncy + EUR<tenor> BGN Curncy pips",
+   "field": "PX_LAST, interpolated to month mid-point",
+   "as_of": "2026-12-04",
+   "kind": "live",
+   "notes": "Data/lng_report/daily_market_data_reporting.eurusd_forward_curve",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "eurusd_fwd_2027-02",
+   "value": 1.0864795626283368,
+   "unit": "USD per EUR",
+   "system": "Bloomberg",
+   "identifier": "EUR BGN Curncy + EUR<tenor> BGN Curncy pips",
+   "field": "PX_LAST, interpolated to month mid-point",
+   "as_of": "2026-12-04",
+   "kind": "live",
+   "notes": "Data/lng_report/daily_market_data_reporting.eurusd_forward_curve",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "eurusd_fwd_2027-03",
+   "value": 1.0877958275154005,
+   "unit": "USD per EUR",
+   "system": "Bloomberg",
+   "identifier": "EUR BGN Curncy + EUR<tenor> BGN Curncy pips",
+   "field": "PX_LAST, interpolated to month mid-point",
+   "as_of": "2026-12-04",
+   "kind": "live",
+   "notes": "Data/lng_report/daily_market_data_reporting.eurusd_forward_curve",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "psv_ttf_ma",
+   "value": 1.88,
+   "unit": "EUR/MWh",
+   "system": "Platts",
+   "identifier": "GHPBY00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "psv_ttf_qa",
+   "value": 1.23,
+   "unit": "EUR/MWh",
+   "system": "Platts",
+   "identifier": "GHPCA00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "psv_ma",
+   "value": 83.58,
+   "unit": "EUR/MWh",
+   "system": "Platts",
+   "identifier": "GPVTM00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "psv_q1",
+   "value": 81.66,
+   "unit": "EUR/MWh",
+   "system": "Platts",
+   "identifier": "GPVTQ01",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "ttf_ma_platts",
+   "value": 81.7,
+   "unit": "EUR/MWh",
+   "system": "Platts",
+   "identifier": "GTFTM01",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "emm_jan",
+   "value": 25.395,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "AEMMB00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "emm_h2dec",
+   "value": 25.555,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "AEMMC00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "emm_h1jan",
+   "value": 25.415,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "AEMMD00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "emm_h2jan",
+   "value": 25.375,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "AEMME00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "emm_h1feb",
+   "value": 25.175,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "AEMMF00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "emm_h2feb",
+   "value": 24.695,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "LESHM00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "emm_vs_next_month_ttf",
+   "value": -0.51,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "AEMMM00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "emm_vs_ttf",
+   "value": -0.51,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "AEMML00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "med_vs_next_month_ttf",
+   "value": -0.78,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "LMDMA00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "med_vs_ttf_mo01",
+   "value": -0.78,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "LNTFS00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "med_vs_emm",
+   "value": -0.27,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "AEMMU00",
+   "field": "close (bate c), 16:30 London",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "login from Data/lng_report/platts.py (repo; trader 01-Dec-26)",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "nwe_2027-01",
+   "value": -0.73,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "LNDTA01 (LNG Daily 03-Dec-26)",
+   "field": "vs Dutch TTF, 16:30 UK",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "Platts NWE month; LNG_Daily_2026-12-03.pdf",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "nwe_2027-02",
+   "value": -1.01,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "LNDTA02 (LNG Daily 03-Dec-26)",
+   "field": "vs Dutch TTF, 16:30 UK",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "Platts NWE month; LNG_Daily_2026-12-03.pdf",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "nwe_2027-03",
+   "value": -1.14,
+   "unit": "USD/MMBtu",
+   "system": "Platts",
+   "identifier": "LNDTA03 (LNG Daily 03-Dec-26)",
+   "field": "vs Dutch TTF, 16:30 UK",
+   "as_of": "2026-12-03",
+   "kind": "close",
+   "notes": "Platts NWE month; LNG_Daily_2026-12-03.pdf",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "spark30ffa_2027-01",
+   "value": 24000.0,
+   "unit": "USD/day",
+   "system": "Spark",
+   "identifier": "spark30ffa-monthly (174-2stroke)",
+   "field": "derivedPrices.usdPerDay.spark",
+   "as_of": "2026-12-03",
+   "kind": "release",
+   "notes": "spark30ffa-monthly; published 2026-12-03T16:32:41.855249Z",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "spark30ffa_2027-02",
+   "value": 25000.0,
+   "unit": "USD/day",
+   "system": "Spark",
+   "identifier": "spark30ffa-monthly (174-2stroke)",
+   "field": "derivedPrices.usdPerDay.spark",
+   "as_of": "2026-12-03",
+   "kind": "release",
+   "notes": "spark30ffa-monthly; published 2026-12-03T16:32:41.855249Z",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "spark30ffa_2027-03",
+   "value": 26000.0,
+   "unit": "USD/day",
+   "system": "Spark",
+   "identifier": "spark30ffa-monthly (174-2stroke)",
+   "field": "derivedPrices.usdPerDay.spark",
+   "as_of": "2026-12-03",
+   "kind": "release",
+   "notes": "spark30ffa-monthly; published 2026-12-03T16:32:41.855249Z",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "spark25ffa_2027-01",
+   "value": 44000.0,
+   "unit": "USD/day",
+   "system": "Spark",
+   "identifier": "spark25ffa-monthly (174-2stroke)",
+   "field": "derivedPrices.usdPerDay.spark",
+   "as_of": "2026-12-03",
+   "kind": "release",
+   "notes": "spark25ffa-monthly; published 2026-12-03T16:32:41.855249Z",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "spark25ffa_2027-02",
+   "value": 33750.0,
+   "unit": "USD/day",
+   "system": "Spark",
+   "identifier": "spark25ffa-monthly (174-2stroke)",
+   "field": "derivedPrices.usdPerDay.spark",
+   "as_of": "2026-12-03",
+   "kind": "release",
+   "notes": "spark25ffa-monthly; published 2026-12-03T16:32:41.855249Z",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "spark25ffa_2027-03",
+   "value": 30750.0,
+   "unit": "USD/day",
+   "system": "Spark",
+   "identifier": "spark25ffa-monthly (174-2stroke)",
+   "field": "derivedPrices.usdPerDay.spark",
+   "as_of": "2026-12-03",
+   "kind": "release",
+   "notes": "spark25ffa-monthly; published 2026-12-03T16:32:41.855249Z",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "spark30s",
+   "value": 12500.0,
+   "unit": "USD/day",
+   "system": "Spark",
+   "identifier": "spark30s (174-2stroke)",
+   "field": "derivedPrices.usdPerDay.spark",
+   "as_of": "2026-12-04",
+   "kind": "release",
+   "notes": "spot assessment (smoothed), period SparkS 2026-12-19..2027-01-18",
+   "retrieved_at": "2026-12-04 16:36:12"
+  },
+  {
+   "key": "spark25s",
+   "value": 36750.0,
+   "unit": "USD/day",
+   "system": "Spark",
+   "identifier": "spark25s (174-2stroke)",
+   "field": "derivedPrices.usdPerDay.spark",
+   "as_of": "2026-12-04",
+   "kind": "release",
+   "notes": "spot assessment (smoothed), period SparkS 2026-12-19..2027-01-18",
+   "retrieved_at": "2026-12-04 16:36:12"
+  }
+ ],
+ "routes": [
+  {
+   "load_port": "Cove Point",
+   "destination": "Ain Sukhna",
+   "via": "cogh",
+   "uuid": "003a9690-0218-487f-aa5d-afa950930194",
+   "name": "Cove Point to Ain Sukhna (via COGH)",
+   "release": "2026-12-03",
+   "distance_nm": 12284.0,
+   "round_trip_days": 66.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 761185.0,
+     "canal": 0.0,
+     "carbon": null,
+     "hire": 1617000.0,
+     "fuel": 6121501.0,
+     "total": 8499686.0
+    },
+    "2027-02": {
+     "port": 761185.0,
+     "canal": 0.0,
+     "carbon": null,
+     "hire": 1699500.0,
+     "fuel": 5910971.0,
+     "total": 8371656.0
+    },
+    "2027-03": {
+     "port": 761185.0,
+     "canal": 0.0,
+     "carbon": null,
+     "hire": 1765500.0,
+     "fuel": 5017769.0,
+     "total": 7544454.0
+    }
+   }
+  },
+  {
+   "load_port": "Plaquemines",
+   "destination": "Ain Sukhna",
+   "via": "suez",
+   "uuid": "00311b11-9e9a-49c3-96c2-d77f89544f28",
+   "name": "Plaquemines to Ain Sukhna (via Suez)",
+   "release": "2026-12-03",
+   "distance_nm": 6635.0,
+   "round_trip_days": 40.0,
+   "port_days": 2.0,
+   "canal_days": 2.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 602985.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 970000.0,
+     "fuel": 3710000.0,
+     "total": 7246186.0
+    },
+    "2027-02": {
+     "port": 602985.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 1010000.0,
+     "fuel": 3582407.0,
+     "total": 7158593.0
+    },
+    "2027-03": {
+     "port": 602985.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 1050000.0,
+     "fuel": 3041072.0,
+     "total": 6657258.0
+    }
+   }
+  },
+  {
+   "load_port": "Freeport",
+   "destination": "Rovigo",
+   "via": "direct",
+   "uuid": "0033dc3d-a4aa-4a82-a339-f95e7c7ff37d",
+   "name": "Freeport to Rovigo",
+   "release": "2026-12-03",
+   "distance_nm": 6551.0,
+   "round_trip_days": 38.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 589834.0,
+     "canal": 0.0,
+     "carbon": 334927.0,
+     "hire": 921500.0,
+     "fuel": 3524500.0,
+     "total": 5370761.0
+    },
+    "2027-02": {
+     "port": 589834.0,
+     "canal": 0.0,
+     "carbon": 334927.0,
+     "hire": 959500.0,
+     "fuel": 3403286.0,
+     "total": 5287547.0
+    },
+    "2027-03": {
+     "port": 589834.0,
+     "canal": 0.0,
+     "carbon": 334927.0,
+     "hire": 997500.0,
+     "fuel": 2889018.0,
+     "total": 4811279.0
+    }
+   }
+  },
+  {
+   "load_port": "Corpus Christi",
+   "destination": "Ain Sukhna",
+   "via": "suez",
+   "uuid": "0035d32b-294b-4c65-b83c-3c3539e90a32",
+   "name": "Corpus Christi to Ain Sukhna (via Suez)",
+   "release": "2026-12-03",
+   "distance_nm": 6929.0,
+   "round_trip_days": 41.0,
+   "port_days": 2.0,
+   "canal_days": 2.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 505285.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 994250.0,
+     "fuel": 3802750.0,
+     "total": 7265486.0
+    },
+    "2027-02": {
+     "port": 505285.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 1035250.0,
+     "fuel": 3671967.0,
+     "total": 7175703.0
+    },
+    "2027-03": {
+     "port": 505285.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 1076250.0,
+     "fuel": 3117098.0,
+     "total": 6661834.0
+    }
+   }
+  },
+  {
+   "load_port": "Plaquemines",
+   "destination": "Ain Sukhna",
+   "via": "cogh",
+   "uuid": "00389891-293d-411a-bc70-217a32479503",
+   "name": "Plaquemines to Ain Sukhna (via COGH)",
+   "release": "2026-12-03",
+   "distance_nm": 12812.0,
+   "round_trip_days": 68.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 602985.0,
+     "canal": 0.0,
+     "carbon": null,
+     "hire": 1683000.0,
+     "fuel": 6307001.0,
+     "total": 8592986.0
+    },
+    "2027-02": {
+     "port": 602985.0,
+     "canal": 0.0,
+     "carbon": null,
+     "hire": 1751000.0,
+     "fuel": 6090092.0,
+     "total": 8444077.0
+    },
+    "2027-03": {
+     "port": 602985.0,
+     "canal": 0.0,
+     "carbon": null,
+     "hire": 1819000.0,
+     "fuel": 5169822.0,
+     "total": 7591807.0
+    }
+   }
+  },
+  {
+   "load_port": "Freeport",
+   "destination": "Ain Sukhna",
+   "via": "suez",
+   "uuid": "003b1466-9769-4dc4-8c80-186ce8954938",
+   "name": "Freeport to Ain Sukhna (via Suez)",
+   "release": "2026-12-03",
+   "distance_nm": 6861.0,
+   "round_trip_days": 41.0,
+   "port_days": 2.0,
+   "canal_days": 2.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 557265.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 994250.0,
+     "fuel": 3802750.0,
+     "total": 7317466.0
+    },
+    "2027-02": {
+     "port": 557265.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 1035250.0,
+     "fuel": 3671967.0,
+     "total": 7227683.0
+    },
+    "2027-03": {
+     "port": 557265.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 1076250.0,
+     "fuel": 3117098.0,
+     "total": 6713814.0
+    }
+   }
+  },
+  {
+   "load_port": "Plaquemines",
+   "destination": "Rovigo",
+   "via": "direct",
+   "uuid": "00363a80-02b7-41e7-bdba-db5b7601ed3c",
+   "name": "Plaquemines to Rovigo",
+   "release": "2026-12-03",
+   "distance_nm": 6325.0,
+   "round_trip_days": 37.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 635554.0,
+     "canal": 0.0,
+     "carbon": 326114.0,
+     "hire": 897250.0,
+     "fuel": 3431750.0,
+     "total": 5290668.0
+    },
+    "2027-02": {
+     "port": 635554.0,
+     "canal": 0.0,
+     "carbon": 326114.0,
+     "hire": 934250.0,
+     "fuel": 3313726.0,
+     "total": 5209644.0
+    },
+    "2027-03": {
+     "port": 635554.0,
+     "canal": 0.0,
+     "carbon": 326114.0,
+     "hire": 971250.0,
+     "fuel": 2812991.0,
+     "total": 4745909.0
+    }
+   }
+  },
+  {
+   "load_port": "Cove Point",
+   "destination": "Ain Sukhna",
+   "via": "suez",
+   "uuid": "003e5bbc-975d-416c-90e9-2e7b5625c709",
+   "name": "Cove Point to Ain Sukhna (via Suez)",
+   "release": "2026-12-03",
+   "distance_nm": 5496.0,
+   "round_trip_days": 34.0,
+   "port_days": 2.0,
+   "canal_days": 2.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 761185.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 816000.0,
+     "fuel": 3153500.0,
+     "total": 6693886.0
+    },
+    "2027-02": {
+     "port": 761185.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 850000.0,
+     "fuel": 3045046.0,
+     "total": 6619432.0
+    },
+    "2027-03": {
+     "port": 761185.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 884000.0,
+     "fuel": 2584911.0,
+     "total": 6193297.0
+    }
+   }
+  },
+  {
+   "load_port": "Freeport",
+   "destination": "Ain Sukhna",
+   "via": "cogh",
+   "uuid": "003595c5-4ce6-4db8-8e85-80c8f3733ec0",
+   "name": "Freeport to Ain Sukhna (via COGH)",
+   "release": "2026-12-03",
+   "distance_nm": 12952.0,
+   "round_trip_days": 69.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 557265.0,
+     "canal": 0.0,
+     "carbon": null,
+     "hire": 1707750.0,
+     "fuel": 6399751.0,
+     "total": 8664766.0
+    },
+    "2027-02": {
+     "port": 557265.0,
+     "canal": 0.0,
+     "carbon": null,
+     "hire": 1776750.0,
+     "fuel": 6179652.0,
+     "total": 8513667.0
+    },
+    "2027-03": {
+     "port": 557265.0,
+     "canal": 0.0,
+     "carbon": null,
+     "hire": 1845750.0,
+     "fuel": 5245849.0,
+     "total": 7648864.0
+    }
+   }
+  },
+  {
+   "load_port": "Sabine Pass",
+   "destination": "Gate",
+   "via": "direct",
+   "uuid": "0034d0f0-7d76-47d1-af6b-1f75b83ccc1f",
+   "name": "Sabine Pass to Gate",
+   "release": "2026-12-03",
+   "distance_nm": 4975.0,
+   "round_trip_days": 30.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 354395.0,
+     "canal": 0.0,
+     "carbon": 264416.0,
+     "hire": 720000.0,
+     "fuel": 2782500.0,
+     "total": 4121311.0
+    },
+    "2027-02": {
+     "port": 354395.0,
+     "canal": 0.0,
+     "carbon": 264416.0,
+     "hire": 750000.0,
+     "fuel": 2686805.0,
+     "total": 4055616.0
+    },
+    "2027-03": {
+     "port": 354395.0,
+     "canal": 0.0,
+     "carbon": 264416.0,
+     "hire": 780000.0,
+     "fuel": 2280804.0,
+     "total": 3679615.0
+    }
+   }
+  },
+  {
+   "load_port": "Corpus Christi",
+   "destination": "Gate",
+   "via": "direct",
+   "uuid": "0031537c-877e-41b1-aad6-d5a41ce06320",
+   "name": "Corpus Christi to Gate",
+   "release": "2026-12-03",
+   "distance_nm": 5113.0,
+   "round_trip_days": 31.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 385295.0,
+     "canal": 0.0,
+     "carbon": 273230.0,
+     "hire": 744000.0,
+     "fuel": 2875250.0,
+     "total": 4277775.0
+    },
+    "2027-02": {
+     "port": 385295.0,
+     "canal": 0.0,
+     "carbon": 273230.0,
+     "hire": 775000.0,
+     "fuel": 2776365.0,
+     "total": 4209890.0
+    },
+    "2027-03": {
+     "port": 385295.0,
+     "canal": 0.0,
+     "carbon": 273230.0,
+     "hire": 806000.0,
+     "fuel": 2356830.0,
+     "total": 3821355.0
+    }
+   }
+  },
+  {
+   "load_port": "Cove Point",
+   "destination": "Gate",
+   "via": "direct",
+   "uuid": "003390fb-49f0-451e-9e75-ca8b0771aaba",
+   "name": "Cove Point to Gate",
+   "release": "2026-12-03",
+   "distance_nm": 3573.0,
+   "round_trip_days": 23.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 641195.0,
+     "canal": 0.0,
+     "carbon": 202719.0,
+     "hire": 552000.0,
+     "fuel": 2133250.0,
+     "total": 3529164.0
+    },
+    "2027-02": {
+     "port": 641195.0,
+     "canal": 0.0,
+     "carbon": 202719.0,
+     "hire": 575000.0,
+     "fuel": 2059884.0,
+     "total": 3478798.0
+    },
+    "2027-03": {
+     "port": 641195.0,
+     "canal": 0.0,
+     "carbon": 202719.0,
+     "hire": 598000.0,
+     "fuel": 1748616.0,
+     "total": 3190530.0
+    }
+   }
+  },
+  {
+   "load_port": "Calcasieu Pass",
+   "destination": "Gate",
+   "via": "direct",
+   "uuid": "003e457f-c24c-4079-a75b-4be1fcc88f1f",
+   "name": "Calcasieu Pass to Gate",
+   "release": "2026-12-03",
+   "distance_nm": 4973.0,
+   "round_trip_days": 30.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 412995.0,
+     "canal": 0.0,
+     "carbon": 264416.0,
+     "hire": 720000.0,
+     "fuel": 2782500.0,
+     "total": 4179911.0
+    },
+    "2027-02": {
+     "port": 412995.0,
+     "canal": 0.0,
+     "carbon": 264416.0,
+     "hire": 750000.0,
+     "fuel": 2686805.0,
+     "total": 4114216.0
+    },
+    "2027-03": {
+     "port": 412995.0,
+     "canal": 0.0,
+     "carbon": 264416.0,
+     "hire": 780000.0,
+     "fuel": 2280804.0,
+     "total": 3738215.0
+    }
+   }
+  },
+  {
+   "load_port": "Freeport",
+   "destination": "Gate",
+   "via": "direct",
+   "uuid": "0030e1c4-bb33-4ba9-9076-8b000223d0b3",
+   "name": "Freeport to Gate",
+   "release": "2026-12-03",
+   "distance_nm": 5061.0,
+   "round_trip_days": 30.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 437275.0,
+     "canal": 0.0,
+     "carbon": 264416.0,
+     "hire": 720000.0,
+     "fuel": 2782500.0,
+     "total": 4204191.0
+    },
+    "2027-02": {
+     "port": 437275.0,
+     "canal": 0.0,
+     "carbon": 264416.0,
+     "hire": 750000.0,
+     "fuel": 2686805.0,
+     "total": 4138496.0
+    },
+    "2027-03": {
+     "port": 437275.0,
+     "canal": 0.0,
+     "carbon": 264416.0,
+     "hire": 780000.0,
+     "fuel": 2280804.0,
+     "total": 3762495.0
+    }
+   }
+  },
+  {
+   "load_port": "Sabine Pass",
+   "destination": "Rovigo",
+   "via": "direct",
+   "uuid": "00355f31-5003-485d-809c-928c0cc4c247",
+   "name": "Sabine Pass to Rovigo",
+   "release": "2026-12-03",
+   "distance_nm": 6485.0,
+   "round_trip_days": 37.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 506954.0,
+     "canal": 0.0,
+     "carbon": 326114.0,
+     "hire": 897250.0,
+     "fuel": 3431750.0,
+     "total": 5162068.0
+    },
+    "2027-02": {
+     "port": 506954.0,
+     "canal": 0.0,
+     "carbon": 326114.0,
+     "hire": 934250.0,
+     "fuel": 3313726.0,
+     "total": 5081044.0
+    },
+    "2027-03": {
+     "port": 506954.0,
+     "canal": 0.0,
+     "carbon": 326114.0,
+     "hire": 971250.0,
+     "fuel": 2812991.0,
+     "total": 4617309.0
+    }
+   }
+  },
+  {
+   "load_port": "Plaquemines",
+   "destination": "Gate",
+   "via": "direct",
+   "uuid": "003f2b1b-d2f5-4850-8643-f488a8c4187e",
+   "name": "Plaquemines to Gate",
+   "release": "2026-12-03",
+   "distance_nm": 4824.0,
+   "round_trip_days": 29.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 482995.0,
+     "canal": 0.0,
+     "carbon": 255602.0,
+     "hire": 696000.0,
+     "fuel": 2689750.0,
+     "total": 4124347.0
+    },
+    "2027-02": {
+     "port": 482995.0,
+     "canal": 0.0,
+     "carbon": 255602.0,
+     "hire": 725000.0,
+     "fuel": 2597245.0,
+     "total": 4060842.0
+    },
+    "2027-03": {
+     "port": 482995.0,
+     "canal": 0.0,
+     "carbon": 255602.0,
+     "hire": 754000.0,
+     "fuel": 2204777.0,
+     "total": 3697374.0
+    }
+   }
+  },
+  {
+   "load_port": "Sabine Pass",
+   "destination": "Ain Sukhna",
+   "via": "suez",
+   "uuid": "003772a7-32f9-4b96-92fa-f42696746dfe",
+   "name": "Sabine Pass to Ain Sukhna (via Suez)",
+   "release": "2026-12-03",
+   "distance_nm": 6795.0,
+   "round_trip_days": 41.0,
+   "port_days": 2.0,
+   "canal_days": 2.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 474385.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 994250.0,
+     "fuel": 3802750.0,
+     "total": 7234586.0
+    },
+    "2027-02": {
+     "port": 474385.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 1035250.0,
+     "fuel": 3671967.0,
+     "total": 7144803.0
+    },
+    "2027-03": {
+     "port": 474385.0,
+     "canal": 1963201.0,
+     "carbon": null,
+     "hire": 1076250.0,
+     "fuel": 3117098.0,
+     "total": 6630934.0
+    }
+   }
+  },
+  {
+   "load_port": "Sabine Pass",
+   "destination": "Ain Sukhna",
+   "via": "cogh",
+   "uuid": "003011fd-4cd2-497f-b60e-4700f15a5869",
+   "name": "Sabine Pass to Ain Sukhna (via COGH)",
+   "release": "2026-12-03",
+   "distance_nm": 12936.0,
+   "round_trip_days": 69.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 474385.0,
+     "canal": 0.0,
+     "carbon": null,
+     "hire": 1707750.0,
+     "fuel": 6399751.0,
+     "total": 8581886.0
+    },
+    "2027-02": {
+     "port": 474385.0,
+     "canal": 0.0,
+     "carbon": null,
+     "hire": 1776750.0,
+     "fuel": 6179652.0,
+     "total": 8430787.0
+    },
+    "2027-03": {
+     "port": 474385.0,
+     "canal": 0.0,
+     "carbon": null,
+     "hire": 1845750.0,
+     "fuel": 5245849.0,
+     "total": 7565984.0
+    }
+   }
+  },
+  {
+   "load_port": "Cove Point",
+   "destination": "Rovigo",
+   "via": "direct",
+   "uuid": "00326187-2722-4cc6-9a39-83e2faf0645f",
+   "name": "Cove Point to Rovigo",
+   "release": "2026-12-03",
+   "distance_nm": 5186.0,
+   "round_trip_days": 31.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 793754.0,
+     "canal": 0.0,
+     "carbon": 273230.0,
+     "hire": 744000.0,
+     "fuel": 2875250.0,
+     "total": 4686234.0
+    },
+    "2027-02": {
+     "port": 793754.0,
+     "canal": 0.0,
+     "carbon": 273230.0,
+     "hire": 775000.0,
+     "fuel": 2776365.0,
+     "total": 4618349.0
+    },
+    "2027-03": {
+     "port": 793754.0,
+     "canal": 0.0,
+     "carbon": 273230.0,
+     "hire": 806000.0,
+     "fuel": 2356830.0,
+     "total": 4229814.0
+    }
+   }
+  },
+  {
+   "load_port": "Cameron (Liqu.)",
+   "destination": "Gate",
+   "via": "direct",
+   "uuid": "00320cf2-a429-4c16-893e-84da1d3cc0f2",
+   "name": "Cameron (Liqu.) to Gate",
+   "release": "2026-12-03",
+   "distance_nm": 4970.0,
+   "round_trip_days": 30.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 417845.0,
+     "canal": 0.0,
+     "carbon": 264416.0,
+     "hire": 720000.0,
+     "fuel": 2782500.0,
+     "total": 4184761.0
+    },
+    "2027-02": {
+     "port": 417845.0,
+     "canal": 0.0,
+     "carbon": 264416.0,
+     "hire": 750000.0,
+     "fuel": 2686805.0,
+     "total": 4119066.0
+    },
+    "2027-03": {
+     "port": 417845.0,
+     "canal": 0.0,
+     "carbon": 264416.0,
+     "hire": 780000.0,
+     "fuel": 2280804.0,
+     "total": 3743065.0
+    }
+   }
+  },
+  {
+   "load_port": "Elba Island",
+   "destination": "Gate",
+   "via": "direct",
+   "uuid": "00318857-4891-4902-9b5b-52f579e15c72",
+   "name": "Elba Island to Gate",
+   "release": "2026-12-03",
+   "distance_nm": 3888.0,
+   "round_trip_days": 25.0,
+   "port_days": 2.0,
+   "canal_days": 0.0,
+   "canal_discount_pct": 0.0,
+   "port_cost_source": "GAC",
+   "speed": 17.0,
+   "costs": {
+    "2027-01": {
+     "port": 530995.0,
+     "canal": 0.0,
+     "carbon": 220347.0,
+     "hire": 600000.0,
+     "fuel": 2318750.0,
+     "total": 3670092.0
+    },
+    "2027-02": {
+     "port": 530995.0,
+     "canal": 0.0,
+     "carbon": 220347.0,
+     "hire": 625000.0,
+     "fuel": 2239004.0,
+     "total": 3615346.0
+    },
+    "2027-03": {
+     "port": 530995.0,
+     "canal": 0.0,
+     "carbon": 220347.0,
+     "hire": 650000.0,
+     "fuel": 1900670.0,
+     "total": 3302012.0
+    }
+   }
+  }
+ ],
+ "failures": [
+  "Platts: no close for AASXY00 (med_des) in the last 10 days"
+ ]
+}

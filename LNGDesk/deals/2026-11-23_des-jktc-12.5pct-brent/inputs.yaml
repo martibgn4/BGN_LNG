@@ -18,6 +18,23 @@ deal:
   delivery: quarter average        # Q12: delivery month unknown, so the quarter's 3 months
   jkm_premium_usd_mmbtu: 0.0       # JKM is assessed DES JKTC, so no differential
 
+# Finance and hedging costs, per MMBtu (trader, 04-Dec-26: "add finance and hedging costs, similar to the
+# Turkey deal"). Same method and numbers as the BOTAS LT deal (../2026-12-02_botas-lt-des-turkey/inputs.yaml):
+#   finance = (sale + purchase price) x payment days/365 x finance rate   (both sides: the JKM sale and paying IRH;
+#             trader, 04-Dec-26)
+#   hedge   = fee per leg x legs                                (buy Brent futures vs the purchase, sell JKM vs the sale)
+#   IM      = IM % x (deal price + JKM) x funding rate x hedge months/12   (IM on both legs' notional)
+# P&L and the net fair slope are after these costs. Set them to 0 to see the gross deal.
+# Lines marked DEFAULT are Marti's assumptions (copied from the Turkey deal), not yet confirmed for this deal.
+costs:
+  payment_days: 15                  # DEFAULT: as BOTAS (Turkey MT/LT deals)
+  finance_rate: 0.06                # trader, 04-Dec-26
+  fee_per_leg_usd_mmbtu: 0.05       # DEFAULT: bid-offer + fees, per leg
+  legs: 2                           # buy Brent futures, sell JKM futures
+  im_pct_of_notional: 0.15          # DEFAULT: initial margin, % of each leg's notional
+  funding_rate: 0.06                # trader, 04-Dec-26: same as the finance rate
+  hedge_months_before_delivery: 24  # DEFAULT: rolling hedge 24 months ahead, as the Turkey LT deal
+
 market:
   brent:
     root: CO                       # ICE Brent futures on Bloomberg
