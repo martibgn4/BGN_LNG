@@ -957,6 +957,287 @@ def oi_change_dict(oi_today, oi_prev):
     return {t: float(oi_today.get(t, 0.0)) - float(oi_prev.get(t, 0.0)) for t in tickers}
 
 
+# ---------------------------------------------------------------------------
+# Open-interest history of a strike range on one tenor
+# ---------------------------------------------------------------------------
+# "How much OI sits in the 60-70 strikes of Brent Mar27, and how does that
+# compare with the last year?" One bdh of OPEN_INT over every option in the
+# range, summed into calls / puts / total, each also shown as % of its own
+# 1-year peak.
+
+# Product name -> Bloomberg futures root.
+UNDERLYING_CODES = {"Brent": "CO", "TTF": "FJS", "HH": "NG", "WTI": "CL"}
+
+# Accepts "Mar27", "Mar-27", "mar 2027", "H7", "H27".
+_TENOR_NAME_RE = re.compile(r"^(?P<mon>[A-Za-z]{3})[\s\-]?(?P<yr>\d{2}|\d{4})$")
+_TENOR_CODE_RE = re.compile(r"^(?P<mon>[FGHJKMNQUVXZ])(?P<yr>\d{1,2})$")
+
+# xbbg 0.10.3 stops reading a response after ~10 s of cumulative waits and
+# returns what it has, with no error. A wide strike range over a year can get
+# close, so give the pipeline more patience for this pull.
+_BBG_PATIENCE = {"timeout": 5000, "max_timeouts": 120}
+
+
+class _patient_xbbg:
+    """Context manager: longer xbbg pipeline timeouts for the duration."""
+    _names = ("historical_pipeline_config", "reference_pipeline_config")
+
+    def __enter__(self):
+        import dataclasses
+        from xbbg.core import pipeline as pl
+        self._pl = pl
+        self._orig = {n: getattr(pl, n) for n in self._names if hasattr(pl, n)}
+        for n, f in self._orig.items():
+            setattr(pl, n, lambda f=f: dataclasses.replace(f(), **_BBG_PATIENCE))
+        return self
+
+    def __exit__(self, *exc):
+        for n, f in self._orig.items():
+            setattr(self._pl, n, f)
+        return False
+
+
+def parse_tenor(tenor: str, as_of=None) -> tuple[str, int]:
+    """'Mar27' / 'Mar-27' / 'H7' / 'H27' -> ('H', 2027).
+
+    A single year digit is read as the first such year not before `as_of`'s
+    year (today when None), so 'H7' means 2027 in 2026.
+    """
+    s = tenor.strip()
+    m = _TENOR_NAME_RE.match(s)
+    if m:
+        mon = m["mon"].capitalize()
+        if mon not in bbg_dict:
+            raise ValueError(f"Unknown month in tenor {tenor!r}")
+        code, yr = bbg_dict[mon], m["yr"]
+    else:
+        m = _TENOR_CODE_RE.match(s.upper())
+        if not m:
+            raise ValueError(f"Could not parse tenor {tenor!r} - use e.g. 'Mar27' or 'H7'")
+        code, yr = m["mon"], m["yr"]
+    if len(yr) == 4:
+        return code, int(yr)
+    if len(yr) == 2:
+        return code, 2000 + int(yr)
+    ref = (as_of or pd.Timestamp(datetime.today())).year
+    year = (ref // 10) * 10 + int(yr)
+    return code, year + 10 if year < ref else year
+
+
+def tenor_label(code: str, year: int) -> str:
+    """('H', 2027) -> 'Mar-27'."""
+    return f"{MONTH_CODES[code][1]}-{year % 100:02d}"
+
+
+def _bdh_wide(tickers, fields, start, end, chunk: int = 250) -> pd.DataFrame:
+    """bdh over many tickers, chunked, with ticker columns (one field) or a
+    (ticker, field) MultiIndex (several)."""
+    frames = []
+    with _patient_xbbg():
+        for i in range(0, len(tickers), chunk):
+            got = blp.bdh(tickers=tickers[i:i + chunk], flds=fields,
+                          start_date=start, end_date=end)
+            if not got.empty:
+                frames.append(got)
+    if not frames:
+        return pd.DataFrame()
+    out = pd.concat(frames, axis=1).sort_index()
+    out.index = pd.to_datetime(out.index)
+    if isinstance(fields, str) and isinstance(out.columns, pd.MultiIndex):
+        out.columns = out.columns.droplevel(1)
+    return out
+
+
+def fetch_strike_range_oi_history(u_code: str, tenor: str,
+                                  strike_lo: float, strike_hi: float,
+                                  option_types: str = "CP",
+                                  lookback_days: int = 365, as_of=None):
+    """Daily OPEN_INT of every option on one tenor with strike in [lo, hi].
+
+    Returns (oi, fut_px, contract):
+      oi       DataFrame, one column per option ticker, lots. A strike reads 0
+               before it listed (and after its OI went to zero, when Bloomberg
+               stops printing it), so column sums are the range's true total.
+      fut_px   Series of the underlying futures PX_LAST over the same window.
+      contract The futures contract, e.g. 'COH27 Comdty'.
+
+    The chain comes off OPT_CHAIN on the contract; an expired contract has
+    none, so it is rebuilt off the live generics' strike ladder (strikes that
+    never listed come back empty from bdh and drop out).
+    """
+    end = as_of if as_of is not None else pd.Timestamp(datetime.today()).normalize()
+    start = end - pd.Timedelta(days=lookback_days)
+    code, year = parse_tenor(tenor, as_of)
+    contract = f"{u_code}{code}{year % 100:02d} Comdty"
+    root = option_root(contract)
+
+    got = blp.bds(tickers=[contract], flds=["OPT_CHAIN"])
+    chain = [] if got.empty else got.iloc[:, 0].dropna().tolist()
+    if not chain:
+        live = blp.bds(tickers=[f"{u_code}{i} Comdty" for i in range(1, 7)],
+                       flds=["OPT_CHAIN"]).iloc[:, 0].dropna().tolist()
+        ladder = chain_ladder(live)
+        if not ladder:
+            raise ValueError(f"No option chain for {contract} and no live "
+                             f"{u_code} chain to rebuild it from")
+        print(f"[oi-hist] {contract} has no live chain - rebuilt from a "
+              f"{len(ladder)}-strike live ladder")
+        chain = build_chain_tickers(root, ladder)
+
+    types = set(option_types.upper())
+    tickers = []
+    for t in chain:
+        try:
+            p = parse_ticker(t)
+        except ValueError:
+            continue
+        if p["type"] in types and strike_lo <= p["strike"] <= strike_hi:
+            tickers.append(t)
+    if not tickers:
+        raise ValueError(f"No {contract} options with strike in "
+                         f"[{strike_lo:g}, {strike_hi:g}]")
+
+    oi = _bdh_wide(tickers, "OPEN_INT", start, end)
+    if oi.empty:
+        raise ValueError(f"No OPEN_INT history for {contract} options "
+                         f"{strike_lo:g}-{strike_hi:g}")
+    # Keep only days on which something printed (drops today before settle,
+    # and holidays), then a missing print on such a day is a zero OI.
+    oi = oi.dropna(how="all").fillna(0.0)
+    print(f"[oi-hist] {contract} {strike_lo:g}-{strike_hi:g}: "
+          f"{oi.shape[1]} of {len(tickers)} options have OI history, "
+          f"{oi.index[0]:%Y-%m-%d} to {oi.index[-1]:%Y-%m-%d}")
+
+    px = _bdh_wide([contract], "PX_LAST", start, end)
+    fut_px = px.iloc[:, 0].dropna() if not px.empty else pd.Series(dtype=float)
+    return oi, fut_px, contract
+
+
+def summarise_range_oi(oi: pd.DataFrame) -> pd.DataFrame:
+    """Calls / puts / total OI per day, plus each as % of its own peak and
+    of its own mean over the window."""
+    is_call = np.array([parse_ticker(t)["type"] == "C" for t in oi.columns])
+    out = pd.DataFrame({
+        "call_oi": oi.loc[:, is_call].sum(axis=1),
+        "put_oi": oi.loc[:, ~is_call].sum(axis=1),
+    })
+    out["total_oi"] = out["call_oi"] + out["put_oi"]
+    for c in ("call_oi", "put_oi", "total_oi"):
+        peak, mean = out[c].max(), out[c].mean()
+        out[f"{c}_pct_peak"] = 100.0 * out[c] / peak if peak else np.nan
+        out[f"{c}_pct_mean"] = 100.0 * out[c] / mean if mean else np.nan
+    return out
+
+
+def plot_strike_range_oi_history(summary: pd.DataFrame, fut_px: pd.Series,
+                                 underlying: str, tenor_lbl: str,
+                                 strike_lo: float, strike_hi: float,
+                                 savepath: str | None = None):
+    """Two panels for one strike range on one tenor.
+
+    Top:    call and put OI (stacked, lots) with the futures price on a twin
+            axis and the strike range shaded on it, so you see when the range
+            was ATM vs a wing.
+    Bottom: total, call and put OI as % of their own peak over the window;
+            dashed line at the total's window average.
+    """
+    CALL_C, PUT_C, TOT_C, PX_C = "#1baf7a", "#e34948", "#222222", "#4a3aa7"
+    rng = f"{strike_lo:g}-{strike_hi:g}"
+    last = summary.iloc[-1]
+    pctile = 100.0 * (summary["total_oi"] <= last["total_oi"]).mean()
+
+    fig, axes = plt.subplots(2, 1, figsize=(10, 8), sharex=True,
+                             gridspec_kw={"height_ratios": [3, 2]})
+
+    ax = axes[0]
+    ax.stackplot(summary.index, summary["call_oi"], summary["put_oi"],
+                 colors=[CALL_C, PUT_C], alpha=0.55, labels=["Call OI", "Put OI"])
+    ax.plot(summary.index, summary["total_oi"], color=TOT_C, lw=1.2, label="Total OI")
+    ax.set_ylabel("Open interest (lots)")
+    ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_title(f"{underlying} {tenor_lbl} options, strikes {rng}: open interest",
+                 loc="left", fontsize=12)
+    ax.grid(alpha=0.25)
+    ax.spines[["top"]].set_visible(False)
+    handles, labels = ax.get_legend_handles_labels()
+    if not fut_px.empty:
+        ax2 = ax.twinx()
+        ax2.plot(fut_px.index, fut_px.values, color=PX_C, lw=1.0, alpha=0.8,
+                 label=f"{tenor_lbl} future")
+        ax2.axhspan(strike_lo, strike_hi, color=PX_C, alpha=0.07,
+                    label=f"Strikes {rng}")
+        ax2.set_ylabel(f"{tenor_lbl} future price", color=PX_C)
+        ax2.tick_params(axis="y", colors=PX_C)
+        ax2.spines[["top"]].set_visible(False)
+        h2, l2 = ax2.get_legend_handles_labels()
+        handles, labels = handles + h2, labels + l2
+    ax.legend(handles, labels, fontsize=8, frameon=False, loc="upper left")
+
+    ax = axes[1]
+    ax.plot(summary.index, summary["total_oi_pct_peak"], color=TOT_C, lw=1.6,
+            label="Total")
+    ax.plot(summary.index, summary["call_oi_pct_peak"], color=CALL_C, lw=1.0,
+            label="Calls")
+    ax.plot(summary.index, summary["put_oi_pct_peak"], color=PUT_C, lw=1.0,
+            label="Puts")
+    avg_pct = 100.0 * summary["total_oi"].mean() / summary["total_oi"].max()
+    ax.axhline(avg_pct, color=TOT_C, ls="--", lw=0.8, alpha=0.6,
+               label=f"Total, window average ({avg_pct:.0f}%)")
+    ax.set_ylim(0, 105)
+    ax.set_ylabel("% of window peak")
+    ax.set_title(
+        f"Now: {last['total_oi']:,.0f} lots = {last['total_oi_pct_peak']:.0f}% of peak, "
+        f"{last['total_oi_pct_mean']:.0f}% of average, {pctile:.0f}th percentile  "
+        f"(calls {last['call_oi_pct_peak']:.0f}%, puts {last['put_oi_pct_peak']:.0f}% of peak)",
+        loc="left", fontsize=9)
+    ax.grid(alpha=0.25)
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.legend(fontsize=8, frameon=False, loc="lower left")
+    ax.set_xlabel(f"{summary.index[0]:%d %b %Y} to {summary.index[-1]:%d %b %Y}")
+
+    fig.tight_layout()
+    if savepath:
+        fig.savefig(savepath, dpi=140, bbox_inches="tight")
+    return fig
+
+
+def generate_strike_range_oi_history(underlying_str: str = "Brent",
+                                     tenor: str = "Mar27",
+                                     strike_lo: float = 60.0,
+                                     strike_hi: float = 70.0,
+                                     option_types: str = "CP",
+                                     lookback_days: int = 365,
+                                     _date=None,
+                                     outdir: str = "C:\\Marti"):
+    """OI history of strikes [lo, hi] on one tenor, as lots and % of peak.
+
+    e.g. generate_strike_range_oi_history("Brent", "Mar27", 60, 70).
+    option_types : "CP" both, "C" calls only, "P" puts only.
+    _date        : end of the window (None = today).
+    Saves <outdir>\\<Underlying>_OI_history_<Mon-YY>_<lo>-<hi>_YYYYMMDD.png and
+    returns the daily summary frame.
+    """
+    if underlying_str not in UNDERLYING_CODES:
+        raise ValueError(f"Underlying {underlying_str} is not supported for options OI analysis.")
+    u_code = UNDERLYING_CODES[underlying_str]
+    as_of = as_of_timestamp(_date)
+
+    oi, fut_px, contract = fetch_strike_range_oi_history(
+        u_code, tenor, strike_lo, strike_hi, option_types, lookback_days, as_of)
+    summary = summarise_range_oi(oi)
+
+    code, year = parse_tenor(tenor, as_of)
+    lbl = tenor_label(code, year)
+    types_lbl = {"C": " calls", "P": " puts"}.get(option_types.upper(), "")
+    stamp = (as_of or pd.Timestamp(datetime.today())).strftime("%Y%m%d")
+    savepath = (f"{outdir}\\{underlying_str}_OI_history_{lbl}_"
+                f"{strike_lo:g}-{strike_hi:g}{types_lbl.replace(' ', '_')}_{stamp}.png")
+    plot_strike_range_oi_history(summary, fut_px, f"{underlying_str}{types_lbl}", lbl,
+                                 strike_lo, strike_hi, savepath=savepath)
+    print(f"[oi-hist] saved {savepath}")
+    return summary
+
+
 def generate_options_oi_plots(
         underlying_str="Brent",
         compare_prev_2week=False,
@@ -1168,8 +1449,12 @@ def generate_options_oi_plots(
 
 if __name__ == "__main__":
     a = 1
-    generate_options_oi_plots(
-        underlying_str="Brent",
-        compare_prev_2week=True,
-        _date=None,  # or e.g. "2026-06-15" for a back-dated snapshot
+    # generate_options_oi_plots(
+    #     underlying_str="Brent",
+    #     compare_prev_2week=True,
+    #     _date=None,  # or e.g. "2026-06-15" for a back-dated snapshot
+    # )
+    # OI history of one strike range on one tenor, as lots and % of 1y peak.
+    generate_strike_range_oi_history(
+        underlying_str="Brent", tenor="Mar27", strike_lo=64, strike_hi=66,
     )

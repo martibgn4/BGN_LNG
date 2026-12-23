@@ -9,8 +9,7 @@ futures; we sell at HH or Brent, so we SELL HH or Brent futures:
         f = payment days / 365 x finance rate             (finance on the sale price)
         g = IM % x funding rate x hedge years             (IM on both legs' notional)
         h = fee per leg x legs                            (hedging bid-offer / fees)
-    breakeven P = (TR costs + fair FOB x Q_load + insurance) / Q_unload_TR + h + TTF x g) / (1 - f - g)
-        insurance = BOTAS cover x rate x years (signing to last cargo) / number of cargoes (trader, 08-Dec-26)
+    breakeven P = (TR costs + fair FOB x Q_load) / Q_unload_TR + h + TTF x g) / (1 - f - g)
 
     HH:    constant (2026 $) = (P - slope x HH(month prior)) / CPI adj; flat over the term weighted by qty
     Brent: slope = P / Brent(3,0,1);                                   flat = sum(Q P) / sum(Q Brent)
@@ -88,6 +87,12 @@ def forward_then_sp(fwd: pd.Series, sp: pd.Series, months: list[pd.Timestamp]) -
     return pd.Series(vals), pd.Series(src)
 
 
+def shaped_freight(mk: dict, months) -> list[float]:
+    """Charter $/d = yearly average x monthly shape (trader, 07-Dec-26)."""
+    shp = [v / (sum(mk["freight_shape_usd_day"]) / 12) for v in mk["freight_shape_usd_day"]]
+    return [mk["freight_yearly_avg_usd_day"][m.year] * shp[m.month - 1] for m in months]
+
+
 def pull_market(inp: dict) -> tuple[pd.DataFrame, dict]:
     cfg = yaml.safe_load(FOB_CFG.read_text(encoding="utf-8"))
     mk = inp["market"]
@@ -105,10 +110,11 @@ def pull_market(inp: dict) -> tuple[pd.DataFrame, dict]:
     fuel = md.fuel_oil_price(cfg["sources"]["fuel_oil"])
     market = pd.DataFrame(cols, index=pd.DatetimeIndex(months, name="month"))
     market["nwe"] = mk["nwe_discount"]
-    market["freight"] = float(mk["freight_usd_day"])
+    market["freight"] = shaped_freight(mk, market.index)
     meta |= {"fuel": float(fuel.values), "fuel_label": fuel.label(),
              "nwe": f"{mk['nwe_discount']:.2f} flat (desk beyond the Platts curve, which ends 2029)",
-             "freight": f"{mk['freight_usd_day']:,.0f} $/d flat (owned vessel; Spark30FFA ends Dec-28)"}
+             "freight": "Main FREIGHT yearly average (default 84,000 $/d owned vessel) x Spark30FFA Cal-28 monthly shape "
+                        "(formula)"}
     return market, meta
 
 
@@ -134,7 +140,7 @@ def _add_m(ts, n):
 
 def model(inp, mt_inp, market, fuel, offers, base_port, worst_port) -> pd.DataFrame:
     c, k, ports = mt_inp["cargo"], mt_inp["costs"], mt_inp["ports"]
-    ts, pr, hg = inp["termsheet"], inp["pricing"], inp["hedging"]
+    ts, pr, hg, fs = inp["termsheet"], inp["pricing"], inp["hedging"], inp["fob_supply"]
     q = c["load_qty_tbtu"]
     m3 = c["vessel_capacity_m3"] * c["fill_ratio"]
     bo = c["laden_boiloff_per_day"] + c["ballast_boiloff_per_day"]
@@ -151,12 +157,15 @@ def model(inp, mt_inp, market, fuel, offers, base_port, worst_port) -> pd.DataFr
         un = q - bo * m3 * rt / 2 * c["conversion_mmbtu_per_m3"] / 1e6
         chg = ports[p]["port_charges_musd"] * esc
         if capped:
-            chg = min(chg, cap * esc)
+            chg = min(chg, cap)              # flat cap, not escalated (trader, 07-Dec-26)
         return rt, un, charter * rt / 1e6, fuel * c["fo_consumption_t_per_day"] * rt / 1e6, chg
 
-    sched = schedule(ts)
-    ins = mt.insurance(inp["insurance"], sched[-1]["arrival"], len(sched))
     out = []
+    sched = schedule(ts)
+    n_cy = pd.Series([w["cy"] for w in sched]).value_counts()
+    ins_c = inp["insurance"]                    # insurance to BOTAS (trader, 09-Dec-26), M$ per cargo
+    ins = (ins_c["amount_musd"] * ins_c["rate_pa"] * (sched[-1]["arrival"] - pd.Timestamp(ins_c["signing_date"])).days
+           / 365 / len(sched))
     for i, w in enumerate(sched, 1):
         mm = _ms(w["arrival"])
         load = w["arrival"] - pd.Timedelta(days=sea(base_port))
@@ -172,13 +181,18 @@ def model(inp, mt_inp, market, fuel, offers, base_port, worst_port) -> pd.DataFr
                                           + ports[mt_inp["nwe_port"]]["straits_musd"])) / q
         hh = market.at[_add_m(mm, -1), "hh"]
         brent = round(sum(market.at[_add_m(mm, -j), "brent"] for j in (1, 2, 3)) / 3, 2)
+        hh_load = market.at[lm, "hh"]
+        fesc = (1 + fs["fee_inflation_pa"]) ** (load.year - fs["fee_base_year"])
+        fob_px = fs["hh_slope"] * hh_load + fs["constant"] + fs["escalated_fee"] * fesc
+        guar = fs["guarantee_musd"] * fs["guarantee_fee_pa"] / n_cy[w["cy"]]   # M$ per cargo (trader, 08-Dec-26)
+        nwe_un = leg(mt_inp["nwe_port"], charter, esc, False)[1]
         row = {"n": i, "cy": w["cy"], "label": w["label"], "month_m": mm, "ttf_nwe": ttf, "fair_fob": fob,
-               "hh": hh, "brent301": brent, "cpi": cpi,
-               "insurance": ins["per_cargo"]}
+               "hh": hh, "brent301": brent, "cpi": cpi, "fob_hh": hh_load, "fob_esc": fesc, "fob_px": fob_px,
+               "fob_guar_cost": guar, "ins": ins, "nwe_ship": (des_nwe * nwe_un - fob * q) / nwe_un}
         for tag, p in (("base", base_port), ("worst", worst_port)):
             _, un, ch, fu, chg = leg(p, charter, esc, True)
-            cost = fob * q + ch + fu + k["sabine_port_charges_musd"] * esc + chg + k["turkey_eua_musd"] * esc \
-                + ports[p]["straits_musd"] + ins["per_cargo"]
+            cost = ins + fob * q + ch + fu + k["sabine_port_charges_musd"] * esc + chg + k["turkey_eua_musd"] * esc \
+                + ports[p]["straits_musd"]
             be = ((cost + k["target_margin_musd"]) / un + h + ttf * g) / (1 - f - g)
             cp_hh = pr["hh_slope"] * hh + offers["hh_const"] * cpi
             cp_br = offers["brent_slope"] * brent
@@ -188,6 +202,19 @@ def model(inp, mt_inp, market, fuel, offers, base_port, worst_port) -> pd.DataFr
                     f"{tag}_im_hh": (cp_hh + ttf) * g, f"{tag}_im_brent": (cp_br + ttf) * g,
                     f"{tag}_pnl_hh": (cp_hh * (1 - f - g) - h - ttf * g) * un - cost,
                     f"{tag}_pnl_brent": (cp_br * (1 - f - g) - h - ttf * g) * un - cost}
+            # FOB Sabine supply (HH-linked): same voyage, purchase at fob_px; solve for the target margin
+            sw = fs["hedge_hh_offer"]
+            buy_fin = fob_px * q * fs["buy_finance_days"] / 365 * k["finance_rate"]     # buy-side finance M$
+            cf = cost - fob * q + fob_px * q + buy_fin + guar
+            p_hh = ((cf + fs["target_margin_musd"]) / un + sw * (h + fob_px * g)) / (1 - f - sw * g)
+            p_br = ((cf + fs["target_margin_musd"]) / un + h + fob_px * g) / (1 - f - g)
+            ship = (cost - fob * q - ins) / un      # charter + fuel + ports + EUA + straits, $/MMBtu delivered
+            row |= {f"{tag}_fin_be": be * f, f"{tag}_ship": ship, f"{tag}_ins_px": ins / un,
+                    f"{tag}_fob_fin": p_hh * f + (buy_fin + guar) / un, f"{tag}_fob_ship": ship}
+            row |= {f"{tag}_fob_cost": cf, f"{tag}_fob_p_hh": p_hh, f"{tag}_fob_hh_const": (p_hh - pr["hh_slope"] * hh) / cpi,
+                    f"{tag}_fob_p_br": p_br, f"{tag}_fob_br_slope": p_br / brent,
+                    f"{tag}_fob_pnl_hh": (cp_hh * (1 - f - sw * g) - sw * (h + fob_px * g)) * un - cf,
+                    f"{tag}_fob_pnl_br": (cp_br * (1 - f - g) - h - fob_px * g) * un - cf}
         out.append(row)
     return pd.DataFrame(out).set_index("n")
 
@@ -218,7 +245,7 @@ COLS = [
     ("nwe_disc", "L", "NWE disc", N3, "=INDEX(mkt_nwe,MATCH(J{r},mkt_month,0))"),
     ("des_nwe", "M", "DES NWE $/MMBtu", N3, "=K{r}+L{r}"),
     ("charter", "N", "Charter $/d (load month)", "#,##0", "=INDEX(mkt_charter,MATCH(H{r},mkt_month,0))"),
-    ("esc", "O", "Port/cap/EUA escalation", "0.0000", "=(1+infl)^(YEAR(E{r})-infl_base)"),
+    ("esc", "O", "Port/EUA escalation", "0.0000", "=(1+infl)^(YEAR(E{r})-infl_base)"),
     ("cpi", "P", "US CPI adj (CPIy/CPI0)", "0.0000", "=(1+us_cpi)^(B{r}-1-cpi0_year)"),
     ("hh", "Q", "HH month prior", N3, "=INDEX(mkt_hh,MATCH(EDATE(E{r},-1),mkt_month,0))"),
     ("brent301", "R", "Brent (3,0,1) $/bbl", N2,
@@ -245,9 +272,9 @@ def _tr_cols(tag, c0, port_name):
         (f"{tag}_unload", un, f"TR {tag} unload TBtu", N3,
          f"=qty-(bo_laden+bo_ballast)*vessel_m3*fill_ratio*{rt}{{r}}/2*conv/1000000"),
         (f"{tag}_cost", cost, f"TR {tag} FOB + voyage + ports + insurance M$", MUSD,
-         f"=W{{r}}*qty+N{{r}}*{rt}{{r}}/1000000+fo_price*fo_cons*{rt}{{r}}/1000000+sabine_chg*O{{r}}"
-         f"+MIN(INDEX(port_chg,MATCH({port_name},port_names,0)),cap)*O{{r}}+tr_eua*O{{r}}"
-         f"+INDEX(port_straits,MATCH({port_name},port_names,0))+ins_cargo"),
+         f"=CC{{r}}+W{{r}}*qty+N{{r}}*{rt}{{r}}/1000000+fo_price*fo_cons*{rt}{{r}}/1000000+sabine_chg*O{{r}}"
+         f"+MIN(INDEX(port_chg,MATCH({port_name},port_names,0))*O{{r}},cap)+tr_eua*O{{r}}"
+         f"+INDEX(port_straits,MATCH({port_name},port_names,0))"),
         (f"{tag}_be_price", be, f"TR {tag} BREAKEVEN DES $/MMBtu", PX, f"=(({cost}{{r}}+margin)/{un}{{r}}+S{{r}})/(1-{FG})"),
         (f"{tag}_be_hh_const", hhc, f"TR {tag} BE HH constant (2026 $)", PX, f"=({be}{{r}}-hh_slope*Q{{r}})/P{{r}}"),
         (f"{tag}_be_brent_slope", brs, f"TR {tag} BE Brent slope", PCT, f"={be}{{r}}/R{{r}}"),
@@ -263,7 +290,154 @@ def _tr_cols(tag, c0, port_name):
 
 
 COLS += _tr_cols("base", 24, "base_port") + _tr_cols("worst", 39, "worst_port")
+
+# ---- alternative supply: FOB Sabine HH-linked (trader, 07-Dec-26) -----------------------------
+FOB_SHARED = [
+    ("fob_hh", "BB", "HH load month (FOB index)", N3, "=INDEX(mkt_hh,MATCH(H{r},mkt_month,0))"),
+    ("fob_esc", "BC", "FOB fee escalation", "0.0000", "=(1+fob_infl)^(YEAR(G{r})-fob_base)"),
+    ("fob_px", "BD", "FOB SABINE $/MMBtu", PX, "=fob_slope*BB{r}+fob_const+fob_fee*BC{r}"),
+]
+FOB_F = "(pay_days/365*fin_rate)"
+
+
+def _fob_cols(tag, c0, cost, un):
+    L = [gl(c0 + i) for i in range(7)]
+    cf, phh, hhc, pbr, brs, pnh, pnb = L
+    return [
+        (f"{tag}_fob_cost", cf, f"TR {tag} FOB Sabine incl. buy finance + guarantee + voyage + ports M$", MUSD,
+         f"={cost}{{r}}-W{{r}}*qty+BD{{r}}*qty*(1+fob_buy_days/365*fin_rate)+BS{{r}}"),
+        (f"{tag}_fob_p_hh", phh, f"TR {tag} DES for target margin, HH offer", PX,
+         f"=(({cf}{{r}}+fob_margin)/{un}{{r}}+fob_hedge_hh*({H}+BD{{r}}*{G}))/(1-{FOB_F}-fob_hedge_hh*{G})"),
+        (f"{tag}_fob_hh_const", hhc, f"TR {tag} HH constant for target (2026 $)", PX, f"=({phh}{{r}}-hh_slope*Q{{r}})/P{{r}}"),
+        (f"{tag}_fob_p_br", pbr, f"TR {tag} DES for target margin, Brent offer", PX,
+         f"=(({cf}{{r}}+fob_margin)/{un}{{r}}+{H}+BD{{r}}*{G})/(1-{FG})"),
+        (f"{tag}_fob_br_slope", brs, f"TR {tag} Brent slope for target", PCT, f"={pbr}{{r}}/R{{r}}"),
+        (f"{tag}_fob_pnl_hh", pnh, f"TR {tag} P&L at HH offer M$", MUSD,
+         f"=(AE{{r}}*(1-{FOB_F}-fob_hedge_hh*{G})-fob_hedge_hh*({H}+BD{{r}}*{G}))*{un}{{r}}-{cf}{{r}}"),
+        (f"{tag}_fob_pnl_br", pnb, f"TR {tag} P&L at Brent offer M$", MUSD,
+         f"=(AF{{r}}*(1-{FG})-{H}-BD{{r}}*{G})*{un}{{r}}-{cf}{{r}}"),
+    ]
+
+
+FOB_COLS = FOB_SHARED + _fob_cols("base", 57, "AA", "Z") + _fob_cols("worst", 64, "AP", "AO") + [
+    ("fob_guar_cost", "BS", "FOB supplier guarantee cost per cargo M$", MUSD,
+     "=fob_guar*fob_guar_rate/COUNTIF($B:$B,B{r})"),
+]
+# ---- finance and shipping per cargo, $/MMBtu delivered (trader, 08-Dec-26) ---------------------
+# Shipping = charter + fuel + port charges (TR capped) + EUA + straits / unload qty (boil-off not included).
+# Finance  = BOTAS payment days on the pricing DES (breakeven / target, HH offer); FOB case adds the FOB
+#            purchase finance and the supplier guarantee. IM funding stays with the hedging costs.
+FS_COLS = [
+    ("nwe_ship", "BT", "NWE (fair FOB) shipping", PX, "=V{r}/U{r}"),
+    ("base_fin_be", "BU", "TR base finance (sale, at BE DES)", PX, "=AB{r}*pay_days/365*fin_rate"),
+    ("base_ship", "BV", "TR base shipping", PX, "=(AA{r}-W{r}*qty-CC{r})/Z{r}"),
+    ("worst_fin_be", "BW", "TR worst finance (sale, at BE DES)", PX, "=AQ{r}*pay_days/365*fin_rate"),
+    ("worst_ship", "BX", "TR worst shipping", PX, "=(AP{r}-W{r}*qty-CC{r})/AO{r}"),
+    ("base_fob_fin", "BY", "FOB base finance (sale + FOB purchase + guarantee)", PX,
+     "=BF{r}*pay_days/365*fin_rate+(BD{r}*qty*fob_buy_days/365*fin_rate+BS{r})/Z{r}"),
+    ("base_fob_ship", "BZ", "FOB base shipping", PX, "=(AA{r}-W{r}*qty-CC{r})/Z{r}"),
+    ("worst_fob_fin", "CA", "FOB worst finance (sale + FOB purchase + guarantee)", PX,
+     "=BM{r}*pay_days/365*fin_rate+(BD{r}*qty*fob_buy_days/365*fin_rate+BS{r})/AO{r}"),
+    ("worst_fob_ship", "CB", "FOB worst shipping", PX, "=(AP{r}-W{r}*qty-CC{r})/AO{r}"),
+]
+# ---- insurance to BOTAS (trader, 09-Dec-26): in the TR cost (AA / AP), so in every price and P&L ---------
+INS_COLS = [
+    ("ins", "CC", "Insurance to BOTAS per cargo M$", MUSD, "=ins_cargo"),
+    ("base_ins_px", "CD", "TR base insurance $/MMBtu", PX, "=CC{r}/Z{r}"),
+    ("worst_ins_px", "CE", "TR worst insurance $/MMBtu", PX, "=CC{r}/AO{r}"),
+]
+COLS += FOB_COLS + FS_COLS + INS_COLS
 COL = {k: col for k, col, *_ in COLS}
+FOB_UNITS = {"fob_hh": "$/MMBtu", "fob_esc": "factor", "fob_px": "$/MMBtu", "fob_guar_cost": "M$"}
+FOB_UNITS |= {k: "$/MMBtu" for k, *_ in FS_COLS + INS_COLS} | {"ins": "M$"}
+FS_TITLE = "FINANCE & SHIPPING PER CARGO, $/MMBtu delivered (finance at the pricing DES, HH offer; shipping excl. boil-off)"
+for _t in ("base", "worst"):
+    FOB_UNITS |= {f"{_t}_fob_cost": "M$", f"{_t}_fob_p_hh": "$/MMBtu", f"{_t}_fob_hh_const": "$/MMBtu (2026 $)",
+                  f"{_t}_fob_p_br": "$/MMBtu", f"{_t}_fob_br_slope": "% of Brent", f"{_t}_fob_pnl_hh": "M$",
+                  f"{_t}_fob_pnl_br": "M$"}
+FOB_HOT = {"fob_px", "base_fob_hh_const", "base_fob_br_slope", "worst_fob_hh_const", "worst_fob_br_slope",
+           "base_fob_pnl_hh", "base_fob_pnl_br", "worst_fob_pnl_hh", "worst_fob_pnl_br"}
+
+
+def fob_main_cells(r0: int, fs: dict, years: list[int], first: int, last: int) -> list[tuple]:
+    """Main-sheet section for the FOB Sabine supply case: (ref, value, kind, number format).
+    kind: head (navy, H:N), note, label, input (yellow), unit, colhead (green), hot (orange), out."""
+    rng = lambda key: f"Cargoes!${COL[key]}${first}:${COL[key]}${last}"  # noqa: E731
+    cells = [(f"H{r0}", "FOB SABINE SUPPLY (HH-linked, from 2030): price for a target margin per cargo", "head", None),
+             (f"H{r0 + 1}", "Instead of buying at the NWE netback (above), lift FOB Sabine at slope x HH(load month) + constant "
+                            "+ fee x accumulated inflation. Same voyage, ports and hedge inputs as above; finance on both the FOB purchase "
+                            "and the BOTAS sale (financing rate above), plus the supplier guarantee cost.", "note", None)]
+    inputs = [("FOB HH slope", fs["hh_slope"], "x HH", "fob_slope", PCT, "trader 07-Dec-26; HH = load month settlement"),
+              ("FOB constant", fs["constant"], "$/MMBtu", "fob_const", N2, "trader 07-Dec-26"),
+              ("FOB fee x accumulated inflation", fs["escalated_fee"], "$/MMBtu", "fob_fee", N2, "trader 07-Dec-26"),
+              ("FOB fee inflation", fs["fee_inflation_pa"], "p.a.", "fob_infl", "0.0%", "DEFAULT: = US CPI projection"),
+              ("FOB fee base year (factor 1.00)", fs["fee_base_year"], "", "fob_base", "0", "DEFAULT: first lifting year"),
+              ("Target margin per cargo", fs["target_margin_musd"], "M$", "fob_margin", N2, "trader 07-Dec-26"),
+              ("Buy-side finance days (FOB purchase)", fs["buy_finance_days"], "days", "fob_buy_days", "0",
+               "FOB price x days/365 x financing rate; sale side: BOTAS price x payment days/365 x rate"),
+              ("Hedge the HH offer? (1 = yes)", fs["hedge_hh_offer"], "", "fob_hedge_hh", "0",
+               "DEFAULT 0: HH vs HH-linked FOB = natural hedge; Brent offer always hedged (buy HH, sell Brent)"),
+              ("Guarantee posted to FOB supplier", fs["guarantee_musd"], "M$", "fob_guar", "#,##0", "trader 08-Dec-26"),
+              ("Guarantee cost", fs["guarantee_fee_pa"], "p.a.", "fob_guar_rate", PCT,
+               "trader 08-Dec-26; amount x rate a year, spread over the contract year's cargoes (Cargoes BS)")]
+    names = {}
+    r = r0 + 2
+    for label, v, unit, name, fmt, note in inputs:
+        cells += [(f"H{r}", label, "label", None), (f"I{r}", v, "input", fmt), (f"J{r}", unit, "unit", None),
+                  (f"K{r}", note, "note", None)]
+        names[name] = f"Main!$I${r}"
+        r += 1
+    r += 1
+    res0 = r + 1
+    cells += [(f"H{r}", "Result (flat over the term, qty-weighted)", "colhead", None), (f"I{r}", "=base_port", "colhead", None),
+              (f"J{r}", "=worst_port", "colhead", None)]
+    res = [("HH constant (2026 $) for target, at the typed HH slope",
+            "SUMPRODUCT({t}_fob_p_hh-hh_slope*hh,{t}_unload)/SUMPRODUCT(cpi,{t}_unload)", PX, "hot"),
+           ("Brent slope for target", "SUMPRODUCT({t}_fob_p_br,{t}_unload)/SUMPRODUCT(brent301,{t}_unload)", PCT, "hot"),
+           ("DES price needed, HH offer, avg $/MMBtu", "SUMPRODUCT({t}_fob_p_hh,{t}_unload)/SUM({t}_unload)", PX, "out"),
+           ("DES price needed, Brent offer, avg $/MMBtu", "SUMPRODUCT({t}_fob_p_br,{t}_unload)/SUM({t}_unload)", PX, "out"),
+           ("FOB Sabine price, avg $/MMBtu", "AVERAGE(fob_px)", PX, "out"),
+           ("P&L at the typed HH offer, per cargo M$", "AVERAGE({t}_fob_pnl_hh)", MUSD, "out"),
+           ("P&L at the typed Brent offer, per cargo M$", "AVERAGE({t}_fob_pnl_br)", MUSD, "out"),
+           ("Ref: NWE-netback breakeven HH constant", "{nwe_hh}", PX, "out"),
+           ("Ref: NWE-netback breakeven Brent slope", "{nwe_br}", PCT, "out")]
+    import re
+    for i, (label, f, fmt, kind) in enumerate(res):
+        rr = r + 1 + i
+        cells.append((f"H{rr}", label, "hot_label" if kind == "hot" else "label_box", None))
+        for col, t, ref in (("I", "base", "I"), ("J", "worst", "J")):
+            frm = f.replace("{t}", t).replace("{nwe_hh}", f"{ref}8").replace("{nwe_br}", f"{ref}9")
+            frm = re.sub(r"[A-Za-z_][A-Za-z0-9_]*",
+                         lambda m: rng(m.group(0)) if m.group(0) in COL else m.group(0), frm)
+            cells.append((f"{col}{rr}", "=" + frm, kind, fmt))
+    r = r + 1 + len(res) + 1
+    cells.append((f"H{r}", f"BY CONTRACT YEAR, base port, margin {fs['target_margin_musd']} M$/cargo", "head", None))
+    heads = ["Contract year", "HH constant", "Brent slope", "Avg FOB $/MMBtu", "Avg HH load", "P&L HH offer M$",
+             "P&L Brent offer M$", "Finance M$", "Voyage M$", "Insurance M$"]
+    cells += [(f"{c}{r + 1}", h, "colhead", None) for c, h in zip("HIJKLMNOPQ", heads)]
+    cyr, un = rng("cy"), rng("base_unload")
+    for i, y in enumerate(years):
+        rr, sel = r + 2 + i, f"({rng('cy')}=H{r + 2 + i})"
+        cells += [(f"H{rr}", y, "year", "0"),
+                  (f"I{rr}", f"=SUMPRODUCT({sel}*({rng('base_fob_p_hh')}-hh_slope*{rng('hh')})*{un})"
+                             f"/SUMPRODUCT({sel}*{rng('cpi')}*{un})", "out", PX),
+                  (f"J{rr}", f"=SUMPRODUCT({sel}*{rng('base_fob_p_br')}*{un})/SUMPRODUCT({sel}*{rng('brent301')}*{un})",
+                   "out", PCT),
+                  (f"K{rr}", f"=AVERAGEIFS({rng('fob_px')},{cyr},H{rr})", "out", PX),
+                  (f"L{rr}", f"=AVERAGEIFS({rng('fob_hh')},{cyr},H{rr})", "out", N3),
+                  (f"M{rr}", f"=SUMIFS({rng('base_fob_pnl_hh')},{cyr},H{rr})", "out", MUSD),
+                  (f"N{rr}", f"=SUMIFS({rng('base_fob_pnl_br')},{cyr},H{rr})", "out", MUSD),
+                  (f"O{rr}", f"=SUMPRODUCT({sel}*{rng('base_fob_fin')}*{un})", "out", MUSD),
+                  (f"P{rr}", f"=SUMPRODUCT({sel}*{rng('base_fob_ship')}*{un})", "out", MUSD),
+                  (f"Q{rr}", f"=SUMIFS({rng('ins')},{cyr},H{rr})", "out", MUSD)]
+    rt = r + 2 + len(years)
+    cells += [(f"H{rt}", "Total / flat", "hot_label", None), (f"I{rt}", f"=I{res0}", "hot", PX),
+              (f"J{rt}", f"=I{res0 + 1}", "hot", PCT), (f"K{rt}", f"=AVERAGE({rng('fob_px')})", "hot", PX),
+              (f"L{rt}", f"=AVERAGE({rng('fob_hh')})", "hot", N3),
+              (f"M{rt}", f"=SUM(M{r + 2}:M{rt - 1})", "hot", MUSD), (f"N{rt}", f"=SUM(N{r + 2}:N{rt - 1})", "hot", MUSD),
+              (f"O{rt}", f"=SUM(O{r + 2}:O{rt - 1})", "hot", MUSD), (f"P{rt}", f"=SUM(P{r + 2}:P{rt - 1})", "hot", MUSD),
+              (f"Q{rt}", f"=SUM(Q{r + 2}:Q{rt - 1})", "hot", MUSD)]
+    return cells, names
 FIRST = 7          # row 5 headers, row 6 units
 
 UNITS = {"n": "", "cy": "year", "label": "", "arrival": "date", "month_m": "month", "tr_sea": "days", "load": "date",
@@ -336,8 +510,8 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
         [("Sabine Pass port charges", k["sabine_port_charges_musd"], "M$", "sabine_chg", N3, None),
          ("Gate EUA per cargo", k["gate_eua_musd"], "M$", "gate_eua", N3, "2027 $, escalated with inflation"),
          ("Türkiye EUA per cargo", k["turkey_eua_musd"], "M$", "tr_eua", N3, None),
-         ("Seller port charge cap (TR)", ts["port_charge_cap_musd"], "M$", "cap", N3, "termsheet, CPI-escalated"),
-         ("Annual inflation: ports, cap & EUA", k["inflation_pa"], "", "infl", "0.0%", None),
+         ("Seller port charge cap (TR)", ts["port_charge_cap_musd"], "M$", "cap", N3, "trader 07-Dec-26: flat, NOT escalated"),
+         ("Annual inflation: ports & EUA", k["inflation_pa"], "", "infl", "0.0%", None),
          ("Inflation base year", k["inflation_base_year"], "", "infl_base", "0", None),
          ("US CPI projection", pr["us_cpi_pa"], "p.a.", "us_cpi", "0.0%", "DEFAULT; HH constant escalation"),
          ("CPI0 year", ts["cpi0_year"], "", "cpi0_year", "0", "termsheet: CPI0 = 2026 average"),
@@ -360,31 +534,6 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
         for label, v, unit, name, fmt, note in blk:
             r += 1
             inp_row(r, label, v, unit, name, fmt, note)
-    # BOTAS insurance (trader, 08-Dec-26)
-    ins = inp["insurance"]
-    r += 2
-    head(r, "BOTAS INSURANCE")
-    arr = f"Cargoes!${COL['arrival']}${FIRST}:${COL['arrival']}${last}"
-    rows = [
-        ("Insurance amount (cover to BOTAS)", ins["amount_musd"], "M$", "ins_amt", "#,##0.0", "trader 08-Dec-26", True),
-        ("Insurance cost", ins["rate_pa"], "p.a.", "ins_rate", PCT, "trader 08-Dec-26", True),
-        ("Deal signing date", pd.Timestamp(ins["signing_date"]).to_pydatetime(), "", "ins_sign", DATE,
-         "DEFAULT: type the signing date", True),
-        ("Cover ends (last cargo arrival)", f"=MAX({arr})", "", "ins_end", DATE, "until the last cargo", False),
-        ("Years covered", "=(ins_end-ins_sign)/365", "years", "ins_years", N2, None, False),
-        ("Total insurance premium", "=ins_amt*ins_rate*ins_years", "M$", "ins_total", MUSD, None, False),
-        ("Insurance per cargo (even split)", f"=ins_total/COUNT(Cargoes!$A${FIRST}:$A${last})", "M$", "ins_cargo",
-         MUSD, "added to every Türkiye cargo's cost", False),
-        ("Insurance per MMBtu delivered (base port)",
-         f"=ins_total/SUM(Cargoes!${COL['base_unload']}${FIRST}:${COL['base_unload']}${last})", "$/MMBtu", None, PX,
-         "for reference", False),
-    ]
-    for label, v, unit, name, fmt, note, typed in rows:
-        r += 1
-        inp_row(r, label, v, unit, name, fmt, note)
-        if not typed:
-            ws[f"C{r}"].fill = mt.GREY
-
     # Ports table
     r += 3
     head(r, "PORTS (from Sabine Pass)")
@@ -405,6 +554,63 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
     ws.add_data_validation(dv)
     dv.add("C11")
     dv.add("C12")
+
+    # Freight: yearly averages (input) x monthly shape (trader, 07-Dec-26)
+    mk = inp["market"]
+    yearly, sv = mk["freight_yearly_avg_usd_day"], mk["freight_shape_usd_day"]
+    f0 = p2 + 3
+    head(f0, "FREIGHT: CHARTER $/d BY LOAD MONTH")
+    _cell(ws, f"B{f0 + 1}", "Charter $/d = yearly average (yellow) x monthly shape; feeds MarketData charter column.", F_NOTE)
+
+    def fheads(rr, heads):
+        for col, h in zip("BCD", heads):
+            _cell(ws, f"{col}{rr}", h, F_WHITE, fill=GREEN, border=BOX, align="center")
+
+    fheads(f0 + 2, ["Year", "Avg $/d", "Source"])
+    y1 = f0 + 3
+    for i, (y, v) in enumerate(sorted(yearly.items())):
+        rr = y1 + i
+        _cell(ws, f"B{rr}", int(y), F_BOLD, fmt="0", border=BOX, align="center")
+        _cell(ws, f"C{rr}", float(v), F_BOLD, YELLOW, "#,##0", BOX)
+        _cell(ws, f"D{rr}", "DEFAULT: owned vessel 84,000 $/d; type the yearly average", F_NOTE)
+    _name(wb, "frt_year", f"Main!$B${y1}:$B${rr}")
+    _name(wb, "frt_avg", f"Main!$C${y1}:$C${rr}")
+    fheads(rr + 2, ["Month", "Shape", "Source"])
+    s1 = rr + 3
+    for i, mo in enumerate(mt.MONTHS):
+        _cell(ws, f"B{s1 + i}", mo, F_BOLD, border=BOX, align="center")
+        _cell(ws, f"C{s1 + i}", sv[i] / (sum(sv) / 12), F_BOLD, YELLOW, "0.0000", BOX)
+    _cell(ws, f"D{s1}", mk["freight_shape_label"], F_NOTE)
+    _cell(ws, f"D{s1 + 1}", "Overwrite to use another shape; keep the 12 factors averaging 1.", F_NOTE)
+    _cell(ws, f"B{s1 + 12}", "Avg", F_BOLD, border=BOX, align="center")
+    _cell(ws, f"C{s1 + 12}", f"=AVERAGE(C{s1}:C{s1 + 11})", F_BOLD, fmt="0.0000", border=BOX)
+    _cell(ws, f"D{s1 + 12}", "must be 1.0000, or the yearly averages are not met", F_NOTE)
+    _name(wb, "frt_shape", f"Main!$C${s1}:$C${s1 + 11}")
+
+    # Insurance to BOTAS (trader, 09-Dec-26)
+    i0 = s1 + 14
+    head(i0, "INSURANCE TO BOTAS")
+    ins = inp["insurance"]
+    arr, unr = f"Cargoes!$D${FIRST}:$D${last}", f"Cargoes!$Z${FIRST}:$Z${last}"
+    inp_row(i0 + 1, "Insurance amount", ins["amount_musd"], "M$", "ins_amt", "#,##0", "trader 09-Dec-26")
+    inp_row(i0 + 2, "Insurance cost", ins["rate_pa"], "p.a.", "ins_rate", "0.00%", "trader 09-Dec-26")
+    inp_row(i0 + 3, "Deal signing date", pd.Timestamp(ins["signing_date"]).to_pydatetime(), "", "ins_sign", DATE,
+            "DEFAULT: type the signing date")
+    for j, (label, f, unit, name, fmt, note) in enumerate([
+            ("Last cargo arrival", f"=MAX({arr})", "", None, DATE, "insured until the last cargo"),
+            ("Insured period", f"=(C{i0 + 4}-ins_sign)/365", "years", None, N2, None),
+            ("Total insurance cost", f"=ins_amt*ins_rate*C{i0 + 5}", "M$", None, MUSD, "no discounting"),
+            ("Insurance per cargo", f"=C{i0 + 6}/COUNT({arr})", "M$", "ins_cargo", MUSD,
+             "spread evenly; in every cargo's TR cost (Cargoes AA / AP, CC)"),
+            ("Insurance, avg $/MMBtu (base port)", f"=ins_cargo/AVERAGE({unr})", "$/MMBtu", None, PX, None)]):
+        rr = i0 + 4 + j
+        _cell(ws, f"B{rr}", label)
+        _cell(ws, f"C{rr}", f, F_BOLD, fill=ORANGE if name else None, fmt=fmt, border=BOX)
+        _cell(ws, f"D{rr}", unit)
+        if note:
+            _cell(ws, f"E{rr}", note, F_NOTE)
+        if name:
+            _name(wb, name, f"Main!$C${rr}")
 
     # Results
     rng = lambda key: f"Cargoes!${COL[key]}${FIRST}:${COL[key]}${last}"  # noqa: E731
@@ -435,10 +641,11 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
 
     # By contract year
     _cell(ws, "H18", "BY CONTRACT YEAR (Jan-Dec), base port", F_HEAD, fill=NAVY)
-    for col in "IJKLMN":
+    for col in "IJKLMNOPQ":
         ws[f"{col}18"].fill = NAVY
-    heads = ["Contract year", "Cargoes", "BE HH const", "BE Brent slope", "P&L HH M$", "P&L Brent M$", "Avg TTF NWE"]
-    for col, h in zip("HIJKLMN", heads):
+    heads = ["Contract year", "Cargoes", "BE HH const", "BE Brent slope", "P&L HH M$", "P&L Brent M$", "Avg TTF NWE",
+             "Finance M$", "Voyage M$", "Insurance M$"]
+    for col, h in zip("HIJKLMNOPQ", heads):
         _cell(ws, f"{col}19", h, F_WHITE, fill=GREEN, border=BOX, align="center")
     cyr = rng("cy")
     years = list(range(ts["first_year"], ts["last_year"] + 1))
@@ -454,6 +661,9 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
         _cell(ws, f"L{rr}", f"=SUMIFS({rng('base_pnl_hh')},{cyr},H{rr})", border=BOX, fmt=MUSD)
         _cell(ws, f"M{rr}", f"=SUMIFS({rng('base_pnl_brent')},{cyr},H{rr})", border=BOX, fmt=MUSD)
         _cell(ws, f"N{rr}", f"=AVERAGEIFS({rng('ttf_nwe')},{cyr},H{rr})", border=BOX, fmt=N3)
+        _cell(ws, f"O{rr}", f"=SUMPRODUCT({sel}*{rng('base_fin_be')}*{rng('base_unload')})", border=BOX, fmt=MUSD)
+        _cell(ws, f"P{rr}", f"=SUMPRODUCT({sel}*{rng('base_ship')}*{rng('base_unload')})", border=BOX, fmt=MUSD)
+        _cell(ws, f"Q{rr}", f"=SUMIFS({rng('ins')},{cyr},H{rr})", border=BOX, fmt=MUSD)
     rt = 20 + len(years)
     _cell(ws, f"H{rt}", "Total / flat", F_BOLD, fill=ORANGE, border=BOX)
     _cell(ws, f"I{rt}", f"=SUM(I20:I{rt - 1})", F_BOLD, ORANGE, "0", BOX)
@@ -462,6 +672,9 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
     _cell(ws, f"L{rt}", f"=SUM(L20:L{rt - 1})", F_BOLD, ORANGE, MUSD, BOX)
     _cell(ws, f"M{rt}", f"=SUM(M20:M{rt - 1})", F_BOLD, ORANGE, MUSD, BOX)
     _cell(ws, f"N{rt}", f"=AVERAGE({rng('ttf_nwe')})", F_BOLD, ORANGE, N3, BOX)
+    _cell(ws, f"O{rt}", f"=SUM(O20:O{rt - 1})", F_BOLD, ORANGE, MUSD, BOX)
+    _cell(ws, f"P{rt}", f"=SUM(P20:P{rt - 1})", F_BOLD, ORANGE, MUSD, BOX)
+    _cell(ws, f"Q{rt}", f"=SUM(Q20:Q{rt - 1})", F_BOLD, ORANGE, MUSD, BOX)
 
     # Selected cargo: template P&L block, base port
     s0 = rt + 3
@@ -493,7 +706,7 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
         ("Hedging Costs (-)", "=0", f"=-{H}", f"=-{H}", "$/MMBtu", PX),
         ("IM Costs (-)", "=0", f"=-(J{{sp}}+{pk('ttf_nwe')})*{G}", f"=-(K{{sp}}+{pk('ttf_nwe')})*{G}", "$/MMBtu", PX),
         ("Unload Qty", f"={pk('nwe_unload')}", f"={pk('base_unload')}", f"={pk('base_unload')}", "TBtu", N3),
-        ("Freight + ports + insurance", f"={pk('nwe_costs')}", f"={pk('base_cost')}-{pk('fair_fob')}*qty",
+        ("Freight + ports + insurance (total)", f"={pk('nwe_costs')}", f"={pk('base_cost')}-{pk('fair_fob')}*qty",
          f"={pk('base_cost')}-{pk('fair_fob')}*qty", "M$", MUSD),
         ("Revenue net of costs above", "=(I{sp}+I{fi}+I{hd}+I{im})*I{un}", "=(J{sp}+J{fi}+J{hd}+J{im})*J{un}",
          "=(K{sp}+K{fi}+K{hd}+K{im})*K{un}", "M$", MUSD),
@@ -505,7 +718,7 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
     refs = dict(ix=idx["Index Price"], sl=idx["Slope"], pm=idx["Premium (+)/discount (-)"], sp=idx["Selling Price"],
                 fi=idx["Finance Costs (-)"], hd=idx["Hedging Costs (-)"], im=idx["IM Costs (-)"],
                 un=idx["Unload Qty"], pp=idx["Purchase Price (fair FOB)"], q=idx["Load Qty"],
-                rv=idx["Revenue net of costs above"], pc=idx["Purchase cost"], fc=idx["Freight + ports + insurance"])
+                rv=idx["Revenue net of costs above"], pc=idx["Purchase cost"], fc=idx["Freight + ports + insurance (total)"])
     for lab, fi, fj, fk, unit, fmt in blk:
         rr = idx[lab]
         hot = lab == "Margin (P&L)"
@@ -516,6 +729,12 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
         _cell(ws, f"L{rr}", unit)
     _cell(ws, f"H{b0 + len(blk)}", "The Brent index price is in $/bbl; the slope turns it into $/MMBtu.", F_NOTE)
 
+    # FOB Sabine supply case (trader, 07-Dec-26)
+    fcells, fnames = fob_main_cells(b0 + len(blk) + 3, inp["fob_supply"], years, FIRST, last)
+    write_fob_main(ws, fcells)
+    for name, ref in fnames.items():
+        _name(wb, name, ref)
+
     # Cargoes
     wc = wb.create_sheet("Cargoes")
     wc.sheet_view.showGridLines = False
@@ -523,16 +742,18 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
     _cell(wc, "A2", "BE DES = ((TR costs incl. fair FOB + margin) / TR unload + hedge fee + TTF x IM) / (1 - finance - IM).  "
                     "HH constant = (BE - slope x HH) / CPI adj.  Brent slope = BE / Brent(3,0,1).", F_NOTE)
     for a, b, title, fill in (("A", "S", "SCHEDULE & MARKET", NAVY), ("T", "W", "USGC → NWE (fair FOB)", GREEN),
-                              ("X", "AL", "USGC → TÜRKIYE BASE PORT", NAVY), ("AM", "BA", "USGC → TÜRKIYE WORST PORT", GREEN)):
+                              ("X", "AL", "USGC → TÜRKIYE BASE PORT", NAVY), ("AM", "BA", "USGC → TÜRKIYE WORST PORT", GREEN),
+                              ("BB", "BS", "ALTERNATIVE: FOB SABINE HH-LINKED → TÜRKIYE (base BE:BK, worst BL:BR, guarantee BS)", NAVY),
+                              ("BT", "CB", FS_TITLE, GREEN), ("CC", "CE", "INSURANCE TO BOTAS", NAVY)):
         wc.merge_cells(f"{a}4:{b}4")
         _cell(wc, f"{a}4", title, F_WHITE, fill=fill, align="center")
     for key, col, h, fmt, f in COLS:
         _cell(wc, f"{col}5", h, F_WHITE, fill=GREEN, border=BOX, align="wrap")
-        _cell(wc, f"{col}6", UNITS[key], F_BOLD, fill=PatternFill("solid", fgColor="D9E1F2"), border=BOX, align="center")
+        _cell(wc, f"{col}6", (UNITS | FOB_UNITS)[key], F_BOLD, fill=PatternFill("solid", fgColor="D9E1F2"), border=BOX, align="center")
         wc.column_dimensions[col].width = 11
     wc.row_dimensions[5].height = 36
     hot_keys = {"fair_fob", "base_be_price", "base_be_hh_const", "base_be_brent_slope", "base_pnl_hh", "base_pnl_brent",
-                "worst_be_hh_const", "worst_be_brent_slope", "worst_pnl_hh", "worst_pnl_brent"}
+                "worst_be_hh_const", "worst_be_brent_slope", "worst_pnl_hh", "worst_pnl_brent"} | FOB_HOT
     for i, w in enumerate(sched):
         rr = FIRST + i
         static = {"n": i + 1, "cy": w["cy"], "label": w["label"], "arrival": w["arrival"].to_pydatetime()}
@@ -540,10 +761,10 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
             v = static[key] if key in static else f.format(r=rr)
             _cell(wc, f"{col}{rr}", v, F_BOLD if key in hot_keys else F_BASE,
                   fill=ORANGE if key in hot_keys else None, fmt=fmt, border=BOX)
-    for key in ("base_pnl_hh", "base_pnl_brent", "worst_pnl_hh", "worst_pnl_brent"):
+    for key in ("base_pnl_hh", "base_pnl_brent", "worst_pnl_hh", "worst_pnl_brent", "base_fob_pnl_hh", "base_fob_pnl_br",
+                "worst_fob_pnl_hh", "worst_fob_pnl_br"):
         wc.conditional_formatting.add(f"{COL[key]}{FIRST}:{COL[key]}{last}",
                                       CellIsRule(operator="lessThan", formula=["0"], font=Font(color="C00000", bold=True)))
-    wc.freeze_panes = f"D{FIRST}"
 
     # MarketData
     wm = wb.create_sheet("MarketData")
@@ -560,7 +781,8 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
         rr = 6 + i
         vals = [(m.to_pydatetime(), MONTH, None), (row["ttf"], N3, YELLOW), (row["ttf_source"], None, None),
                 (row["hh"], N3, YELLOW), (row["hh_source"], None, None), (row["brent"], N2, YELLOW),
-                (row["brent_source"], None, None), (row["nwe"], N3, YELLOW), (row["freight"], "#,##0", YELLOW)]
+                (row["brent_source"], None, None), (row["nwe"], N3, YELLOW),
+                (f"=INDEX(frt_avg,MATCH(YEAR(A{rr}),frt_year,0))*INDEX(frt_shape,MONTH(A{rr}))", "#,##0", None)]
         for j, (v, fmt, fill) in enumerate(vals):
             _cell(wm, f"{gl(j + 1)}{rr}", float(v) if isinstance(v, (int, float)) else v, fill=fill, fmt=fmt, border=BOX)
     ml = 6 + len(market) - 1
@@ -569,7 +791,6 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
         _name(wb, name, f"MarketData!${col}$6:${col}${ml}")
     for col, w in zip("ABCDEFGHI", (9, 10, 28, 10, 28, 10, 28, 9, 10)):
         wm.column_dimensions[col].width = w
-    wm.freeze_panes = "B6"
 
     # Notes
     wn = wb.create_sheet("Notes")
@@ -577,7 +798,8 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
     notes = [
         ("METHOD", True),
         ("As the MT workbook: supply at the fair FOB Sabine (DES NWE at Gate netback); BOTAS breakeven = that FOB plus the "
-         "Türkiye voyage, ports capped at 350k (escalated), finance on the sale price (payment days x rate).", False),
+         "Türkiye voyage, Türkiye port charges capped at 0.35 M$ flat (not escalated, trader 07-Dec-26), finance on the "
+         "sale price (payment days x rate).", False),
         ("Hedge (trader, 02-Dec-26): buy TTF futures against the TTF-linked purchase and sell HH or Brent futures against the sale, 24 months before delivery. Hedging fee per leg x 2 legs "
          "per MMBtu sold; IM = IM % x (TTF + CP) x funding rate x 2 years per MMBtu sold.", False),
         ("HH: CP = slope x HH final settlement of the month before the unloading month + constant x CPIy/CPI0 "
@@ -585,11 +807,24 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
         ("Brent: CP = slope x average of the three months before the unloading month (3,0,1), rounded to 2 dp; "
          "monthly futures settlements stand in for the BRICE monthly averages.", False),
         ("Curves: Bloomberg settlements as far as quoted, then S&P Global Nov-26 annual nominal outlook shaped by the last "
-         "full forward year. NWE -0.50 and freight 84,000 $/d flat (no curve beyond 2028-29). Fuel oil spot.", False),
-        ("BOTAS insurance (trader, 08-Dec-26): 100 M$ cover at 3.5% a year from deal signing to the last cargo's arrival; "
-         "the total premium is spread evenly over the cargoes as a Türkiye-leg cost (Main, BOTAS INSURANCE), so it moves "
-         "the breakeven DES, the HH constant / Brent slope and the P&L. Not discounted; not hedged or financed separately.",
-         False),
+         "full forward year. NWE -0.50 flat. Freight = yearly averages on Main (default 84,000 $/d owned vessel) x Spark30FFA "
+         "Cal-28 monthly shape (trader, 07-Dec-26). Fuel oil spot.", False),
+        ("FOB Sabine supply (trader, 07-Dec-26), Main section below the selected cargo and Cargoes BB:BR: instead of the NWE "
+         "netback, buy FOB Sabine at slope x HH(load month) + constant + fee x (1 + fee inflation)^(load year - base year); "
+         "same voyage, ports (capped); finance on both sides: FOB price x buy days/365 x rate and BOTAS price x "
+         "payment days/365 x rate; solve the HH constant / Brent slope that earns the target margin per cargo. "
+         "Hedge: HH offer unhedged by default (natural hedge vs the HH-linked FOB; switch on Main); Brent offer hedged "
+         "buy HH / sell Brent: fee x legs + IM on (FOB + CP). Guarantee to the FOB supplier (trader, 08-Dec-26): amount x "
+         "cost p.a., spread evenly over each contract year's cargoes, added to the FOB case cost.", False),
+        ("Finance & shipping per cargo (Cargoes BT:CB, trader 08-Dec-26), $/MMBtu delivered: shipping = charter + fuel + "
+         "port charges (TR capped) + EUA + straits / unload qty, boil-off not included; finance = BOTAS payment days x rate "
+         "on the pricing DES (breakeven, or FOB-case target with the HH offer), plus in the FOB case the FOB purchase "
+         "finance and the guarantee. IM funding is shown with the hedging costs, not here. Main yearly tables: x unload "
+         "qty, summed per contract year (M$).", False),
+        ("Insurance to BOTAS (trader, 09-Dec-26): amount x cost p.a. x years from signing to the last cargo's arrival "
+         "(Main, INSURANCE TO BOTAS), spread evenly over the cargoes (Cargoes CC) and added to the TR cost (AA / AP), so it "
+         "is in the NWE-netback breakeven, the FOB Sabine target price and every P&L; not in the shipping columns. "
+         "Signing date is a DEFAULT until confirmed.", False),
         ("", False),
         ("ASSUMPTIONS TO CONFIRM (Marti, 02-Dec-26)", True),
         ("L1  Slots: Jan (8th, 23rd), Feb, Mar, Apr, Jun, Aug, Oct, Nov, Dec on the 15th. 6 of 10 in Nov-Mar.", False),
@@ -597,8 +832,6 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
         ("L3  Hedging fee 0.05 $/MMBtu per leg; IM 15% of notional per leg funded at 4% for 24 months.", False),
         ("L4  The S&P outlook is a view, not a tradeable forward; beyond Nov-34 (TTF), Dec-39 (HH), Mar-40 (Brent) "
          "the hedge cannot be placed at these levels.", False),
-        ("L5  Insurance from a signing date of 01-Jan-27 (not given; Main, BOTAS INSURANCE) to the last arrival "
-         "(15-Dec-41); premium split evenly per cargo, paid without discounting (Marti, 08-Dec-26).", False),
         ("Plus the MT items: arrival dates, port CPI, Dortyol estimate, Etki/Egegaz at Aliaga, Gate EUA 0.35 M$ in 2027 escalated at 2.5%/yr, "
          "Dardanelles 0.", False),
         ("", False),
@@ -611,6 +844,32 @@ def write_workbook(path, inp, mt_inp, market, meta, offers, valuation):
     wb.active = 0
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)
+
+
+def write_fob_main(ws, cells):
+    for ref, v, kind, fmt in cells:
+        if kind == "head":
+            _cell(ws, ref, v, F_HEAD, fill=NAVY)
+            for col in "IJKLMNOPQ":
+                ws[f"{col}{ref[1:]}"].fill = NAVY
+        elif kind == "note":
+            _cell(ws, ref, v, F_NOTE)
+        elif kind in ("label", "unit"):
+            _cell(ws, ref, v)
+        elif kind == "label_box":
+            _cell(ws, ref, v, border=BOX)
+        elif kind == "hot_label":
+            _cell(ws, ref, v, F_BOLD, fill=ORANGE, border=BOX)
+        elif kind == "input":
+            _cell(ws, ref, v, F_BOLD, fill=YELLOW, fmt=fmt, border=BOX)
+        elif kind == "colhead":
+            _cell(ws, ref, v, F_WHITE, fill=GREEN, border=BOX, align="center")
+        elif kind == "year":
+            _cell(ws, ref, v, F_BOLD, fmt=fmt, border=BOX, align="center")
+        elif kind == "hot":
+            _cell(ws, ref, v, F_BOLD, fill=ORANGE, fmt=fmt, border=BOX)
+        else:
+            _cell(ws, ref, v, fmt=fmt, border=BOX)
 
 
 def excel_values(path: Path, n: int) -> pd.DataFrame:
@@ -636,16 +895,16 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-excel", action="store_true")
     ap.add_argument("--market-csv", type=Path)
-    ap.add_argument("--valuation", type=date.fromisoformat, help="market data date (default today)")
     a = ap.parse_args(argv)
     inp = yaml.safe_load((HERE / "inputs.yaml").read_text(encoding="utf-8"))
     mt_inp = yaml.safe_load((HERE / inp["mt_inputs"]).resolve().read_text(encoding="utf-8"))
-    valuation = a.valuation or date.today()
+    valuation = date.today()
     stem = f"BOTAS_LT_DES_Turkey_{valuation:%Y-%m-%d}"
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     if a.market_csv:
         market = pd.read_csv(a.market_csv, parse_dates=["month"]).set_index("month")
         meta = yaml.safe_load(a.market_csv.with_suffix(".yaml").read_text(encoding="utf-8"))
+        market["freight"] = shaped_freight(inp["market"], market.index)
     else:
         market, meta = pull_market(inp)
         market.reset_index().to_csv(OUT_DIR / f"{stem}_market.csv", index=False)
@@ -673,17 +932,27 @@ def main(argv=None) -> int:
         worst_diff = 0.0
         for key in ("fair_fob", "hh", "brent301", "base_fin_hh", "base_fin_brent", "base_im_hh", "base_im_brent",
                     "worst_im_brent", "base_be_price", "base_be_hh_const", "base_be_brent_slope",
-                    "worst_be_price", "base_pnl_hh", "base_pnl_brent", "worst_pnl_hh", "worst_pnl_brent"):
+                    "worst_be_price", "base_pnl_hh", "base_pnl_brent", "worst_pnl_hh", "worst_pnl_brent",
+                    "fob_px", "base_fob_p_hh", "base_fob_hh_const", "base_fob_br_slope", "worst_fob_p_br",
+                    "worst_fob_hh_const", "base_fob_pnl_hh", "base_fob_pnl_br", "worst_fob_pnl_hh", "worst_fob_pnl_br",
+                    "fob_guar_cost", "nwe_ship", "base_fin_be", "base_ship", "worst_fin_be", "worst_ship",
+                    "base_fob_fin", "base_fob_ship", "worst_fob_fin", "worst_fob_ship", "ins", "base_ins_px"):
             d = (xl[key].astype(float) - py[key]).abs().max()
             worst_diff = max(worst_diff, d)
             print(f"  Excel vs Python {key:20s} max |diff| = {d:.2e}")
         print("  CHECK", "OK" if worst_diff < 1e-6 else "FAILED")
-    print(f"Insurance per cargo {py['insurance'].iloc[0]:.4f} M$, total {py['insurance'].sum():.3f} M$")
     fw = flat(py, "worst")
     print(f"\nOffers in the workbook: HH {pr['hh_slope']:.0%} x HH + {offers['hh_const']:.2f} (2026 $); "
           f"Brent {offers['brent_slope']:.2%}")
     print(f"Flat BE  HH const base {fb['hh']:.3f} worst {fw['hh']:.3f} | Brent slope base {fb['brent']:.4%} worst {fw['brent']:.4%}")
     print(f"P&L at offers, base: HH {py.base_pnl_hh.sum():.2f} M$, Brent {py.base_pnl_brent.sum():.2f} M$")
+    m = inp["fob_supply"]["target_margin_musd"]
+    for t in ("base", "worst"):
+        w = py[f"{t}_unload"]
+        print(f"FOB Sabine supply, {t}, {m} M$/cargo: HH const "
+              f"{((py[f'{t}_fob_p_hh'] - pr['hh_slope'] * py.hh) * w).sum() / (py.cpi * w).sum():.3f} at {pr['hh_slope']:.0%} HH | "
+              f"Brent slope {(py[f'{t}_fob_p_br'] * w).sum() / (py.brent301 * w).sum():.4%} | avg FOB {py.fob_px.mean():.3f} | "
+              f"finance {(py[f'{t}_fob_fin'] * w).sum() / w.sum():.3f} shipping {(py[f'{t}_fob_ship'] * w).sum() / w.sum():.3f} $/MMBtu")
     with pd.option_context("display.width", 220, "display.float_format", "{:.3f}".format):
         print(py.groupby("cy").apply(lambda g: pd.Series({
             "ttf": g.ttf_nwe.mean(), "hh": g.hh.mean(), "brent": g.brent301.mean(), "fob": g.fair_fob.mean(),
